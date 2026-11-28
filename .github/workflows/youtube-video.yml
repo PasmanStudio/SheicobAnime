@@ -69,6 +69,7 @@ jobs:
       upload: ${{ steps.request.outputs.upload }}
       privacy: ${{ steps.request.outputs.privacy }}
       playlist: ${{ steps.request.outputs.playlist }}
+      catalog: ${{ steps.request.outputs.catalog }}
     steps:
       - uses: actions/checkout@v4
 
@@ -106,6 +107,8 @@ jobs:
               "RUNNERS": val("runners", "IN_RUNNERS", "3"),
               "IG_MEDIA": str(req.get("igMediaId", "")),
               "CLIP": str(req.get("clip", "")),
+              # Catálogo de planos de la serie (slug): el director elige las tomas con él.
+              "CATALOG": str(req.get("catalog", "")),
           }
           with open(os.environ["GITHUB_ENV"], "a") as e, open(os.environ["GITHUB_OUTPUT"], "a") as o:
               for k, v in out.items():
@@ -138,6 +141,22 @@ jobs:
           mkdir -p "$RUNNER_TEMP/plan"
           dotnet run --project scraper/AnimeIndex.Scraper -c Release -- --ig-comments "$IG_MEDIA" "$RUNNER_TEMP/plan/comments.json"
 
+      # Catálogo de planos (youtube/catalog/README.md): videos, fotogramas y
+      # catalog.json de la serie, armados en local y subidos CIFRADOS como asset del
+      # release "youtube-catalog" (el repo es público; la clave es la de la voz).
+      - name: Catálogo de planos
+        if: env.CATALOG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VOICE_REF_PASSPHRASE: ${{ secrets.VOICE_REF_PASSPHRASE }}
+        run: |
+          case "$CATALOG" in *[!a-z0-9-]*) echo "catalog inválido: $CATALOG"; exit 1;; esac
+          mkdir -p "$RUNNER_TEMP/catalog"
+          gh release download youtube-catalog --repo "$GITHUB_REPOSITORY" --pattern "$CATALOG.tar.gpg" -D "$RUNNER_TEMP" --clobber
+          gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 0 -d "$RUNNER_TEMP/$CATALOG.tar.gpg" <<< "$VOICE_REF_PASSPHRASE" | tar -x -C "$RUNNER_TEMP/catalog"
+          rm "$RUNNER_TEMP/$CATALOG.tar.gpg"
+          echo "CATALOG_DIR=$RUNNER_TEMP/catalog" >> "$GITHUB_ENV"
+
       - name: Guion con Gemini
         if: env.TOPIC != ''
         env:
@@ -146,6 +165,8 @@ jobs:
           extra=()
           while IFS= read -r url; do [ -n "$url" ] && extra+=(--source "$url"); done < "$RUNNER_TEMP/sources.txt"
           [ -f "$RUNNER_TEMP/plan/comments.json" ] && extra+=(--comments "$RUNNER_TEMP/plan/comments.json")
+          # Con catálogo, el director elige el plano de cada frase (queda en plan.json).
+          [ -n "${CATALOG_DIR:-}" ] && extra+=(--catalog "$CATALOG_DIR")
           dotnet run --project scraper/AnimeIndex.Scraper -c Release -- --youtube --plan-only \
             --topic "$TOPIC" --anime "$ANIME" --minutes "$MINUTES" --out "$RUNNER_TEMP/plan" \
             --voice-ref "$RUNNER_TEMP/voice/ref_largo.wav" --voice-ref-text "$RUNNER_TEMP/voice/ref_largo.txt" \
@@ -306,6 +327,8 @@ jobs:
     needs: [plan, voice]
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    env:
+      CATALOG: ${{ needs.plan.outputs.catalog }}
     steps:
       - uses: actions/checkout@v4
 
@@ -408,6 +431,22 @@ jobs:
             -d youtube/voice/ref.tar.gpg <<< "$VOICE_REF_PASSPHRASE" | tar -x -C "$RUNNER_TEMP/voice"
           ls "$out"
 
+      # Catálogo de planos (youtube/catalog/README.md): videos, fotogramas y
+      # catalog.json de la serie, armados en local y subidos CIFRADOS como asset del
+      # release "youtube-catalog" (el repo es público; la clave es la de la voz).
+      - name: Catálogo de planos
+        if: env.CATALOG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VOICE_REF_PASSPHRASE: ${{ secrets.VOICE_REF_PASSPHRASE }}
+        run: |
+          case "$CATALOG" in *[!a-z0-9-]*) echo "catalog inválido: $CATALOG"; exit 1;; esac
+          mkdir -p "$RUNNER_TEMP/catalog"
+          gh release download youtube-catalog --repo "$GITHUB_REPOSITORY" --pattern "$CATALOG.tar.gpg" -D "$RUNNER_TEMP" --clobber
+          gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 0 -d "$RUNNER_TEMP/$CATALOG.tar.gpg" <<< "$VOICE_REF_PASSPHRASE" | tar -x -C "$RUNNER_TEMP/catalog"
+          rm "$RUNNER_TEMP/$CATALOG.tar.gpg"
+          echo "CATALOG_DIR=$RUNNER_TEMP/catalog" >> "$GITHUB_ENV"
+
       - name: Render
         env:
           ANIME: ${{ needs.plan.outputs.anime }}
@@ -415,6 +454,7 @@ jobs:
         run: |
           extra=()
           [ -n "$CLIP" ] && extra+=(--clip "$CLIP")
+          [ -n "${CATALOG_DIR:-}" ] && extra+=(--catalog "$CATALOG_DIR")
           dotnet run --project scraper/AnimeIndex.Scraper -c Release -- --youtube \
             --plan "$RUNNER_TEMP/video/plan.json" --anime "$ANIME" \
             --voice-ref "$RUNNER_TEMP/voice/ref_largo.wav" --voice-ref-text "$RUNNER_TEMP/voice/ref_largo.txt" \

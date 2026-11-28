@@ -27,7 +27,8 @@ public sealed record VideoRenderOptions(
     string MatcherPython = "python",
     bool RequireWordTimes = false,
     double ShotSeconds = 3.5,
-    double MusicVolume = VideoMusic.DefaultVolume)
+    double MusicVolume = VideoMusic.DefaultVolume,
+    SeriesCatalog? Catalog = null)
 {
     public bool UsesClonedVoice => !string.IsNullOrWhiteSpace(CloneRef);
 }
@@ -209,13 +210,27 @@ public sealed partial class VideoRenderService(
         // que se vuelve a nombrar va con metraje (ver director.md).
         var routes = FootageRouter.Route(plan, FootageSources(plan, footage));
         var intro = IntroductionLedger.Apply(plan);
+        var catalog = opt.Catalog;
         var director = DirectorReport(plan, routes, intro);
+        if (catalog is not null)
+        {
+            // Con catálogo, el reporte arranca con lo que eligió el director (frase →
+            // plano con su descripción, huecos); después, cada toma con su tiempo.
+            director = new StringBuilder(ShotDirector.Report(plan, catalog)).Append("\n## Tomas\n\n```\n");
+            foreach (var spec in intro.Specs.SelectMany(s => s).OfType<ShotReference>().Where(r => r.Kind == ShotKind.Plano))
+                footage.Reserved.Add(spec.Value);
+        }
+        FootagePick? lastPick = null; // último plano mostrado: la continuación sigue desde ahí
+        var lastWasPlano = false;
         string? lastPortrait = null;
         var counts = new Dictionary<ShotSource, int>();
         var matched = 0;
         var aiLeft = new[] { MaxAiImages }; // imágenes IA que piden las tomas "ai: ..."
         // Qué fotograma de los videos oficiales muestra cada descripción del storyboard.
-        var matches = footage.IsEmpty ? [] : await MatchFramesAsync(plan, footage, opt, dir, ct);
+        // Y en qué planos aparece cada personaje que se vuelve a nombrar.
+        // Con catálogo no hace falta CLIP: el director ya eligió los planos por lo que muestran.
+        var faces = footage.IsEmpty || catalog is not null ? [] : await CastFacesAsync(plan, intro, dir, ct);
+        var matches = footage.IsEmpty || catalog is not null ? [] : await MatchFramesAsync(plan, footage, faces, opt, dir, ct);
         for (var k = 0; k < shots.Count; k++)
         {
             var shot = shots[k];
@@ -235,6 +250,9 @@ public sealed partial class VideoRenderService(
             var resolved = false;
             var gentle = false;
             string? query;
+            string? seen = null; // personaje nombrado otra vez que aparece en el plano elegido
+            var repeated = false; // su imagen otra vez: no hubo plano nuevo donde aparezca
+            string? continued = null; // la frase sigue: continuación del plano anterior
             if (anchored)
             {
                 // Lo ya presentado y el relleno (Slot -1) van con metraje.
@@ -242,7 +260,64 @@ public sealed partial class VideoRenderService(
                 source = k % 2 == 0 ? ShotSource.TrailerClip : ShotSource.TrailerStill;
                 if (footage.IsEmpty) source = ShotSource.SceneImage;
                 query = spec is { Kind: ShotKind.Scene, Value.Length: > 0 } ? spec.Value : null;
-                if (spec is { Kind: not ShotKind.Scene })
+                if (spec is { Kind: ShotKind.Plano })
+                {
+                    // El plano que eligió el director para esta frase.
+                    pick = footage.PickShot(spec.Value, shot.Duration);
+                    if (pick is not null)
+                    {
+                        source = pick.AsClip ? ShotSource.TrailerClip : ShotSource.TrailerStill;
+                        resolved = true;
+                    }
+                    else logger.LogWarning("Toma {K}: el plano {Id} no está en el metraje del catálogo", k + 1, spec.Value);
+                }
+                else if (catalog is not null && spec is null && (lastWasPlano ? lastPick : null) is { } previous)
+                {
+                    // Relleno con director: la frase sigue. El plano siguiente del mismo
+                    // video (la misma escena del tráiler) o el mismo plano con otro
+                    // movimiento; nunca uno cualquiera.
+                    pick = footage.PickFollowing(previous, shot.Duration);
+                    continued = pick is null ? "continúa: mismo plano" : $"continúa {previous.Segment.Id}";
+                    pick ??= previous with { AsClip = false };
+                    source = pick.AsClip ? ShotSource.TrailerClip : ShotSource.TrailerStill;
+                    resolved = true;
+                }
+                else if (catalog is not null && spec is null && lastPortrait is not null)
+                {
+                    // Después de una tarjeta, un póster o un retrato: sigue esa imagen.
+                    portrait = lastPortrait;
+                    source = ShotSource.Portrait;
+                    resolved = true;
+                    gentle = true;
+                    continued = "continúa: misma imagen";
+                }
+                else if (spec is { Again: true })
+                {
+                    // Ya presentado: un plano NUEVO donde aparezca (de cualquier fuente,
+                    // no solo la de la escena); si no hay, su imagen otra vez, con
+                    // movimiento. Nunca un plano cualquiera.
+                    if (spec.Kind == ShotKind.Character)
+                        foreach (var name in spec.Names)
+                            if (matches.TryGetValue(FaceKey(name), out var ranked)
+                                && footage.PickMatched(ranked, [], MinCastMargin, shot.Duration) is { } found)
+                            {
+                                pick = found;
+                                source = found.AsClip ? ShotSource.TrailerClip : ShotSource.TrailerStill;
+                                resolved = true;
+                                seen = name;
+                                break;
+                            }
+                    if (!resolved && await MentionFrameAsync(spec with { Again = false }, keyArt, dir, opt, aiLeft, ct) is { } again)
+                    {
+                        portrait = again;
+                        source = ShotSource.Portrait;
+                        resolved = true;
+                        lastPortrait = again;
+                        repeated = true; // con paneo (gentle = false): no se ve igual que la primera vez
+                    }
+                    if (!resolved) logger.LogWarning("Toma {K}: sin plano ni imagen para \"{Show}\" — va un clip", k + 1, IntroductionLedger.Describe(spec));
+                }
+                else if (spec is { Kind: not ShotKind.Scene })
                 {
                     portrait = await MentionFrameAsync(spec, keyArt, dir, opt, aiLeft, ct);
                     if (portrait is not null)
@@ -293,11 +368,18 @@ public sealed partial class VideoRenderService(
             director.Append(CultureInfo.InvariantCulture, $"{k + 1,3} {shot.Start,7:F2}s  esc {shot.Scene + 1,2}  ");
             director.AppendLine(source switch
             {
+                ShotSource.TrailerClip or ShotSource.TrailerStill when pick!.Segment.Id is { } id =>
+                    $"{id} {(pick.AsClip ? "clip" : "fotograma")}{(continued is not null ? $" ({continued})" : "")}" +
+                    (catalog?.Find(id)?.Desc is { } desc ? $" — {desc}" : ""),
                 ShotSource.TrailerClip or ShotSource.TrailerStill =>
-                    $"{pick!.Pool.Id} @{pick.Segment.Time:F1}s {(pick.AsClip ? "clip" : "fotograma")}{(query is not null && resolved ? $" ← CLIP «{query}»" : "")}",
-                ShotSource.Portrait => Path.GetFileName(portrait),
+                    $"{pick!.Pool.Id} @{pick.Segment.Time:F1}s {(pick.AsClip ? "clip" : "fotograma")}" +
+                    (seen is not null ? $" ← aparece «{seen}»" : query is not null && resolved ? $" ← CLIP «{query}»" : ""),
+                ShotSource.Portrait => Path.GetFileName(portrait) + (repeated ? " (otra vez: sin plano nuevo donde aparezca)" : "")
+                                       + (continued is not null ? $" ({continued})" : ""),
                 _ => "imagen de la escena",
             });
+            lastWasPlano = source is ShotSource.TrailerClip or ShotSource.TrailerStill && pick is not null;
+            if (lastWasPlano) lastPick = pick;
 
             var output = Path.Combine(dir, $"shot_{(k + 1).ToString("000", CultureInfo.InvariantCulture)}.mp4");
             var args = source switch
@@ -542,6 +624,65 @@ public sealed partial class VideoRenderService(
     public const float MinFrameMatch = 0.27f;
 
     /// <summary>
+    /// Un plano muestra a un personaje si se parece a su retrato más que a cualquier
+    /// otro retrato del elenco (margen &gt; 0; ver Scripts/frame_match.py). Medido el
+    /// 27-nov-2026 con el tráiler de la T1 de Edgerunners contra el elenco de AniList
+    /// (25 retratos): 3 de 3 planos aceptados correctos, pero encuentra pocos (3 de
+    /// 19 planos claros de David y Lucy). Con un elenco de 4 la precisión caía a
+    /// 0,3–0,5: por eso se compara contra el elenco entero de la serie.
+    /// </summary>
+    public const float MinCastMargin = 0f;
+
+    private static string FaceKey(string name) => "face:" + name;
+
+    /// <summary>
+    /// Retratos de referencia para buscar en el metraje a los personajes que se
+    /// vuelven a nombrar: el elenco de AniList de cada serie con póster en el plan,
+    /// más el retrato de cada nombrado que no esté en ese elenco. Clave: el nombre
+    /// tal como lo escribe el plan para los nombrados; el de AniList para el resto.
+    /// </summary>
+    private async Task<Dictionary<string, string>> CastFacesAsync(VideoPlan plan, IntroductionResult intro, string dir, CancellationToken ct)
+    {
+        var faces = new Dictionary<string, string>(StringComparer.Ordinal);
+        var wanted = intro.Specs.SelectMany(s => s).OfType<ShotReference>()
+            .Where(r => r is { Again: true, Kind: ShotKind.Character }).SelectMany(r => r.Names).Distinct().ToList();
+        if (wanted.Count == 0) return faces;
+
+        var series = plan.Scenes.SelectMany(s => s.Shots ?? []).Select(s => ShotReference.Parse(s.Show))
+            .Where(r => r.Kind == ShotKind.Poster && r.Value.Length > 0).Select(r => r.Value)
+            .DistinctBy(v => string.Join(' ', ShotTiming.Tokens(v))).Take(3).ToList();
+        var cast = new List<(string Name, string Path)>();
+        foreach (var s in series)
+            foreach (var c in await mentions.SeriesCastAsync(s, dir, ct))
+                if (!cast.Any(x => x.Path == c.Path)) cast.Add(c);
+
+        foreach (var name in wanted)
+        {
+            var match = cast.FirstOrDefault(c => SameCharacter(name, c.Name));
+            var path = match.Path ?? await mentions.CharacterAsync(name, dir, ct);
+            if (path is not null) faces[name] = path;
+        }
+        foreach (var (name, path) in cast)
+            if (!faces.ContainsValue(path)) faces.TryAdd(name, path);
+        logger.LogInformation("Personajes nombrados otra vez: {Wanted} — {Found} con retrato, contra un elenco de {Cast}",
+            wanted.Count, wanted.Count(faces.ContainsKey), faces.Count);
+        return faces;
+    }
+
+    /// <summary>
+    /// "David Martínez" = "David Martinez"; "Lucy Kushinada" = "Lucy" (AniList a veces
+    /// guarda solo el nombre de pila): el mismo primer nombre y uno contiene al otro.
+    /// Público para tests.
+    /// </summary>
+    public static bool SameCharacter(string a, string b)
+    {
+        var x = ShotTiming.Tokens(MentionImageService.WithoutAccents(a));
+        var y = ShotTiming.Tokens(MentionImageService.WithoutAccents(b));
+        if (x.Count == 0 || y.Count == 0 || x[0] != y[0]) return false;
+        return x.All(y.Contains) || y.All(x.Contains);
+    }
+
+    /// <summary>
     /// Si la toma nombra a un personaje, su retrato oficial normalizado a
     /// 1920x1080 (fondo desenfocado: los retratos son verticales). No repite el
     /// mismo retrato en dos tomas seguidas. Null si la toma no es un personaje.
@@ -577,7 +718,8 @@ public sealed partial class VideoRenderService(
     /// Si falla (sin torch, sin modelo), el video sigue con la rotación de siempre.
     /// </summary>
     private async Task<Dictionary<string, List<(int Index, float Score)>>> MatchFramesAsync(
-        VideoPlan plan, FootageLibrary footage, VideoRenderOptions opt, string dir, CancellationToken ct)
+        VideoPlan plan, FootageLibrary footage, IReadOnlyDictionary<string, string> faces,
+        VideoRenderOptions opt, string dir, CancellationToken ct)
     {
         var queries = plan.Scenes.SelectMany(s => s.VisualQueries ?? [])
             .Where(q => visuals.FindCharacter(q) is null)
@@ -585,14 +727,14 @@ public sealed partial class VideoRenderService(
                 .Select(s => ShotReference.Parse(s.Show)).Where(r => r.Kind == ShotKind.Scene && r.Value.Length > 0).Select(r => r.Value))
             .Distinct().ToList();
         var result = new Dictionary<string, List<(int, float)>>();
-        if (queries.Count == 0) return result;
+        if (queries.Count == 0 && faces.Count == 0) return result;
 
         var job = Path.Combine(dir, "frame_match_job.json");
         var output = Path.Combine(dir, "frame_match.json");
         // Todos los puntajes (top = todos los fotogramas): después cada toma se queda
         // con los de la fuente de su escena.
         await File.WriteAllTextAsync(job, System.Text.Json.JsonSerializer.Serialize(
-            new { frames = footage.Stills.Select(s => s.Segment.Still), queries, top = footage.Stills.Count }), ct);
+            new { frames = footage.Stills.Select(s => s.Segment.Still), queries, top = footage.Stills.Count, faces }), ct);
         try
         {
             var parts = opt.MatcherPython.Split(' ', StringSplitOptions.RemoveEmptyEntries);
@@ -942,6 +1084,23 @@ public sealed partial class VideoRenderService(
     {
         var pools = new List<FootagePool>();
         var kept = new List<(float[] Signature, int Moment, string Pool)>();
+        if (opt.Catalog is { } catalog)
+        {
+            // Con catálogo, el metraje ya está bajado y cortado: sus planos usables,
+            // con el mismo id que eligió el director.
+            foreach (var source in catalog.Sources)
+            {
+                var path = catalog.PathOf(source.File);
+                if (!File.Exists(path)) { logger.LogWarning("Catálogo: falta el video {Path}", path); continue; }
+                var segments = catalog.Usable.Where(s => s.Source == source.Id)
+                    .Select(s => new FootageSegment(s.Start, s.Length, catalog.PathOf(s.Still), s.Start + s.Length / 2, s.Moment, s.Id))
+                    .ToList();
+                if (segments.Count > 0) pools.Add(new FootagePool(source.Id, source.Kind, path, segments));
+            }
+            logger.LogInformation("Metraje del catálogo {Series}: {Pools} videos, {Shots} planos",
+                catalog.Series, pools.Count, pools.Sum(p => p.Segments.Count));
+            return new FootageLibrary(pools);
+        }
         if (plan.Footage is { Count: > 0 })
         {
             Directory.CreateDirectory(Path.Combine(dir, "footage"));
@@ -1091,7 +1250,7 @@ public sealed partial class VideoRenderService(
     public const double MinSegmentSeconds = 0.6;
 
     [GeneratedRegex(@"pts_time:([\d.]+)")]
-    private static partial Regex ShowInfoTime();
+    internal static partial Regex ShowInfoTime();
 
     /// <summary>Diferencia media (0–255) por debajo de la cual dos planos se consideran el mismo.</summary>
     public const float SimilarSignature = 22f;
@@ -1404,7 +1563,7 @@ public sealed partial class VideoRenderService(
         => (await RunFullAsync(file, args, workDir, ct, limit)).Out;
 
     /// <summary>Igual que <see cref="RunAsync"/> pero también devuelve stderr (donde ffmpeg escribe showinfo).</summary>
-    private static async Task<(string Out, string Err)> RunFullAsync(string file, IEnumerable<string> args, string workDir, CancellationToken ct, TimeSpan? limit = null)
+    internal static async Task<(string Out, string Err)> RunFullAsync(string file, IEnumerable<string> args, string workDir, CancellationToken ct, TimeSpan? limit = null)
     {
         var psi = new ProcessStartInfo(file)
         {

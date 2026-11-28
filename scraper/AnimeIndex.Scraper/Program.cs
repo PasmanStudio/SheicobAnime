@@ -13,6 +13,114 @@ using Microsoft.EntityFrameworkCore;
 using Serilog;
 using Serilog.Formatting.Json;
 
+// ── Catálogo de planos de una serie para los videos de YouTube (LOCAL) ────────
+// Usage: dotnet run --project scraper/AnimeIndex.Scraper -- --youtube-catalog "Cyberpunk: Edgerunners"
+//          [--manifest youtube/catalog/<slug>.json] [--catalog-dir youtube-output/catalog/<slug>]
+//          [--video s1-trailer:ax5YUmkWf_Y:trailer:1]… [--character "Weak Kingsley"]…
+//          [--max-calls 40] [--model gemini-2.5-flash] [--yt-dlp yt-dlp]
+// Sin manifiesto ni --video: propone uno (canales verificados) SIN aprobar y termina:
+// revisarlo y poner "approved": true. Con --video, el manifiesto queda aprobado.
+// Después baja los videos, los corta en planos y los describe con Gemini Vision
+// (una llamada por hoja de 12; necesita Ai__ApiKey). Corre en local porque YouTube
+// bloquea yt-dlp en los runners. Videos, fotogramas y catalog.json van a
+// --catalog-dir, FUERA del repo (es público). Se puede volver a correr: retoma.
+if (args.Contains("--youtube-catalog"))
+{
+    Log.Logger = new LoggerConfiguration()
+        .MinimumLevel.Override("System.Net.Http", Serilog.Events.LogEventLevel.Warning)
+        .MinimumLevel.Override("Microsoft", Serilog.Events.LogEventLevel.Warning)
+        .WriteTo.Console(outputTemplate: "{Timestamp:HH:mm:ss} {Level:u3} {Message:lj}{NewLine}{Exception}")
+        .CreateLogger();
+    static string? CatArg(string[] a, string name)
+    {
+        var i = Array.IndexOf(a, name);
+        return i >= 0 && i + 1 < a.Length ? a[i + 1] : null;
+    }
+    static List<string> CatArgs(string[] a, string name) =>
+        a.Select((v, i) => (v, i)).Where(x => x.v == name && x.i + 1 < a.Length).Select(x => a[x.i + 1]).ToList();
+    try
+    {
+        var series = CatArg(args, "--youtube-catalog") ?? throw new ArgumentException("--youtube-catalog \"<serie>\"");
+        var slug = AnimeIndex.Scraper.Infrastructure.YouTube.SeriesCatalog.Slug(series);
+        // Los valores por defecto van contra la raíz del repo: `dotnet run --project` puede
+        // correr desde la carpeta del proyecto y el manifiesto quedaría fuera de youtube/catalog.
+        var repoRoot = Directory.GetCurrentDirectory();
+        for (var d = new DirectoryInfo(repoRoot); d is not null; d = d.Parent)
+            if (Path.Exists(Path.Combine(d.FullName, ".git"))) { repoRoot = d.FullName; break; }
+        var manifestPath = Path.GetFullPath(CatArg(args, "--manifest") ?? Path.Combine(repoRoot, "youtube", "catalog", slug + ".json"));
+        var catalogDir = Path.GetFullPath(CatArg(args, "--catalog-dir") ?? Path.Combine(repoRoot, "youtube-output", "catalog", slug));
+
+        var catBuilder = Host.CreateApplicationBuilder(args);
+        catBuilder.Services.AddSerilog(Log.Logger);
+        var catAi = new AnimeIndex.Scraper.Infrastructure.AiRewrite.AiSettings();
+        catBuilder.Configuration.GetSection("Ai").Bind(catAi);
+        catAi.Model = CatArg(args, "--model") ?? "gemini-2.5-flash";
+        catBuilder.Services.AddSingleton(catAi);
+        catBuilder.Services.AddHttpClient("gemini", c => c.Timeout = TimeSpan.FromMinutes(3));
+        catBuilder.Services.AddHttpClient("youtube-research", c =>
+        {
+            c.Timeout = TimeSpan.FromSeconds(30);
+            c.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "SheicobAnimeBot/1.0 (video research)");
+            c.DefaultRequestHeaders.TryAddWithoutValidation("Accept", "*/*");
+        });
+        catBuilder.Services.AddScoped<AnimeIndex.Scraper.Infrastructure.AiRewrite.GeminiClient>();
+        catBuilder.Services.AddScoped<AnimeIndex.Scraper.Infrastructure.YouTube.MentionImageService>();
+        catBuilder.Services.AddScoped<AnimeIndex.Scraper.Infrastructure.YouTube.SeriesCatalogService>();
+        await using var catScope = catBuilder.Build().Services.CreateAsyncScope();
+        var builder = catScope.ServiceProvider.GetRequiredService<AnimeIndex.Scraper.Infrastructure.YouTube.SeriesCatalogService>();
+        using var catCts = new CancellationTokenSource(TimeSpan.FromMinutes(120));
+        var catOpt = new AnimeIndex.Scraper.Infrastructure.YouTube.CatalogOptions(
+            YtDlpCommand: CatArg(args, "--yt-dlp") ?? "yt-dlp",
+            MaxCalls: int.TryParse(CatArg(args, "--max-calls"), out var mc) ? Math.Clamp(mc, 0, 200) : 40);
+
+        var manifest = File.Exists(manifestPath)
+            ? AnimeIndex.Scraper.Infrastructure.YouTube.CatalogManifest.Parse(await File.ReadAllTextAsync(manifestPath))
+            : new AnimeIndex.Scraper.Infrastructure.YouTube.CatalogManifest { Series = series };
+        // --video id:youtubeId:kind[:temporada] — lo elige una persona: queda aprobado.
+        foreach (var v in CatArgs(args, "--video"))
+        {
+            var p = v.Split(':');
+            if (p.Length < 3) throw new ArgumentException($"--video {v}: id:youtubeId:kind[:temporada]");
+            manifest.Videos.RemoveAll(x => x.Id == p[0]);
+            manifest.Videos.Add(new AnimeIndex.Scraper.Infrastructure.YouTube.CatalogVideo
+            {
+                Id = p[0], YouTube = p[1], Kind = p[2],
+                Season = p.Length > 3 && int.TryParse(p[3], out var season) ? season : null,
+            });
+            manifest.Approved = true;
+        }
+        foreach (var c in CatArgs(args, "--character"))
+            if (!manifest.Characters.Contains(c)) manifest.Characters.Add(c);
+
+        if (manifest.Videos.Count == 0)
+        {
+            Directory.CreateDirectory(catalogDir);
+            manifest = await builder.ProposeAsync(series, catOpt, catalogDir, catCts.Token);
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(manifestPath)!);
+        await File.WriteAllTextAsync(manifestPath, manifest.ToJson());
+        if (!manifest.Approved)
+        {
+            Log.Warning("Manifiesto propuesto con {N} videos: {Path}. Revisalo (oficiales, sin subtítulos quemados), " +
+                        "poné \"approved\": true y volvé a correr.", manifest.Videos.Count, manifestPath);
+            return;
+        }
+        if (!catAi.IsConfigured && catOpt.MaxCalls > 0)
+            throw new InvalidOperationException("Falta la key de Gemini: Ai__ApiKey (o --max-calls 0 para solo bajar y cortar)");
+        await builder.BuildAsync(manifest, catalogDir, catOpt, catCts.Token);
+    }
+    catch (Exception ex)
+    {
+        Log.Fatal(ex, "Catálogo de YouTube falló");
+        Environment.ExitCode = 1;
+    }
+    finally
+    {
+        await Log.CloseAndFlushAsync();
+    }
+    return;
+}
+
 // ── Prototipo de video para YouTube (one-shot, sin DB) ───────────────────────
 // Usage: dotnet run --project scraper/AnimeIndex.Scraper -- --youtube
 //          --topic "La historia de Frieren"  [--anime "Frieren"]  [--source <url>]…
@@ -72,6 +180,7 @@ if (args.Contains("--youtube"))
         ytBuilder.Services.AddScoped<AnimeIndex.Scraper.Infrastructure.YouTube.MentionImageService>();
         ytBuilder.Services.AddScoped<AnimeIndex.Scraper.Infrastructure.YouTube.MentionDetector>();
         ytBuilder.Services.AddScoped<AnimeIndex.Scraper.Infrastructure.YouTube.VideoRenderService>();
+        ytBuilder.Services.AddScoped<AnimeIndex.Scraper.Infrastructure.YouTube.ShotDirector>();
 
         await using var ytScope = ytBuilder.Build().Services.CreateAsyncScope();
         var sp = ytScope.ServiceProvider;
@@ -178,6 +287,42 @@ if (args.Contains("--youtube"))
                 .AnnotateAsync(plan, anime, Path.GetFullPath(outDir), ytCts.Token);
         }
 
+        // --catalog <dir>: catálogo de planos de la serie (salida de --youtube-catalog).
+        // El director elige, frase por frase, el plano que muestra lo que se dice y
+        // marca los huecos (1-3 llamadas a Gemini). Un plan que ya trae sus planos
+        // ("catalog" en plan.json) no lo vuelve a llamar, salvo con --redirect.
+        AnimeIndex.Scraper.Infrastructure.YouTube.SeriesCatalog? catalog = null;
+        if (YtArg(args, "--catalog") is { } catalogDir)
+        {
+            catalog = AnimeIndex.Scraper.Infrastructure.YouTube.SeriesCatalog.Load(catalogDir);
+            Log.Information("Catálogo {Series}: {Usable} planos usables de {Shots}", catalog.Series,
+                catalog.Usable.Count(), catalog.Shots.Count);
+            Directory.CreateDirectory(outDir);
+            if (plan.Catalog is null || args.Contains("--redirect"))
+            {
+                if (!ytAi.IsConfigured)
+                    throw new InvalidOperationException("El director necesita la key de Gemini (Ai__ApiKey)");
+                var outcome = await sp.GetRequiredService<AnimeIndex.Scraper.Infrastructure.YouTube.ShotDirector>()
+                    .DirectAsync(plan, catalog, ytCts.Token);
+                // director.md lo reescribe el render (con el tiempo de cada toma); las
+                // correcciones de la validación quedan aparte.
+                var report = AnimeIndex.Scraper.Infrastructure.YouTube.ShotDirector.Report(plan, catalog, outcome.Issues);
+                await File.WriteAllTextAsync(Path.Combine(outDir, "director.md"), report);
+                var corrections = report.IndexOf("## Correcciones", StringComparison.Ordinal);
+                await File.WriteAllTextAsync(Path.Combine(outDir, "director_validacion.md"),
+                    corrections >= 0 ? report[corrections..] : "Sin correcciones.\n");
+                await File.WriteAllTextAsync(Path.Combine(outDir, "plan.json"), plan.ToJson());
+            }
+            else Log.Information("El plan ya trae los planos del director ({Series}): no se lo vuelve a llamar", plan.Catalog);
+        }
+
+        // --director-only: el plan con las tomas del director y director.md, sin render.
+        if (args.Contains("--director-only"))
+        {
+            Log.Information("Director listo: {Dir}", Path.GetFullPath(outDir));
+            return;
+        }
+
         // --thumbnail-only: solo las miniaturas del plan (para iterar el diseño).
         if (args.Contains("--thumbnail-only"))
         {
@@ -219,7 +364,8 @@ if (args.Contains("--youtube"))
             MusicVolume: args.Contains("--no-music") ? 0
                 : double.TryParse(YtArg(args, "--music-volume"), System.Globalization.NumberStyles.Float,
                     System.Globalization.CultureInfo.InvariantCulture, out var musicVol)
-                    ? Math.Clamp(musicVol, 0, 1) : AnimeIndex.Scraper.Infrastructure.YouTube.VideoMusic.DefaultVolume);
+                    ? Math.Clamp(musicVol, 0, 1) : AnimeIndex.Scraper.Infrastructure.YouTube.VideoMusic.DefaultVolume,
+            Catalog: catalog);
         await sp.GetRequiredService<AnimeIndex.Scraper.Infrastructure.YouTube.VideoRenderService>()
             .RenderAsync(plan, found, options, ytCts.Token);
     }

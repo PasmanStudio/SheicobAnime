@@ -1,0 +1,31 @@
+{
+  "series": "Cyberpunk: Edgerunners",
+  "approved": true,
+  "videos": [
+    {
+      "id": "s1-trailer",
+      "youTube": "ax5YUmkWf_Y",
+      "kind": "trailer",
+      "season": 1,
+      "url": "https://www.youtube.com/watch?v=ax5YUmkWf_Y"
+    },
+    {
+      "id": "s2-trailer",
+      "youTube": "urV5GzXcXsQ",
+      "kind": "trailer",
+      "season": 2,
+      "url": "https://www.youtube.com/watch?v=urV5GzXcXsQ"
+    },
+    {
+      "id": "mv-watson",
+      "youTube": "c8vjJ43bCVY",
+      "kind": "mv",
+      "season": 2,
+      "url": "https://www.youtube.com/watch?v=c8vjJ43bCVY"
+    }
+  ],
+  "characters": [
+    "Weak Kingsley",
+    "Avida Yang"
+  ]
+}
