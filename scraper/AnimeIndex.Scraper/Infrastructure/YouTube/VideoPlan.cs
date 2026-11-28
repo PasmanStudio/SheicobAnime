@@ -26,6 +26,13 @@ public sealed class VideoPlan
     public List<FootageSource>? Footage { get; set; }
 
     /// <summary>
+    /// Serie del catálogo de planos con el que el <see cref="ShotDirector"/> eligió las
+    /// tomas ("plano: …"). Con esto, un --plan no vuelve a llamar al director: usa los
+    /// planos ya elegidos (el render necesita el mismo catálogo, --catalog).
+    /// </summary>
+    public string? Catalog { get; set; }
+
+    /// <summary>
     /// Tono de la música de fondo: epic | dark | upbeat | chill | emotional (los
     /// moods de la biblioteca de los reels). Lo elige Gemini; null → "dark", que
     /// le queda bien a las teorías.
@@ -202,4 +209,10 @@ public sealed class VideoShotSpec
     /// "scene: a city skyline at night with neon lights", "ai: ...", "keyart".
     /// </summary>
     public string Show { get; set; } = "";
+
+    /// <summary>
+    /// Lo que habría que ver y el catálogo no tiene (lo declara el <see cref="ShotDirector"/>).
+    /// La toma va con la tarjeta de <see cref="Show"/>; el hueco queda en director.md.
+    /// </summary>
+    public string? Gap { get; set; }
 }

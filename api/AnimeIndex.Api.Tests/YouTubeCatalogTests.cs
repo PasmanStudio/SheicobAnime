@@ -1,0 +1,339 @@
+using AnimeIndex.Scraper.Infrastructure.YouTube;
+
+namespace AnimeIndex.Api.Tests;
+
+/// <summary>Catálogo de planos por serie y director de tomas: lo que no hace red.</summary>
+public class YouTubeCatalogTests
+{
+    private static SeriesCatalog Catalog() => new()
+    {
+        Series = "Cyberpunk: Edgerunners",
+        Cast = [new() { Name = "David Martinez" }, new() { Name = "Lucy" }, new() { Name = "Weak Kingsley" }],
+        Sources =
+        [
+            new() { Id = "s1-trailer", Kind = "trailer", Season = 1, Label = "Tráiler T1" },
+            new() { Id = "mv-watson", Kind = "mv", Season = 2, Label = "Videoclip" },
+        ],
+        Shots =
+        [
+            Shot("s1-trailer-003", "s1-trailer", 1, "David corre por un pasillo con la campera amarilla", ["David Martinez"]),
+            Shot("s1-trailer-007", "s1-trailer", 2, "Lucy mira la luna desde un tren", ["Lucy"]),
+            Shot("s1-trailer-009", "s1-trailer", 3, "logo de Netflix", [], usable: false),
+            Shot("s1-trailer-012", "s1-trailer", 4, "David en primer plano, sangrando", ["David Martinez"]),
+            Shot("mv-watson-001", "mv-watson", 5, "Weak le regala una rosa a Avida", ["Weak Kingsley"]),
+            Shot("mv-watson-002", "mv-watson", 4, "el mismo plano de David, recortado", ["David Martinez"]), // mismo momento que s1-trailer-012
+            new() { Id = "mv-watson-003", Source = "mv-watson", Moment = 6 }, // sin describir
+        ],
+    };
+
+    private static CatalogShot Shot(string id, string source, int moment, string desc, List<string> chars, bool usable = true) =>
+        new() { Id = id, Source = source, Moment = moment, Desc = desc, Chars = chars, Usable = usable, Length = 2 };
+
+    private static VideoPlan Plan(params string[] narrations) => new()
+    {
+        Title = "Prueba",
+        Scenes = narrations.Select(n => new VideoScene { Narration = n }).ToList(),
+    };
+
+    // ── Catálogo ───────────────────────────────────────────────────────────
+
+    [Fact]
+    public void Slug_AndShotIds_AreFileSafe()
+    {
+        Assert.Equal("cyberpunk-edgerunners", SeriesCatalog.Slug("Cyberpunk: Edgerunners"));
+        Assert.Equal("sousou-no-frieren", SeriesCatalog.Slug("Sousou no Frieren"));
+        Assert.Equal("s1-trailer-012", SeriesCatalog.ShotId("s1-trailer", 12));
+    }
+
+    [Fact]
+    public void Segments_KeepMarginsAndDropFlashes()
+    {
+        var segments = SeriesCatalogService.Segments([0, 2.0, 2.4, 5.0], 0.6).ToList();
+        Assert.Equal(2, segments.Count); // 2.0→2.4 es un destello
+        Assert.Equal((0.15, 1.85, 0), (Math.Round(segments[0].Start, 2), Math.Round(segments[0].End, 2), segments[0].Cut));
+        Assert.Equal(2, segments[1].Cut);
+    }
+
+    [Fact]
+    public void PendingSheets_GroupByVideo_InChunksOfTwelve()
+    {
+        var catalog = new SeriesCatalog
+        {
+            Shots = Enumerable.Range(0, 14).Select(i => new CatalogShot { Id = $"a-{i:000}", Source = "a" })
+                .Concat(Enumerable.Range(0, 3).Select(i => new CatalogShot { Id = $"b-{i:000}", Source = "b" }))
+                .Append(new CatalogShot { Id = "b-099", Source = "b", Desc = "ya descripto" })
+                .ToList(),
+        };
+        var sheets = catalog.PendingSheets();
+        Assert.Equal([12, 2, 3], sheets.Select(s => s.Count));
+        Assert.All(sheets, s => Assert.Single(s.Select(x => x.Source).Distinct()));
+        Assert.DoesNotContain(sheets.SelectMany(s => s), s => s.Id == "b-099");
+    }
+
+    [Fact]
+    public void ParseDescriptions_ByNumber_TolerantToShapes()
+    {
+        const string json = """
+            ```json
+            {"shots":[
+              {"n":2,"desc":"Lucy en el tren","chars":"Lucy, David","place":"tren","mood":"triste","text":null,"usable":true},
+              {"n":1,"desc":"logo del estudio","chars":[],"usable":"no"},
+              {"n":9,"desc":"fuera de la hoja"},
+              {"n":3,"desc":""}
+            ]}
+            ```
+            """;
+        var found = ContactSheet.ParseDescriptions(json, 3);
+        Assert.False(found[0]!.Usable);
+        Assert.Equal(["Lucy", "David"], found[1]!.Chars);
+        Assert.Equal("tren", found[1]!.Place);
+        Assert.Null(found[2]); // descripción vacía = sin describir
+    }
+
+    [Fact]
+    public void ParseDescriptions_AcceptsBareListInOrder()
+    {
+        var found = ContactSheet.ParseDescriptions("""[{"desc":"uno"},{"desc":"dos","usable":false}]""", 2);
+        Assert.Equal("uno", found[0]!.Desc);
+        Assert.False(found[1]!.Usable);
+    }
+
+    [Fact]
+    public void ApplyDescriptions_MapsNamesToTheCast()
+    {
+        var catalog = Catalog();
+        var sheet = new List<CatalogShot> { new() { Id = "x-001", Source = "x" }, new() { Id = "x-002", Source = "x" } };
+        var applied = catalog.ApplyDescriptions(sheet,
+        [
+            new ShotDescription("David y Lucy en la azotea", ["David Martínez", "Lucy", "Kiwi"], "azotea", "ninguno", "-", true),
+            null,
+        ]);
+        Assert.Equal(1, applied);
+        Assert.Equal(["David Martinez", "Lucy", "Kiwi"], sheet[0].Chars); // "Kiwi" no está en el elenco: queda igual
+        Assert.Null(sheet[0].Mood);
+        Assert.Null(sheet[0].Text);
+        Assert.Null(sheet[1].Desc);
+    }
+
+    [Fact]
+    public void PromptText_ListsOnlyUsableDescribedShots()
+    {
+        var text = Catalog().ToPromptText();
+        Assert.Contains("s1-trailer-003 [2.0s] {David Martinez} David corre", text);
+        Assert.Contains("## mv-watson: Videoclip (temporada 2)", text);
+        Assert.DoesNotContain("s1-trailer-009", text); // logo: no usable
+        Assert.DoesNotContain("mv-watson-003", text);  // sin describir
+    }
+
+    [Theory]
+    [InlineData("ax5YUmkWf_Y\tNetflix\tTrue\t180\tCyberpunk: Edgerunners | Official Trailer | Netflix", "trailer", null)]
+    [InlineData("urV5GzXcXsQ\tNetflix\tTrue\t150\tCyberpunk: Edgerunners Season 2 Teaser", "teaser", 2)]
+    public void SearchLine_VerifiedChannelBecomesCandidate(string line, string kind, int? season)
+    {
+        var v = SeriesCatalogService.ParseSearchLine(line);
+        Assert.NotNull(v);
+        Assert.Equal(kind, v.Kind);
+        Assert.Equal(season, v.Season);
+    }
+
+    [Theory]
+    [InlineData("ax5YUmkWf_Y\tFanEdits\tFalse\t180\tEdgerunners AMV")] // canal sin verificar
+    [InlineData("ax5YUmkWf_Y\tNetflix\tTrue\t1500\tEdgerunners full episode")] // demasiado largo
+    [InlineData("not-an-id\tNetflix\tTrue\t100\tTrailer")]
+    public void SearchLine_RejectsUnofficialOrLong(string line) => Assert.Null(SeriesCatalogService.ParseSearchLine(line));
+
+    [Fact]
+    public void AssignIds_AreUniquePerSeasonAndKind()
+    {
+        var videos = new List<CatalogVideo>
+        {
+            new() { Kind = "trailer", Season = 1 }, new() { Kind = "trailer", Season = 1 }, new() { Kind = "mv" }, new() { Id = "mv", Kind = "pv" },
+        };
+        SeriesCatalogService.AssignIds(videos);
+        Assert.Equal(["s1-trailer", "s1-trailer-2", "mv-2", "mv"], videos.Select(v => v.Id));
+    }
+
+    // ── Director ───────────────────────────────────────────────────────────
+
+    [Fact]
+    public void ParseResponse_ReadsScenesAndShots()
+    {
+        var parsed = ShotDirector.ParseResponse("""
+            {"scenes":[
+              {"n":1,"shots":[{"at":"David corre","show":"plano:s1-trailer-003"},{"at":"","show":"poster: X"}]},
+              {"scene":2,"shots":[{"at":"se desmaya","show":"gap: Lucy desmayada","card":"Lucy | se desmaya"}]},
+              {"shots":[]}
+            ]}
+            """);
+        Assert.Single(parsed[1]); // "at" vacío se descarta
+        Assert.Equal(new DirectorShot("se desmaya", "gap: Lucy desmayada", "Lucy | se desmaya"), parsed[2][0]);
+        Assert.Equal(2, parsed.Count);
+    }
+
+    [Fact]
+    public void Apply_ValidatesIdsUsabilityRepeatsAndAnchors()
+    {
+        var plan = Plan(
+            "David corre sin mirar atrás mientras la ciudad arde detrás de él.",
+            "Lucy, en cambio, sueña con la luna y con escapar.");
+        var proposal = new Dictionary<int, List<DirectorShot>>
+        {
+            [1] =
+            [
+                new("David corre", "plano:s1-trailer-003"),
+                new("sin mirar", "plano:no-existe-001"),          // no existe
+                new("la ciudad arde", "plano:s1-trailer-009"),    // no usable
+                new("detrás de él", "plano:s1-trailer-003"),      // repetido
+            ],
+            [2] =
+            [
+                new("Lucy en cambio", "plano:s1-trailer-007"),
+                new("sueña con la luna", "plano:s1-trailer-012"),
+                new("y con escapar", "plano:mv-watson-002"),      // mismo momento que s1-trailer-012
+                new("algo que no dice", "card: X"),               // «at» que no está en la narración
+            ],
+        };
+        var outcome = ShotDirector.Apply(plan, proposal, Catalog());
+
+        Assert.Equal(["plano: s1-trailer-003"], plan.Scenes[0].Shots!.Select(s => s.Show));
+        Assert.Equal(["plano: s1-trailer-007", "plano: s1-trailer-012"], plan.Scenes[1].Shots!.Select(s => s.Show));
+        Assert.Equal(3, outcome.Planos);
+        Assert.Equal(5, outcome.Issues.Count);
+        Assert.Equal("Cyberpunk: Edgerunners", plan.Catalog);
+    }
+
+    [Fact]
+    public void Apply_GapsBecomeCards_NeverFillerShots()
+    {
+        var plan = Plan("Lucy se desmaya en sus brazos y todo se apaga.");
+        var outcome = ShotDirector.Apply(plan, new Dictionary<int, List<DirectorShot>>
+        {
+            [1] =
+            [
+                new("Lucy se desmaya", "gap: Lucy desmayada en brazos de David", "Lucy | se desmaya"),
+                new("todo se apaga", "scene: a city blackout"), // descripción sin plano = hueco
+            ],
+        }, Catalog());
+
+        var shots = plan.Scenes[0].Shots!;
+        Assert.Equal("card: Lucy | se desmaya", shots[0].Show);
+        Assert.Equal("Lucy desmayada en brazos de David", shots[0].Gap);
+        Assert.Equal("keyart", shots[1].Show);
+        Assert.Equal("a city blackout", shots[1].Gap);
+        Assert.Equal(2, outcome.Gaps);
+        Assert.Equal(0, outcome.Planos);
+    }
+
+    [Fact]
+    public void Apply_CharacterAlreadyPresented_GoesToAnUnusedShotWhereTheyAppear()
+    {
+        var plan = Plan("David Martínez llega a Night City.", "Años después, David vuelve a caer.", "Y David no se rinde.", "David otra vez.");
+        ShotDirector.Apply(plan, new Dictionary<int, List<DirectorShot>>
+        {
+            [1] = [new("David Martínez llega", "character: David Martinez")],
+            [2] = [new("Años después", "plano:s1-trailer-003"), new("David vuelve", "character: David Martinez")],
+            [3] = [new("Y David", "character: David Martinez")],
+            [4] = [new("David otra vez", "character: David Martinez")],
+        }, Catalog());
+
+        Assert.Equal("character: David Martinez", plan.Scenes[0].Shots![0].Show); // primera presentación: retrato
+        Assert.Equal("plano: s1-trailer-012", plan.Scenes[1].Shots![1].Show);    // 003 ya usado: el siguiente donde aparece
+        // mv-watson-002 comparte momento con 012: no hay más planos nuevos de David → retrato otra vez.
+        Assert.Equal("character: David Martinez", plan.Scenes[2].Shots![0].Show);
+        Assert.Equal("character: David Martinez", plan.Scenes[3].Shots![0].Show);
+    }
+
+    [Fact]
+    public void Apply_FirstShotWithoutAnchor_StartsWithTheScene_AndEmptyScenesGetKeyArt()
+    {
+        var plan = Plan("¿Quién no recuerda el final de la serie?", "Nadie lo olvida.");
+        var outcome = ShotDirector.Apply(plan, new Dictionary<int, List<DirectorShot>>
+        {
+            [1] = [new("palabras inventadas", "plano:s1-trailer-007")],
+        }, Catalog());
+
+        Assert.Equal("Quién no recuerda", plan.Scenes[0].Shots![0].At);
+        Assert.Equal("plano: s1-trailer-007", plan.Scenes[0].Shots![0].Show);
+        Assert.Equal("keyart", plan.Scenes[1].Shots![0].Show);
+        Assert.NotNull(plan.Scenes[1].Shots![0].Gap);
+        Assert.Equal(1, outcome.Gaps);
+    }
+
+    [Fact]
+    public void Apply_ShotsMustMoveForward()
+    {
+        var plan = Plan("Lucy mira la luna y Lucy mira la luna otra vez.");
+        ShotDirector.Apply(plan, new Dictionary<int, List<DirectorShot>>
+        {
+            [1] = [new("Lucy mira", "plano:s1-trailer-007"), new("Lucy mira", "plano:s1-trailer-003"), new("otra vez", "poster: X")],
+        }, Catalog());
+        // El segundo «Lucy mira» encaja con la segunda vez que se dice, no con la primera.
+        Assert.Equal(3, plan.Scenes[0].Shots!.Count);
+        var starts = plan.Scenes[0].Shots!.Select(s => s.At).ToList();
+        Assert.Equal(["Lucy mira", "Lucy mira", "otra vez"], starts);
+    }
+
+    [Fact]
+    public void Report_ShowsDescriptionsAndGaps()
+    {
+        var plan = Plan("David corre sin mirar atrás.", "Lucy se desmaya.");
+        var catalog = Catalog();
+        ShotDirector.Apply(plan, new Dictionary<int, List<DirectorShot>>
+        {
+            [1] = [new("David corre", "plano:s1-trailer-003")],
+            [2] = [new("Lucy se desmaya", "gap: Lucy desmayada", "Lucy | se desmaya")],
+        }, catalog);
+        var report = ShotDirector.Report(plan, catalog);
+        Assert.Contains("«David corre» → `s1-trailer-003` (Tráiler T1, 0.0s): {David Martinez} David corre por un pasillo", report);
+        Assert.Contains("- esc 2 «Lucy se desmaya»: Lucy desmayada → `card: Lucy | se desmaya`", report);
+        Assert.Contains("1 planos del catálogo (50%), 1 huecos (50%)", report);
+    }
+
+    [Fact]
+    public void Plano_IsAShotKind_AndSurvivesTheIntroductionLedger()
+    {
+        var r = ShotReference.Parse("plano: s1-trailer-003");
+        Assert.Equal(ShotKind.Plano, r.Kind);
+        Assert.Equal("s1-trailer-003", r.Value);
+        var plan = Plan("a b c d", "e f g h");
+        plan.Scenes[0].Shots = [new() { At = "a", Show = "plano: s1-trailer-003" }];
+        plan.Scenes[1].Shots = [new() { At = "e", Show = "plano: s1-trailer-007" }];
+        var intro = IntroductionLedger.Apply(plan);
+        Assert.Empty(intro.Changes);
+    }
+
+    // ── Elección sin repetir en el render ─────────────────────────────────
+
+    private static FootageLibrary Library()
+    {
+        FootageSegment Seg(string id, double t, int moment) => new(t, 2, id + ".jpg", t + 1, moment, id);
+        return new FootageLibrary(
+        [
+            new FootagePool("s1-trailer", "trailer", "s1.mp4",
+                [Seg("s1-trailer-003", 3, 1), Seg("s1-trailer-004", 6, 2), Seg("s1-trailer-005", 9, 3), Seg("s1-trailer-020", 40, 4)]),
+        ]);
+    }
+
+    [Fact]
+    public void PickShot_ById_ClipWhenLongEnough()
+    {
+        var library = Library();
+        var pick = library.PickShot("s1-trailer-004", 3);
+        Assert.NotNull(pick);
+        Assert.True(pick.AsClip); // 2 s cubren el 60% de 3 s
+        Assert.False(library.PickShot("s1-trailer-005", 4)!.AsClip);
+        Assert.Null(library.PickShot("no-existe", 3));
+    }
+
+    [Fact]
+    public void PickFollowing_ContinuesTheSameSceneWithoutTakingReservedOrUsed()
+    {
+        var library = Library();
+        library.Reserved.Add("s1-trailer-004"); // lo eligió el director para otra frase
+        var first = library.PickShot("s1-trailer-003", 3)!;
+        var next = library.PickFollowing(first, 3);
+        Assert.Equal("s1-trailer-005", next!.Segment.Id);
+        // Después de 005 no queda nada cerca (020 está a 31 s): no hay continuación, nunca uno cualquiera.
+        Assert.Null(library.PickFollowing(next, 3));
+    }
+}

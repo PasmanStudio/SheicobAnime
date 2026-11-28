@@ -27,7 +27,8 @@ public sealed record VideoRenderOptions(
     string MatcherPython = "python",
     bool RequireWordTimes = false,
     double ShotSeconds = 3.5,
-    double MusicVolume = VideoMusic.DefaultVolume)
+    double MusicVolume = VideoMusic.DefaultVolume,
+    SeriesCatalog? Catalog = null)
 {
     public bool UsesClonedVoice => !string.IsNullOrWhiteSpace(CloneRef);
 }
@@ -209,15 +210,27 @@ public sealed partial class VideoRenderService(
         // que se vuelve a nombrar va con metraje (ver director.md).
         var routes = FootageRouter.Route(plan, FootageSources(plan, footage));
         var intro = IntroductionLedger.Apply(plan);
+        var catalog = opt.Catalog;
         var director = DirectorReport(plan, routes, intro);
+        if (catalog is not null)
+        {
+            // Con catálogo, el reporte arranca con lo que eligió el director (frase →
+            // plano con su descripción, huecos); después, cada toma con su tiempo.
+            director = new StringBuilder(ShotDirector.Report(plan, catalog)).Append("\n## Tomas\n\n```\n");
+            foreach (var spec in intro.Specs.SelectMany(s => s).OfType<ShotReference>().Where(r => r.Kind == ShotKind.Plano))
+                footage.Reserved.Add(spec.Value);
+        }
+        FootagePick? lastPick = null; // último plano mostrado: la continuación sigue desde ahí
+        var lastWasPlano = false;
         string? lastPortrait = null;
         var counts = new Dictionary<ShotSource, int>();
         var matched = 0;
         var aiLeft = new[] { MaxAiImages }; // imágenes IA que piden las tomas "ai: ..."
         // Qué fotograma de los videos oficiales muestra cada descripción del storyboard.
         // Y en qué planos aparece cada personaje que se vuelve a nombrar.
-        var faces = footage.IsEmpty ? [] : await CastFacesAsync(plan, intro, dir, ct);
-        var matches = footage.IsEmpty ? [] : await MatchFramesAsync(plan, footage, faces, opt, dir, ct);
+        // Con catálogo no hace falta CLIP: el director ya eligió los planos por lo que muestran.
+        var faces = footage.IsEmpty || catalog is not null ? [] : await CastFacesAsync(plan, intro, dir, ct);
+        var matches = footage.IsEmpty || catalog is not null ? [] : await MatchFramesAsync(plan, footage, faces, opt, dir, ct);
         for (var k = 0; k < shots.Count; k++)
         {
             var shot = shots[k];
@@ -239,6 +252,7 @@ public sealed partial class VideoRenderService(
             string? query;
             string? seen = null; // personaje nombrado otra vez que aparece en el plano elegido
             var repeated = false; // su imagen otra vez: no hubo plano nuevo donde aparezca
+            string? continued = null; // la frase sigue: continuación del plano anterior
             if (anchored)
             {
                 // Lo ya presentado y el relleno (Slot -1) van con metraje.
@@ -246,7 +260,38 @@ public sealed partial class VideoRenderService(
                 source = k % 2 == 0 ? ShotSource.TrailerClip : ShotSource.TrailerStill;
                 if (footage.IsEmpty) source = ShotSource.SceneImage;
                 query = spec is { Kind: ShotKind.Scene, Value.Length: > 0 } ? spec.Value : null;
-                if (spec is { Again: true })
+                if (spec is { Kind: ShotKind.Plano })
+                {
+                    // El plano que eligió el director para esta frase.
+                    pick = footage.PickShot(spec.Value, shot.Duration);
+                    if (pick is not null)
+                    {
+                        source = pick.AsClip ? ShotSource.TrailerClip : ShotSource.TrailerStill;
+                        resolved = true;
+                    }
+                    else logger.LogWarning("Toma {K}: el plano {Id} no está en el metraje del catálogo", k + 1, spec.Value);
+                }
+                else if (catalog is not null && spec is null && (lastWasPlano ? lastPick : null) is { } previous)
+                {
+                    // Relleno con director: la frase sigue. El plano siguiente del mismo
+                    // video (la misma escena del tráiler) o el mismo plano con otro
+                    // movimiento; nunca uno cualquiera.
+                    pick = footage.PickFollowing(previous, shot.Duration);
+                    continued = pick is null ? "continúa: mismo plano" : $"continúa {previous.Segment.Id}";
+                    pick ??= previous with { AsClip = false };
+                    source = pick.AsClip ? ShotSource.TrailerClip : ShotSource.TrailerStill;
+                    resolved = true;
+                }
+                else if (catalog is not null && spec is null && lastPortrait is not null)
+                {
+                    // Después de una tarjeta, un póster o un retrato: sigue esa imagen.
+                    portrait = lastPortrait;
+                    source = ShotSource.Portrait;
+                    resolved = true;
+                    gentle = true;
+                    continued = "continúa: misma imagen";
+                }
+                else if (spec is { Again: true })
                 {
                     // Ya presentado: un plano NUEVO donde aparezca (de cualquier fuente,
                     // no solo la de la escena); si no hay, su imagen otra vez, con
@@ -323,12 +368,18 @@ public sealed partial class VideoRenderService(
             director.Append(CultureInfo.InvariantCulture, $"{k + 1,3} {shot.Start,7:F2}s  esc {shot.Scene + 1,2}  ");
             director.AppendLine(source switch
             {
+                ShotSource.TrailerClip or ShotSource.TrailerStill when pick!.Segment.Id is { } id =>
+                    $"{id} {(pick.AsClip ? "clip" : "fotograma")}{(continued is not null ? $" ({continued})" : "")}" +
+                    (catalog?.Find(id)?.Desc is { } desc ? $" — {desc}" : ""),
                 ShotSource.TrailerClip or ShotSource.TrailerStill =>
                     $"{pick!.Pool.Id} @{pick.Segment.Time:F1}s {(pick.AsClip ? "clip" : "fotograma")}" +
                     (seen is not null ? $" ← aparece «{seen}»" : query is not null && resolved ? $" ← CLIP «{query}»" : ""),
-                ShotSource.Portrait => Path.GetFileName(portrait) + (repeated ? " (otra vez: sin plano nuevo donde aparezca)" : ""),
+                ShotSource.Portrait => Path.GetFileName(portrait) + (repeated ? " (otra vez: sin plano nuevo donde aparezca)" : "")
+                                       + (continued is not null ? $" ({continued})" : ""),
                 _ => "imagen de la escena",
             });
+            lastWasPlano = source is ShotSource.TrailerClip or ShotSource.TrailerStill && pick is not null;
+            if (lastWasPlano) lastPick = pick;
 
             var output = Path.Combine(dir, $"shot_{(k + 1).ToString("000", CultureInfo.InvariantCulture)}.mp4");
             var args = source switch
@@ -1033,6 +1084,23 @@ public sealed partial class VideoRenderService(
     {
         var pools = new List<FootagePool>();
         var kept = new List<(float[] Signature, int Moment, string Pool)>();
+        if (opt.Catalog is { } catalog)
+        {
+            // Con catálogo, el metraje ya está bajado y cortado: sus planos usables,
+            // con el mismo id que eligió el director.
+            foreach (var source in catalog.Sources)
+            {
+                var path = catalog.PathOf(source.File);
+                if (!File.Exists(path)) { logger.LogWarning("Catálogo: falta el video {Path}", path); continue; }
+                var segments = catalog.Usable.Where(s => s.Source == source.Id)
+                    .Select(s => new FootageSegment(s.Start, s.Length, catalog.PathOf(s.Still), s.Start + s.Length / 2, s.Moment, s.Id))
+                    .ToList();
+                if (segments.Count > 0) pools.Add(new FootagePool(source.Id, source.Kind, path, segments));
+            }
+            logger.LogInformation("Metraje del catálogo {Series}: {Pools} videos, {Shots} planos",
+                catalog.Series, pools.Count, pools.Sum(p => p.Segments.Count));
+            return new FootageLibrary(pools);
+        }
         if (plan.Footage is { Count: > 0 })
         {
             Directory.CreateDirectory(Path.Combine(dir, "footage"));
@@ -1182,7 +1250,7 @@ public sealed partial class VideoRenderService(
     public const double MinSegmentSeconds = 0.6;
 
     [GeneratedRegex(@"pts_time:([\d.]+)")]
-    private static partial Regex ShowInfoTime();
+    internal static partial Regex ShowInfoTime();
 
     /// <summary>Diferencia media (0–255) por debajo de la cual dos planos se consideran el mismo.</summary>
     public const float SimilarSignature = 22f;
@@ -1495,7 +1563,7 @@ public sealed partial class VideoRenderService(
         => (await RunFullAsync(file, args, workDir, ct, limit)).Out;
 
     /// <summary>Igual que <see cref="RunAsync"/> pero también devuelve stderr (donde ffmpeg escribe showinfo).</summary>
-    private static async Task<(string Out, string Err)> RunFullAsync(string file, IEnumerable<string> args, string workDir, CancellationToken ct, TimeSpan? limit = null)
+    internal static async Task<(string Out, string Err)> RunFullAsync(string file, IEnumerable<string> args, string workDir, CancellationToken ct, TimeSpan? limit = null)
     {
         var psi = new ProcessStartInfo(file)
         {

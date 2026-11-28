@@ -151,7 +151,8 @@ public static partial class FootageRouter
 /// Mismo número = mismo plano. Un teaser y un tráiler repiten planos: al usar uno,
 /// el otro también queda usado.
 /// </param>
-public sealed record FootageSegment(double Start, double Length, string Still, double Time, int Moment);
+/// <param name="Id">Id del plano en el catálogo de la serie (null si el metraje se cortó en el render).</param>
+public sealed record FootageSegment(double Start, double Length, string Still, double Time, int Moment, string? Id = null);
 
 /// <summary>Una fuente ya bajada y cortada en planos.</summary>
 public sealed record FootagePool(string Id, string Kind, string Path, List<FootageSegment> Segments);
@@ -219,6 +220,41 @@ public sealed class FootageLibrary(IReadOnlyList<FootagePool> pools)
         }
         return null;
     }
+
+    /// <summary>
+    /// El plano del catálogo que eligió el director, por id. Va como clip si cubre el
+    /// 60% de la toma. El director ya no repite planos; esto solo lo marca usado, así
+    /// el relleno no lo vuelve a mostrar. Null si el id no está en el metraje.
+    /// </summary>
+    public FootagePick? PickShot(string id, double duration)
+    {
+        foreach (var (pool, seg) in Stills)
+            if (seg.Id is not null && seg.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
+                return Take(pool, seg, seg.Length >= duration * 0.6);
+        return null;
+    }
+
+    /// <summary>
+    /// Continuación de un plano del director cuando la frase sigue más de lo que se
+    /// puede mostrar uno solo: el plano siguiente del mismo video, sin usar y a menos
+    /// de <paramref name="window"/> s (casi siempre, la misma escena del tráiler).
+    /// Null si no hay: entonces se sigue mostrando el mismo plano, nunca uno cualquiera.
+    /// </summary>
+    public FootagePick? PickFollowing(FootagePick previous, double duration, double window = 12)
+    {
+        var segments = previous.Pool.Segments;
+        for (var i = segments.IndexOf(previous.Segment) + 1; i < segments.Count; i++)
+        {
+            var seg = segments[i];
+            if (seg.Time - previous.Segment.Time > window) break;
+            if (_used.Contains(seg.Moment) || seg.Id is not null && Reserved.Contains(seg.Id)) continue;
+            return Take(previous.Pool, seg, seg.Length >= duration * 0.6);
+        }
+        return null;
+    }
+
+    /// <summary>Planos que el director eligió para otras frases: la continuación no los toma.</summary>
+    public HashSet<string> Reserved { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     private (FootagePool Pool, FootageSegment Segment)? FindInRotation(List<FootagePool> scope, bool allowUsed)
     {

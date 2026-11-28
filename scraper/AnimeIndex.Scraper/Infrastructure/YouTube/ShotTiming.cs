@@ -23,6 +23,8 @@ public enum ShotKind
     Ai,
     /// <summary>Arte oficial de la serie del video.</summary>
     KeyArt,
+    /// <summary>Un plano del catálogo de la serie, por id ("plano: s1-trailer-012"). Lo elige el <see cref="ShotDirector"/>.</summary>
+    Plano,
 }
 
 /// <summary>
@@ -62,6 +64,7 @@ public sealed partial record ShotReference(ShotKind Kind, string Value, string? 
             case "photo": return new(ShotKind.Photo, CleanNames(rest));
             case "ai": return new(ShotKind.Ai, rest);
             case "keyart": return new(ShotKind.KeyArt, rest);
+            case "plano": return new(ShotKind.Plano, rest);
             case "card":
                 var parts = rest.Split('|', StringSplitOptions.TrimEntries);
                 var image = parts.Skip(1).FirstOrDefault(p => Prefix().IsMatch(p));
@@ -90,7 +93,7 @@ public sealed partial record ShotReference(ShotKind Kind, string Value, string? 
         return string.Join(" + ", names);
     }
 
-    [GeneratedRegex(@"^(poster|logo|card|character|photo|scene|ai|keyart)\s*:", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^(poster|logo|card|character|photo|scene|ai|keyart|plano)\s*:", RegexOptions.IgnoreCase)]
     private static partial Regex Prefix();
 }
 
