@@ -7,6 +7,7 @@
       "youTube": "ax5YUmkWf_Y",
       "kind": "trailer",
       "season": 1,
+      "notes": "David Martinez es el chico de pelo oscuro peinado hacia arriba con los costados rapados, casi siempre con campera amarilla. Lucy es la chica de pelo blanco/lila corto con flequillo recto. Rebecca es la chica muy bajita de pelo verde claro largo con ojos rojos y verdes. Maine es el hombre enorme, moreno, de pelo corto rubio y lentes. Kiwi tiene media máscara roja y pelo rubio claro corto. Gloria es la madre de David, pelirroja con campera amarilla. Adam Smasher es el cyborg casi sin cara humana.",
       "url": "https://www.youtube.com/watch?v=ax5YUmkWf_Y"
     },
     {
@@ -14,6 +15,7 @@
       "youTube": "urV5GzXcXsQ",
       "kind": "trailer",
       "season": 2,
+      "notes": "Temporada 2, protagonistas nuevos: Weak Kingsley (apodo King) es el hombre corpulento rubio con barba corta y anteojos rojos redondos; NO es Maine. Avida Yang es la mujer de piel oscura, pelo rojizo rizado y labios celestes; NO es Dorio. Si no reconocés con seguridad a un personaje por su retrato, dejá chars vacío y describí cómo se ve.",
       "url": "https://www.youtube.com/watch?v=urV5GzXcXsQ"
     },
     {
@@ -21,11 +23,126 @@
       "youTube": "c8vjJ43bCVY",
       "kind": "mv",
       "season": 2,
+      "notes": "El videoclip cuenta la historia de amor de dos personajes. El hombre corpulento rubio con anteojos rojos redondos, implantes y abrigo o campera verde es Weak Kingsley (King): NO es Maine ni Tanaka. La mujer de piel oscura, pelo rojizo rizado, labios celestes, campera azul, que canta y toca el saxofón, es Avida Yang: NO es Dorio ni Gillean Jordan. La flor roja y la bolsa de dinero son objetos importantes: nombralos siempre. Ningún otro personaje del elenco aparece.",
       "url": "https://www.youtube.com/watch?v=c8vjJ43bCVY"
+    },
+    {
+      "id": "s1-opening",
+      "youTube": "1gjpuBId3wg",
+      "kind": "opening",
+      "season": 1,
+      "channel": "Cyberpunk 2077",
+      "notes": "David Martinez es el chico de pelo oscuro peinado hacia arriba con los costados rapados, casi siempre con campera amarilla. Lucy es la chica de pelo blanco/lila corto con flequillo recto. Rebecca es la chica muy bajita de pelo verde claro largo con ojos rojos y verdes. Maine es el hombre enorme, moreno, de pelo corto rubio y lentes. Kiwi tiene media máscara roja y pelo rubio claro corto. Gloria es la madre de David, pelirroja con campera amarilla. Adam Smasher es el cyborg casi sin cara humana.",
+      "url": "https://www.youtube.com/watch?v=1gjpuBId3wg"
+    },
+    {
+      "id": "mv-stay",
+      "youTube": "KvMY1uzSC1E",
+      "kind": "mv",
+      "season": 1,
+      "channel": "Netflix",
+      "notes": "David Martinez es el chico de pelo oscuro peinado hacia arriba con los costados rapados, casi siempre con campera amarilla. Lucy es la chica de pelo blanco/lila corto con flequillo recto. Rebecca es la chica muy bajita de pelo verde claro largo con ojos rojos y verdes. Maine es el hombre enorme, moreno, de pelo corto rubio y lentes. Kiwi tiene media máscara roja y pelo rubio claro corto. Gloria es la madre de David, pelirroja con campera amarilla. Adam Smasher es el cyborg casi sin cara humana. Videoclip sobre David y Lucy.",
+      "url": "https://www.youtube.com/watch?v=KvMY1uzSC1E"
+    },
+    {
+      "id": "mv-fffire",
+      "youTube": "mH2wmyeiIpA",
+      "kind": "mv",
+      "season": 1,
+      "channel": "Cyberpunk 2077",
+      "notes": "David Martinez es el chico de pelo oscuro peinado hacia arriba con los costados rapados, casi siempre con campera amarilla. Lucy es la chica de pelo blanco/lila corto con flequillo recto. Rebecca es la chica muy bajita de pelo verde claro largo con ojos rojos y verdes. Maine es el hombre enorme, moreno, de pelo corto rubio y lentes. Kiwi tiene media máscara roja y pelo rubio claro corto. Gloria es la madre de David, pelirroja con campera amarilla. Adam Smasher es el cyborg casi sin cara humana.",
+      "url": "https://www.youtube.com/watch?v=mH2wmyeiIpA"
+    },
+    {
+      "id": "mv-letyoudown",
+      "youTube": "BnnbP7pCIvQ",
+      "kind": "mv",
+      "season": 1,
+      "channel": "Cyberpunk 2077",
+      "notes": "David Martinez es el chico de pelo oscuro peinado hacia arriba con los costados rapados, casi siempre con campera amarilla. Lucy es la chica de pelo blanco/lila corto con flequillo recto. Rebecca es la chica muy bajita de pelo verde claro largo con ojos rojos y verdes. Maine es el hombre enorme, moreno, de pelo corto rubio y lentes. Kiwi tiene media máscara roja y pelo rubio claro corto. Gloria es la madre de David, pelirroja con campera amarilla. Adam Smasher es el cyborg casi sin cara humana.",
+      "url": "https://www.youtube.com/watch?v=BnnbP7pCIvQ"
+    },
+    {
+      "id": "s1-trailer-jp",
+      "youTube": "xBYLEssqkO8",
+      "kind": "trailer",
+      "season": 1,
+      "channel": "Netflix Japan",
+      "notes": "David Martinez es el chico de pelo oscuro peinado hacia arriba con los costados rapados, casi siempre con campera amarilla. Lucy es la chica de pelo blanco/lila corto con flequillo recto. Rebecca es la chica muy bajita de pelo verde claro largo con ojos rojos y verdes. Maine es el hombre enorme, moreno, de pelo corto rubio y lentes. Kiwi tiene media máscara roja y pelo rubio claro corto. Gloria es la madre de David, pelirroja con campera amarilla. Adam Smasher es el cyborg casi sin cara humana.",
+      "url": "https://www.youtube.com/watch?v=xBYLEssqkO8"
+    },
+    {
+      "id": "s2-ending",
+      "youTube": "28FoIVNj33Q",
+      "kind": "ending",
+      "season": 2,
+      "channel": "Cyberpunk 2077",
+      "notes": "Temporada 2, protagonistas nuevos: Weak Kingsley (apodo King) es el hombre corpulento rubio con barba corta y anteojos rojos redondos; NO es Maine. Avida Yang es la mujer de piel oscura, pelo rojizo rizado y labios celestes; NO es Dorio. Si no reconocés con seguridad a un personaje por su retrato, dejá chars vacío y describí cómo se ve.",
+      "url": "https://www.youtube.com/watch?v=28FoIVNj33Q"
+    },
+    {
+      "id": "s2-teaser",
+      "youTube": "jjhRSNkquOc",
+      "kind": "teaser",
+      "season": 2,
+      "channel": "Netflix",
+      "notes": "Temporada 2, protagonistas nuevos: Weak Kingsley (apodo King) es el hombre corpulento rubio con barba corta y anteojos rojos redondos; NO es Maine. Avida Yang es la mujer de piel oscura, pelo rojizo rizado y labios celestes; NO es Dorio. Si no reconocés con seguridad a un personaje por su retrato, dejá chars vacío y describí cómo se ve.",
+      "url": "https://www.youtube.com/watch?v=jjhRSNkquOc"
+    },
+    {
+      "id": "s2-teaser-2",
+      "youTube": "mV7451mcw-E",
+      "kind": "teaser",
+      "season": 2,
+      "channel": "Cyberpunk 2077",
+      "notes": "Temporada 2, protagonistas nuevos: Weak Kingsley (apodo King) es el hombre corpulento rubio con barba corta y anteojos rojos redondos; NO es Maine. Avida Yang es la mujer de piel oscura, pelo rojizo rizado y labios celestes; NO es Dorio. Si no reconocés con seguridad a un personaje por su retrato, dejá chars vacío y describí cómo se ve.",
+      "url": "https://www.youtube.com/watch?v=mV7451mcw-E"
+    },
+    {
+      "id": "s2-teaser-3",
+      "youTube": "SyeHKMfswHk",
+      "kind": "teaser",
+      "season": 2,
+      "channel": "Netflix",
+      "notes": "Temporada 2, protagonistas nuevos: Weak Kingsley (apodo King) es el hombre corpulento rubio con barba corta y anteojos rojos redondos; NO es Maine. Avida Yang es la mujer de piel oscura, pelo rojizo rizado y labios celestes; NO es Dorio. Si no reconocés con seguridad a un personaje por su retrato, dejá chars vacío y describí cómo se ve.",
+      "url": "https://www.youtube.com/watch?v=SyeHKMfswHk"
+    },
+    {
+      "id": "s2-cyberpsycho",
+      "youTube": "IDxFrIfaUbE",
+      "kind": "clip",
+      "season": 2,
+      "channel": "Netflix",
+      "notes": "Temporada 2, protagonistas nuevos: Weak Kingsley (apodo King) es el hombre corpulento rubio con barba corta y anteojos rojos redondos; NO es Maine. Avida Yang es la mujer de piel oscura, pelo rojizo rizado y labios celestes; NO es Dorio. Si no reconocés con seguridad a un personaje por su retrato, dejá chars vacío y describí cómo se ve.",
+      "url": "https://www.youtube.com/watch?v=IDxFrIfaUbE"
+    },
+    {
+      "id": "s2-something-real",
+      "youTube": "uYLg76okvuY",
+      "kind": "clip",
+      "season": 2,
+      "channel": "Netflix",
+      "notes": "Temporada 2, protagonistas nuevos: Weak Kingsley (apodo King) es el hombre corpulento rubio con barba corta y anteojos rojos redondos; NO es Maine. Avida Yang es la mujer de piel oscura, pelo rojizo rizado y labios celestes; NO es Dorio. Si no reconocés con seguridad a un personaje por su retrato, dejá chars vacío y describí cómo se ve.",
+      "url": "https://www.youtube.com/watch?v=uYLg76okvuY"
+    },
+    {
+      "id": "mv-high-forever",
+      "youTube": "wpNCSAkJ_YM",
+      "kind": "mv",
+      "season": 2,
+      "channel": "Netflix",
+      "notes": "Temporada 2, protagonistas nuevos: Weak Kingsley (apodo King) es el hombre corpulento rubio con barba corta y anteojos rojos redondos; NO es Maine. Avida Yang es la mujer de piel oscura, pelo rojizo rizado y labios celestes; NO es Dorio. Si no reconocés con seguridad a un personaje por su retrato, dejá chars vacío y describí cómo se ve.",
+      "url": "https://www.youtube.com/watch?v=wpNCSAkJ_YM"
     }
   ],
   "characters": [
     "Weak Kingsley",
-    "Avida Yang"
+    "Avida Yang",
+    "Talia Yang",
+    "D",
+    "Capri",
+    "Roman Carax",
+    "Meshuga",
+    "Kiril Yang"
   ]
 }

@@ -53,6 +53,13 @@ public sealed class CatalogVideo
     public string? Channel { get; set; }
     public string? Title { get; set; }
 
+    /// <summary>
+    /// Quién aparece y cómo reconocerlo ("el rubio de anteojos rojos es Weak Kingsley"):
+    /// va en el pedido a Gemini Vision. Sin esto, en el videoclip «Watson» llamó Maine a
+    /// King y Dorio a Avida en casi todos los planos (28-nov-2026).
+    /// </summary>
+    public string? Notes { get; set; }
+
     public string Url => $"https://www.youtube.com/watch?v={YouTube}";
 
     /// <summary>Id de YouTube válido: 11 caracteres [A-Za-z0-9_-]. Público para tests.</summary>
@@ -148,7 +155,12 @@ public sealed class SeriesCatalog
             shot.Place = Blank(d.Place);
             shot.Mood = Blank(d.Mood);
             shot.Text = Blank(d.Text);
-            shot.Usable = d.Usable;
+            // Una placa con logo o texto que se coló como útil.
+            if (shot.Chars.Count == 0 && Regex.IsMatch(d.Desc, @"\b(logo|logotipo|créditos|texto en japonés|título de la serie)\b", RegexOptions.IgnoreCase))
+                d = d with { Usable = false };
+            // Desnudez: YouTube restringe el video por edad o le saca la monetización.
+            shot.Usable = d.Usable && !Regex.IsMatch(d.Desc, @"\b(desnud\w*|topless|genital\w*)\b", RegexOptions.IgnoreCase);
+            shot.Subs = d.Subs?.Trim().ToLowerInvariant() is "bottom" or "top" ? d.Subs.Trim().ToLowerInvariant() : null;
             applied++;
         }
         return applied;
@@ -169,12 +181,12 @@ public sealed class SeriesCatalog
     /// fuente, duración, quién, qué pasa, dónde, tono y texto en pantalla.
     /// Público para tests.
     /// </summary>
-    public string ToPromptText()
+    public string ToPromptText(IReadOnlySet<string>? hidden = null)
     {
         var sb = new StringBuilder();
         foreach (var source in Sources)
         {
-            var shots = Usable.Where(s => s.Source == source.Id).ToList();
+            var shots = Usable.Where(s => s.Source == source.Id && hidden?.Contains(s.Id) != true).ToList();
             if (shots.Count == 0) continue;
             sb.Append(CultureInfo.InvariantCulture,
                 $"## {source.Id}: {source.Label ?? source.Kind}{(source.Season is { } t ? $" (temporada {t})" : "")}\n");
@@ -185,7 +197,6 @@ public sealed class SeriesCatalog
                 sb.Append(s.Desc);
                 if (s.Place is not null) sb.Append(" | lugar: ").Append(s.Place);
                 if (s.Mood is not null) sb.Append(" | tono: ").Append(s.Mood);
-                if (s.Text is not null) sb.Append(" | texto: ").Append(s.Text);
                 sb.Append('\n');
             }
         }
@@ -207,6 +218,8 @@ public sealed class CatalogSource
     public string Kind { get; set; } = "trailer";
     public int? Season { get; set; }
     public string? Label { get; set; }
+    /// <summary><see cref="CatalogVideo.Notes"/> del manifiesto.</summary>
+    public string? Notes { get; set; }
     /// <summary>El video, relativo a la carpeta del catálogo (videos/&lt;id&gt;.mp4).</summary>
     public string File { get; set; } = "";
     public double Duration { get; set; }
@@ -231,18 +244,26 @@ public sealed class CatalogShot
     public string? Mood { get; set; }
     /// <summary>Texto en pantalla (logos, créditos, subtítulos quemados).</summary>
     public string? Text { get; set; }
-    /// <summary>false = logo, créditos, negro, subtítulos encima: no se muestra.</summary>
+    /// <summary>false = título, créditos, negro, placa de texto: no se muestra.</summary>
     public bool? Usable { get; set; }
+
+    /// <summary>
+    /// Texto chico quemado en un borde (subtítulos, nombre del personaje): "bottom",
+    /// "top" o null. El plano sirve: el editor recorta ese borde. La marca de agua de
+    /// una esquina no cuenta.
+    /// </summary>
+    public string? Subs { get; set; }
 }
 
 /// <summary>Lo que Gemini Vision dice de un plano de una hoja de contacto.</summary>
-public sealed record ShotDescription(string Desc, IReadOnlyList<string> Chars, string? Place, string? Mood, string? Text, bool Usable);
+public sealed record ShotDescription(string Desc, IReadOnlyList<string> Chars, string? Place, string? Mood, string? Text, bool Usable, string? Subs = null);
 
 /// <summary>Hojas de contacto: varios planos numerados en una imagen, y el elenco con nombres.</summary>
 public static class ContactSheet
 {
-    public const int Tiles = 12;
-    private const int Cols = 4, TileW = 480, TileH = 270, Pad = 6;
+    /// <summary>Seis por hoja y grandes: con doce chicos el modelo confundía a los personajes.</summary>
+    public const int Tiles = 6;
+    private const int Cols = 3, TileW = 640, TileH = 360, Pad = 6;
 
     /// <summary>
     /// Respuesta de Gemini Vision → una descripción por plano de la hoja, por su
@@ -282,7 +303,7 @@ public static class ContactSheet
                 _ => true,
             };
             result[n - 1] = new ShotDescription(desc, chars.Where(x => x.Length > 0).ToList(),
-                Str(item, "place"), Str(item, "mood"), Str(item, "text"), usable);
+                Str(item, "place"), Str(item, "mood"), Str(item, "text"), usable, Str(item, "subs"));
         }
         return result;
     }
@@ -290,7 +311,7 @@ public static class ContactSheet
     private static string? Str(JsonElement e, string name) =>
         e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
-    /// <summary>Hasta 12 fotogramas en una grilla de 4×3, cada uno con su número grande arriba a la izquierda.</summary>
+    /// <summary>Hasta 6 fotogramas en una grilla de 3×2, cada uno con su número grande arriba a la izquierda.</summary>
     public static void Render(IReadOnlyList<string> stills, string output)
     {
         var rows = (stills.Count + Cols - 1) / Cols;

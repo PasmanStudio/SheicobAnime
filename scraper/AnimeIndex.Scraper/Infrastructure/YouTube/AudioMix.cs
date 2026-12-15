@@ -139,6 +139,85 @@ public static class AudioMix
         return new PcmAudio(rate, ch, output);
     }
 
+    /// <summary>
+    /// Ganancia para que la música quede a <paramref name="relative"/> del volumen de la
+    /// voz (0,12 ≈ 18 dB abajo), sea cual sea el volumen con que vino grabada. Va
+    /// CONSTANTE: con ducking la música subía y bajaba en cada frase y se oía como si
+    /// cayera la voz (15-dic-2026). Público para tests.
+    /// </summary>
+    public static double MusicGain(PcmAudio voice, PcmAudio music, double relative)
+    {
+        var m = SpeechRms(music);
+        return m <= 0 ? 0 : relative * SpeechRms(voice) / m;
+    }
+
+    /// <summary>RMS de lo que suena (sin contar los silencios).</summary>
+    private static double SpeechRms(PcmAudio a)
+    {
+        double sum = 0;
+        long n = 0;
+        foreach (var s in a.Samples)
+        {
+            if (Math.Abs((int)s) < 160) continue;
+            var x = s / 32768.0;
+            sum += x * x;
+            n++;
+        }
+        return n == 0 ? 0 : Math.Sqrt(sum / n);
+    }
+
+    /// <summary>Suma otra pista (efectos de sonido) tal cual. Público para tests.</summary>
+    public static PcmAudio Add(PcmAudio audio, PcmAudio extra)
+    {
+        if (extra.SampleRate != audio.SampleRate || extra.Channels != audio.Channels)
+            throw new InvalidOperationException("los efectos tienen otro formato que la mezcla");
+        var output = (short[])audio.Samples.Clone();
+        for (var i = 0; i < Math.Min(output.Length, extra.Samples.Length); i++)
+            output[i] = (short)Math.Clamp(output[i] + extra.Samples[i], short.MinValue, short.MaxValue);
+        return audio with { Samples = output };
+    }
+
+    /// <summary>
+    /// Ganancia FIJA de <paramref name="gainDb"/> y un limitador que solo actúa en los
+    /// picos que pasarían de <paramref name="ceilingDb"/> (mira 5 ms adelante, suelta en
+    /// 80 ms). Reemplaza la segunda pasada de loudnorm: cuando un pico no entraba,
+    /// loudnorm pasaba solo a modo dinámico y cambiaba el volumen de la voz todo el
+    /// tiempo. Público para tests.
+    /// </summary>
+    public static PcmAudio Limit(PcmAudio audio, double gainDb, double ceilingDb = -1.5, double lookaheadMs = 5, double releaseMs = 80)
+    {
+        int ch = audio.Channels, frames = audio.Frames, look = Math.Max(1, (int)(audio.SampleRate * lookaheadMs / 1000));
+        double gain = Math.Pow(10, gainDb / 20), ceiling = 32767 * Math.Pow(10, ceilingDb / 20);
+        var need = new double[frames];
+        for (var f = 0; f < frames; f++)
+        {
+            double peak = 0;
+            for (var c = 0; c < ch; c++) peak = Math.Max(peak, Math.Abs(audio.Samples[f * ch + c] * gain));
+            need[f] = peak > ceiling ? ceiling / peak : 1;
+        }
+        // Mínimo en la ventana [f, f + look): la reducción ya está hecha cuando llega el pico.
+        var min = new double[frames];
+        var queue = new LinkedList<int>();
+        for (var f = frames - 1; f >= 0; f--)
+        {
+            while (queue.Last is { } last && need[last.Value] >= need[f]) queue.RemoveLast();
+            queue.AddLast(f);
+            while (queue.First!.Value >= f + look) queue.RemoveFirst();
+            min[f] = need[queue.First.Value];
+        }
+        var output = new short[audio.Samples.Length];
+        var release = 1 - Math.Exp(-1.0 / (releaseMs / 1000 * audio.SampleRate));
+        var attack = 1 - Math.Exp(-1.0 / (look / 4.0));
+        double g = 1;
+        for (var f = 0; f < frames; f++)
+        {
+            g += (min[f] - g) * (min[f] < g ? attack : release);
+            for (var c = 0; c < ch; c++)
+                output[f * ch + c] = (short)Math.Clamp(audio.Samples[f * ch + c] * gain * g, -ceiling, ceiling);
+        }
+        return audio with { Samples = output };
+    }
+
     /// <summary>Recorta o completa con silencio hasta <paramref name="frames"/> cuadros. Público para tests.</summary>
     public static PcmAudio Fit(PcmAudio audio, int frames)
     {
@@ -151,20 +230,6 @@ public static class AudioMix
     public static List<string> LoudnessMeasureArgs(string input) =>
         ["-hide_banner", "-nostats", "-i", input, "-af",
          $"loudnorm=I={TargetLufs.ToString(CultureInfo.InvariantCulture)}:TP=-1.5:LRA=20:print_format=json", "-f", "null", "-"];
-
-    /// <summary>
-    /// Segunda pasada: aplica la ganancia medida en modo lineal (solo sube o baja).
-    /// Si subir hasta −14 haría pasar el pico de −1,5 dBTP, loudnorm pasa solo a
-    /// modo dinámico y limita los picos. Público para tests.
-    /// </summary>
-    public static List<string> LoudnessApplyArgs(string input, string output, IReadOnlyDictionary<string, string> measured)
-    {
-        string M(string key) => measured.TryGetValue(key, out var v) ? v : throw new InvalidOperationException($"loudnorm no midió {key}");
-        var filter = $"loudnorm=I={TargetLufs.ToString(CultureInfo.InvariantCulture)}:TP=-1.5:LRA=20" +
-                     $":measured_I={M("input_i")}:measured_TP={M("input_tp")}:measured_LRA={M("input_lra")}" +
-                     $":measured_thresh={M("input_thresh")}:offset={M("target_offset")}:linear=true";
-        return ["-y", "-i", input, "-af", filter, "-ar", "48000", "-c:a", "pcm_s16le", output];
-    }
 
     /// <summary>El JSON que loudnorm imprime al final de stderr → campo → valor. Público para tests.</summary>
     public static Dictionary<string, string> ParseLoudness(string stderr)

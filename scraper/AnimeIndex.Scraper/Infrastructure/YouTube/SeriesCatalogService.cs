@@ -11,7 +11,8 @@ public sealed record CatalogOptions(
     string YtDlpCommand = "yt-dlp",
     int MaxCalls = 40,
     double CallSpacingSeconds = 7,
-    int MaxShotsPerSource = 120);
+    int MaxShotsPerSource = 120,
+    bool Redescribe = false);
 
 /// <summary>
 /// Arma el catálogo de planos de una serie (<c>--youtube-catalog</c>, en LOCAL:
@@ -19,7 +20,7 @@ public sealed record CatalogOptions(
 ///   1. propone el manifiesto de videos oficiales (canales verificados) para revisar;
 ///   2. baja cada video aprobado y lo corta en planos con la misma detección de
 ///      escenas del render (<c>gt(scene,0.3)</c>), sin repetir planos casi iguales;
-///   3. describe los planos con Gemini Vision: una llamada por hoja de 12, con una
+///   3. describe los planos con Gemini Vision: una llamada por hoja de 6, con una
 ///      hoja del elenco de AniList (retrato + nombre) como referencia de quién es quién.
 /// Todo queda en la carpeta del catálogo, FUERA del repo. Se puede cortar y volver a
 /// correr: lo ya bajado, cortado o descripto no se repite (cuida la cuota gratis).
@@ -131,6 +132,11 @@ public sealed partial class SeriesCatalogService(GeminiClient gemini, MentionIma
         }
         foreach (var name in manifest.Characters.Where(n => !catalog.Cast.Any(c => VideoRenderService.SameCharacter(c.Name, n))))
             catalog.Cast.Add(new CatalogCastMember { Name = name });
+        // Los que no están en el elenco de la serie (una temporada nueva es otra ficha en
+        // AniList): su retrato por nombre. Sin cara de referencia, Gemini los confunde.
+        foreach (var member in catalog.Cast.Where(c => c.Image is null))
+            if (await mentions.CharacterAsync(member.Name, dir, ct) is { } portrait)
+                member.Image = SeriesCatalog.Relative(dir, portrait);
 
         foreach (var video in manifest.Videos)
         {
@@ -139,7 +145,11 @@ public sealed partial class SeriesCatalogService(GeminiClient gemini, MentionIma
                 logger.LogWarning("Video \"{Id}\" ({Yt}) ignorado: id [a-z0-9-] e id de YouTube válidos", video.Id, video.YouTube);
                 continue;
             }
-            if (catalog.Sources.Any(s => s.Id == video.Id)) continue;
+            if (catalog.Sources.FirstOrDefault(s => s.Id == video.Id) is { } known)
+            {
+                known.Notes = video.Notes;
+                continue;
+            }
             var source = await DownloadAsync(video, dir, opt, ct);
             if (source is null) continue;
             var cut = await CutAsync(catalog, source, opt, ct);
@@ -149,6 +159,9 @@ public sealed partial class SeriesCatalogService(GeminiClient gemini, MentionIma
             logger.LogInformation("{Id} ({Kind}): {Secs:F0}s, {N} planos", source.Id, source.Kind, source.Duration, cut.Count);
         }
 
+        // --redescribe: los planos (y sus ids) quedan, las descripciones se piden de nuevo.
+        if (opt.Redescribe)
+            foreach (var shot in catalog.Shots) shot.Desc = null;
         await DescribeAsync(catalog, opt, ct);
         catalog.Save();
         var described = catalog.Shots.Count(s => s.Desc is not null);
@@ -181,7 +194,7 @@ public sealed partial class SeriesCatalogService(GeminiClient gemini, MentionIma
             return new CatalogSource
             {
                 Id = video.Id, YouTube = video.YouTube, Kind = video.Kind, Season = video.Season,
-                Label = Label(video), File = SeriesCatalog.Relative(dir, path),
+                Label = Label(video), Notes = video.Notes, File = SeriesCatalog.Relative(dir, path),
                 Duration = double.Parse(probe.Trim(), CultureInfo.InvariantCulture),
             };
         }
@@ -320,6 +333,7 @@ public sealed partial class SeriesCatalogService(GeminiClient gemini, MentionIma
         Imagen 1: el elenco de la serie (retrato oficial y nombre debajo).
         Imagen 2: {{sheet.Count}} planos de ese video, en orden, numerados del 1 al {{sheet.Count}} (número amarillo arriba a la izquierda).
         {{(castWithoutPortrait.Count > 0 ? $"Otros personajes de la serie sin retrato: {string.Join(", ", castWithoutPortrait)}." : "")}}
+        {{(string.IsNullOrWhiteSpace(source.Notes) ? "" : $"QUIÉN ES QUIÉN EN ESTE VIDEO (esto manda sobre el parecido con los retratos): {source.Notes}")}}
 
         Para cada plano devolvé:
         - "n": su número.
@@ -330,10 +344,13 @@ public sealed partial class SeriesCatalogService(GeminiClient gemini, MentionIma
         - "place": dónde (calle de noche, bar, quirófano, departamento…) o null.
         - "mood": una o dos palabras (tenso, triste, eufórico, romántico…).
         - "text": el texto que se lee en pantalla, tal cual (logos, títulos, créditos, subtítulos), o null.
-        - "usable": false si el plano no sirve para mostrar en un video: logo, título, créditos, negro, destello,
-          subtítulos quemados encima de la imagen, o muy borroso. true en otro caso.
+        - "subs": "bottom" o "top" si hay subtítulos o un texto chico quemado en ese borde; si no, null.
+          La marca de agua chica de una esquina (NETFLIX) NO cuenta.
+        - "usable": false SOLO si el plano no muestra nada que sirva: título o logo que ocupa la pantalla, placa de
+          texto, créditos, negro, un color liso, o tan borroso que no se entiende. Un plano con marca de agua en la
+          esquina o con subtítulos abajo o arriba SÍ sirve: true.
 
-        Formato: {"shots":[{"n":1,"desc":"…","chars":["…"],"place":"…","mood":"…","text":null,"usable":true}, …]}
+        Formato: {"shots":[{"n":1,"desc":"…","chars":["…"],"place":"…","mood":"…","text":null,"subs":null,"usable":true}, …]}
         Un objeto por plano, los {{sheet.Count}}.
         """;
 }

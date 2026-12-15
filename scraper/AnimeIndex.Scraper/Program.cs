@@ -21,7 +21,7 @@ using Serilog.Formatting.Json;
 // Sin manifiesto ni --video: propone uno (canales verificados) SIN aprobar y termina:
 // revisarlo y poner "approved": true. Con --video, el manifiesto queda aprobado.
 // Después baja los videos, los corta en planos y los describe con Gemini Vision
-// (una llamada por hoja de 12; necesita Ai__ApiKey). Corre en local porque YouTube
+// (una llamada por hoja de 6; necesita Ai__ApiKey; --redescribe las pide de nuevo). Corre en local porque YouTube
 // bloquea yt-dlp en los runners. Videos, fotogramas y catalog.json van a
 // --catalog-dir, FUERA del repo (es público). Se puede volver a correr: retoma.
 if (args.Contains("--youtube-catalog"))
@@ -71,7 +71,10 @@ if (args.Contains("--youtube-catalog"))
         using var catCts = new CancellationTokenSource(TimeSpan.FromMinutes(120));
         var catOpt = new AnimeIndex.Scraper.Infrastructure.YouTube.CatalogOptions(
             YtDlpCommand: CatArg(args, "--yt-dlp") ?? "yt-dlp",
-            MaxCalls: int.TryParse(CatArg(args, "--max-calls"), out var mc) ? Math.Clamp(mc, 0, 200) : 40);
+            MaxCalls: int.TryParse(CatArg(args, "--max-calls"), out var mc) ? Math.Clamp(mc, 0, 400) : 40,
+            CallSpacingSeconds: double.TryParse(CatArg(args, "--call-spacing"), System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out var gap) ? Math.Clamp(gap, 0, 60) : 7,
+            Redescribe: args.Contains("--redescribe"));
 
         var manifest = File.Exists(manifestPath)
             ? AnimeIndex.Scraper.Infrastructure.YouTube.CatalogManifest.Parse(await File.ReadAllTextAsync(manifestPath))
@@ -163,10 +166,10 @@ if (args.Contains("--youtube"))
         ytAi.Model = YtArg(args, "--model") ?? "gemini-2.5-flash";
         ytBuilder.Services.AddSingleton(ytAi);
 
-        ytBuilder.Services.AddHttpClient("gemini", c => c.Timeout = TimeSpan.FromMinutes(3));
+        ytBuilder.Services.AddHttpClient("gemini", c => c.Timeout = TimeSpan.FromMinutes(8));
         ytBuilder.Services.AddHttpClient("youtube-research", c =>
         {
-            c.Timeout = TimeSpan.FromSeconds(30);
+            c.Timeout = TimeSpan.FromSeconds(150);
             c.DefaultRequestHeaders.TryAddWithoutValidation("User-Agent", "SheicobAnimeBot/1.0 (video research)");
             // Sin Accept, el CDN de Fandom (static.wikia.nocookie.net) responde 403;
             // curl manda "*/*" por defecto y pasa (verificado el 24-nov-2026).
@@ -280,7 +283,9 @@ if (args.Contains("--youtube"))
         // Lo que se nombra, se ve: reconoce en la narración cada nombre, fecha, cifra y
         // cita, y le asigna su toma anclada (completa lo que Gemini no marcó).
         // Deja mentions_report.md. --no-mentions lo apaga.
-        if (!args.Contains("--no-mentions"))
+        // Con catálogo no corre: el director ya decide qué se ve en cada frase. Corriendo
+        // después le agregó 146 tomas encima, 84 de ellas tarjetas como «Pues» (28-nov-2026).
+        if (!args.Contains("--no-mentions") && YtArg(args, "--catalog") is null)
         {
             Directory.CreateDirectory(outDir);
             await sp.GetRequiredService<AnimeIndex.Scraper.Infrastructure.YouTube.MentionDetector>()

@@ -211,7 +211,8 @@ public static partial class ShotTiming
     /// se completa con relleno (Slot = -1). Cubre todo sin huecos. Público para tests.
     /// </summary>
     public static List<VideoShot> PlanAnchoredShots(IReadOnlyList<double> sceneSpans,
-        IReadOnlyList<IReadOnlyList<double?>> anchors, double fillerSeconds = 3.5)
+        IReadOnlyList<IReadOnlyList<double?>> anchors, double fillerSeconds = 3.5,
+        double maxHold = MaxHoldSeconds)
     {
         var shots = new List<VideoShot>();
         var sceneStart = 0.0;
@@ -247,9 +248,9 @@ public static partial class ShotTiming
                 var a = starts[i].At;
                 var b = i + 1 < starts.Count ? starts[i + 1].At : span;
                 var d = b - a;
-                if (d <= MaxHoldSeconds || starts[i].Slot < 0)
+                if (d <= maxHold || starts[i].Slot < 0)
                 {
-                    if (starts[i].Slot < 0 && d > MaxHoldSeconds) AddFiller(shots, s, sceneStart + a, d, fillerSeconds);
+                    if (starts[i].Slot < 0 && d > maxHold) AddFiller(shots, s, sceneStart + a, d, fillerSeconds);
                     else shots.Add(new VideoShot(s, starts[i].Slot, sceneStart + a, d));
                     continue;
                 }

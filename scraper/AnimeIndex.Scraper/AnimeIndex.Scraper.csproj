@@ -39,6 +39,7 @@
     <EmbeddedResource Include="Resources\Anton-Regular.ttf" />
     <!-- Voz clonada del prototipo de YouTube (lo corre VideoRenderService) -->
     <None Include="Scripts\*.py" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Resources\Fonts\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

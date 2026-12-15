@@ -28,7 +28,12 @@ public sealed partial class MentionImageService(IHttpClientFactory httpFactory, 
 
     public Task<string?> PosterAsync(string name, string dir, CancellationToken ct) =>
         CachedAsync("poster", name, dir, ct, async () =>
-            await AniListPosterAsync(name, ct) ?? await WikipediaImageAsync(name, logo: false, ct));
+            await AniListPosterAsync(SeasonTitle(name), ct) ?? await WikipediaImageAsync(name, logo: false, ct));
+
+    /// <summary>"X Temporada 2", "X (Season 2)", "X dos" → "X 2", como titula AniList. Público para tests.</summary>
+    public static string SeasonTitle(string name) =>
+        Regex.Replace(name.Trim(), @"[\s:,-]*\(?(?:temporada|season)\s*(\d+)\)?$", m => m.Groups[1].Value == "1" ? "" : " " + m.Groups[1].Value,
+            RegexOptions.IgnoreCase);
 
     public async Task<string?> LogoAsync(string name, string dir, CancellationToken ct)
     {

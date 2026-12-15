@@ -1,5 +1,6 @@
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
+using Microsoft.Extensions.Logging;
 using SkiaSharp;
 
 namespace AnimeIndex.Scraper.Infrastructure.YouTube;
@@ -129,4 +130,47 @@ public sealed class AnimeCutout : IDisposable
     }
 
     public void Dispose() => _session.Dispose();
+}
+
+/// <summary>
+/// Retrato → PNG con el personaje recortado, para flotar sobre un fondo. Carga el
+/// modelo recién cuando hace falta y guarda cada recorte. Si el modelo no está o el
+/// recorte sale mal, devuelve el retrato entero: el editor lo enmarca.
+/// </summary>
+public sealed class CutoutCache(IHttpClientFactory httpFactory, Microsoft.Extensions.Logging.ILogger logger, string folder) : IDisposable
+{
+    private AnimeCutout? _cutout;
+    private bool _failed;
+
+    public async Task<string> GetAsync(string image, CancellationToken ct)
+    {
+        var output = Path.Combine(folder, "cut_" + Path.GetFileNameWithoutExtension(image) + ".png");
+        if (File.Exists(output)) return output;
+        if (_failed) return image;
+        try
+        {
+            _cutout ??= await AnimeCutout.LoadAsync(httpFactory.CreateClient("youtube-research"), null, ct);
+            using var source = SKBitmap.Decode(image);
+            if (source is null) return image;
+            var (cut, coverage) = _cutout.Cut(source);
+            using (cut)
+            {
+                if (coverage is < 0.12 or > 0.92) return image;
+                Directory.CreateDirectory(folder);
+                using var data = cut.Encode(SKEncodedImageFormat.Png, 100);
+                await using var file = File.Create(output);
+                data.SaveTo(file);
+            }
+            return output;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or OnnxRuntimeException
+                                       or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            _failed = true;
+            logger.LogWarning("Recorte de personajes no disponible ({Msg}): retratos enmarcados", ex.Message);
+            return image;
+        }
+    }
+
+    public void Dispose() => _cutout?.Dispose();
 }

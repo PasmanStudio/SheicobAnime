@@ -253,6 +253,25 @@ public sealed class FootageLibrary(IReadOnlyList<FootagePool> pools)
         return null;
     }
 
+    /// <summary>
+    /// El plano sin usar con mayor <paramref name="score"/> (por id): relleno cuando la
+    /// frase sigue o va un dato encima. Null si no queda ninguno. Público para tests.
+    /// </summary>
+    public FootagePick? PickBest(Func<string, double> score, double duration)
+    {
+        (FootagePool Pool, FootageSegment Segment)? best = null;
+        var top = double.NegativeInfinity;
+        foreach (var (pool, seg) in Stills)
+        {
+            if (seg.Id is null || _used.Contains(seg.Moment) || Reserved.Contains(seg.Id)) continue;
+            var value = score(seg.Id) + (seg.Length >= duration * 0.6 ? 0.5 : 0);
+            if (value <= top) continue;
+            top = value;
+            best = (pool, seg);
+        }
+        return best is { } b ? Take(b.Pool, b.Segment, b.Segment.Length >= duration * 0.6) : null;
+    }
+
     /// <summary>Planos que el director eligió para otras frases: la continuación no los toma.</summary>
     public HashSet<string> Reserved { get; } = new(StringComparer.OrdinalIgnoreCase);
 
