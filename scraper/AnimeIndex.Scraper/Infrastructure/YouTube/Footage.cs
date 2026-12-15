@@ -158,7 +158,12 @@ public sealed record FootageSegment(double Start, double Length, string Still, d
 public sealed record FootagePool(string Id, string Kind, string Path, List<FootageSegment> Segments);
 
 /// <summary>Plano elegido para una toma: de qué fuente, cuál, y si va como clip o como fotograma.</summary>
-public sealed record FootagePick(FootagePool Pool, FootageSegment Segment, bool AsClip);
+/// <param name="Offset">Segundos del plano que se saltean: al volver, se muestra la parte que no se había visto.</param>
+/// <param name="Again">Ya se mostró: vuelve con otro encuadre.</param>
+public sealed record FootagePick(FootagePool Pool, FootageSegment Segment, bool AsClip, double Offset = 0, bool Again = false)
+{
+    public double Length => Segment.Length - Offset;
+}
 
 /// <summary>
 /// Todas las fuentes del video y qué planos ya se usaron. Un plano no se repite
@@ -171,6 +176,10 @@ public sealed class FootageLibrary(IReadOnlyList<FootagePool> pools)
     public const double MinDistance = 8;
 
     private readonly HashSet<int> _used = [];
+    private readonly Dictionary<int, (double At, int Times, double Seen)> _shown = [];
+
+    /// <summary>Segundo del video que se está armando: para no repetir un plano enseguida.</summary>
+    public double Now { get; set; }
     private readonly Dictionary<string, int> _turn = [];
     private readonly Dictionary<string, double> _last = [];
     private int _poolTurn;
@@ -240,14 +249,14 @@ public sealed class FootageLibrary(IReadOnlyList<FootagePool> pools)
     /// de <paramref name="window"/> s (casi siempre, la misma escena del tráiler).
     /// Null si no hay: entonces se sigue mostrando el mismo plano, nunca uno cualquiera.
     /// </summary>
-    public FootagePick? PickFollowing(FootagePick previous, double duration, double window = 12)
+    public FootagePick? PickFollowing(FootagePick previous, double duration, double window = 12, Func<string, bool>? allowed = null)
     {
         var segments = previous.Pool.Segments;
         for (var i = segments.IndexOf(previous.Segment) + 1; i < segments.Count; i++)
         {
             var seg = segments[i];
             if (seg.Time - previous.Segment.Time > window) break;
-            if (_used.Contains(seg.Moment) || seg.Id is not null && Reserved.Contains(seg.Id)) continue;
+            if (_used.Contains(seg.Moment) || seg.Id is not null && (Reserved.Contains(seg.Id) || allowed?.Invoke(seg.Id) == false)) continue;
             return Take(previous.Pool, seg, seg.Length >= duration * 0.6);
         }
         return null;
@@ -265,11 +274,37 @@ public sealed class FootageLibrary(IReadOnlyList<FootagePool> pools)
         {
             if (seg.Id is null || _used.Contains(seg.Moment) || Reserved.Contains(seg.Id)) continue;
             var value = score(seg.Id) + (seg.Length >= duration * 0.6 ? 0.5 : 0);
-            if (value <= top) continue;
+            if (double.IsNegativeInfinity(value) || value <= top) continue;
             top = value;
             best = (pool, seg);
         }
         return best is { } b ? Take(b.Pool, b.Segment, b.Segment.Length >= duration * 0.6) : null;
+    }
+
+    /// <summary>
+    /// Un plano del tema que ya se mostró, hace al menos <paramref name="after"/> s: mejor volver
+    /// a él (la parte que no se vio, o con otro encuadre) que saltar a algo que no tiene nada
+    /// que ver. Primero los menos repetidos, después los de mayor puntaje. Público para tests.
+    /// </summary>
+    public FootagePick? PickAgain(Func<string, double> score, double duration, double after)
+    {
+        var best = Stills.Where(s => s.Segment.Id is not null && s.Segment.Length >= 0.9
+                && _shown.TryGetValue(s.Segment.Moment, out var x) && Now - x.At >= after)
+            .Select(s => (s.Pool, s.Segment, Score: score(s.Segment.Id!), Shown: _shown[s.Segment.Moment]))
+            .Where(x => !double.IsNegativeInfinity(x.Score))
+            .OrderBy(x => x.Shown.Times).ThenByDescending(x => x.Score).ThenBy(x => x.Shown.At)
+            .Select(x => ((FootagePool, FootageSegment, double)?)(x.Pool, x.Segment, x.Shown.Seen)).FirstOrDefault();
+        if (best is not { } found) return null;
+        var (pool, seg, seen) = found;
+        var offset = seg.Length - seen >= Math.Max(1, duration * 0.6) ? seen : 0;
+        return Take(pool, seg, seg.Length - offset >= duration * 0.6) with { Offset = offset, Again = true };
+    }
+
+    /// <summary>Cuánto de un plano se llegó a ver (s): el resto queda para cuando vuelva.</summary>
+    public void Seen(FootagePick pick, double seconds)
+    {
+        var x = _shown.GetValueOrDefault(pick.Segment.Moment);
+        _shown[pick.Segment.Moment] = (Now, x.Times, Math.Min(pick.Segment.Length, Math.Max(x.Seen, pick.Offset + seconds)));
     }
 
     /// <summary>Planos que el director eligió para otras frases: la continuación no los toma.</summary>
@@ -302,6 +337,8 @@ public sealed class FootageLibrary(IReadOnlyList<FootagePool> pools)
     private FootagePick Take(FootagePool pool, FootageSegment seg, bool asClip)
     {
         _used.Add(seg.Moment);
+        var x = _shown.GetValueOrDefault(seg.Moment);
+        _shown[seg.Moment] = (Now, x.Times + 1, x.Seen);
         _last[pool.Id] = seg.Time;
         _turn[pool.Id] = pool.Segments.IndexOf(seg) + 1;
         return new FootagePick(pool, seg, asClip);

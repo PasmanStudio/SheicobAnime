@@ -184,6 +184,7 @@ if (args.Contains("--youtube"))
         ytBuilder.Services.AddScoped<AnimeIndex.Scraper.Infrastructure.YouTube.MentionDetector>();
         ytBuilder.Services.AddScoped<AnimeIndex.Scraper.Infrastructure.YouTube.VideoRenderService>();
         ytBuilder.Services.AddScoped<AnimeIndex.Scraper.Infrastructure.YouTube.ShotDirector>();
+        ytBuilder.Services.AddScoped<AnimeIndex.Scraper.Infrastructure.YouTube.PopPlanner>();
 
         await using var ytScope = ytBuilder.Build().Services.CreateAsyncScope();
         var sp = ytScope.ServiceProvider;
@@ -309,6 +310,9 @@ if (args.Contains("--youtube"))
                     throw new InvalidOperationException("El director necesita la key de Gemini (Ai__ApiKey)");
                 var outcome = await sp.GetRequiredService<AnimeIndex.Scraper.Infrastructure.YouTube.ShotDirector>()
                     .DirectAsync(plan, catalog, ytCts.Token);
+                // Carteles (logos, notas, premios, portadas) encima del metraje, cuando se los nombra.
+                await sp.GetRequiredService<AnimeIndex.Scraper.Infrastructure.YouTube.PopPlanner>()
+                    .PlanAsync(plan, catalog.Series, ytCts.Token);
                 // director.md lo reescribe el render (con el tiempo de cada toma); las
                 // correcciones de la validación quedan aparte.
                 var report = AnimeIndex.Scraper.Infrastructure.YouTube.ShotDirector.Report(plan, catalog, outcome.Issues);
@@ -371,7 +375,7 @@ if (args.Contains("--youtube"))
             // ~3,5 s para videos largos; el Short de referencia corta cada 1–1,5 s.
             ShotSeconds: double.TryParse(YtArg(args, "--shot-seconds"), System.Globalization.NumberStyles.Float,
                 System.Globalization.CultureInfo.InvariantCulture, out var shotSecs) ? Math.Clamp(shotSecs, 0.8, 15) : 3.5,
-            // Música de fondo CC BY bajo la voz: --music-volume 0.12 (≈ −18 dB), --no-music la apaga.
+            // Música de fondo CC BY bajo la voz: --music-volume 0.2 (≈ −14 dB), --no-music la apaga.
             MusicVolume: args.Contains("--no-music") ? 0
                 : double.TryParse(YtArg(args, "--music-volume"), System.Globalization.NumberStyles.Float,
                     System.Globalization.CultureInfo.InvariantCulture, out var musicVol)

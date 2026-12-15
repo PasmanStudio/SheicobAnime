@@ -31,6 +31,10 @@ public sealed class EditShot
     public string? Label { get; set; }
     public EditCard? Card { get; set; }
     public List<string>? Hook { get; set; }
+    /// <summary>El plano vuelve a salir: otro encuadre, para que no se lea como repetido.</summary>
+    public bool Again { get; set; }
+    /// <summary>Fondo de la pantalla final: lento, oscurecido y fuera de foco.</summary>
+    public bool End { get; set; }
     public int Seed { get; set; }
 
     /// <summary>Escena de la narración (0..n-1). No viaja al editor: es para elegir los cortes.</summary>

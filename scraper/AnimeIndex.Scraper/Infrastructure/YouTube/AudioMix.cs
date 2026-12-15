@@ -103,7 +103,8 @@ public static class AudioMix
     /// usaba sidechaincompress). El largo es el de la voz. Público para tests.
     /// </summary>
     public static PcmAudio Mix(PcmAudio voice, PcmAudio? music, double volume,
-        double threshold = 0.02, double ratio = 3, double attackMs = 150, double releaseMs = 2000)
+        double threshold = 0.02, double ratio = 3, double attackMs = 150, double releaseMs = 2000,
+        double? swellFrom = null, double swell = 2.6)
     {
         if (music is null || volume <= 0) return voice;
         if (music.SampleRate != voice.SampleRate || music.Channels != voice.Channels)
@@ -128,7 +129,9 @@ public static class AudioMix
             var level = Math.Sqrt(env);
             var duck = level > threshold ? Math.Pow(level / threshold, 1 / ratio - 1) : 1;
             var fade = Math.Min(1, f / fadeIn) * (f > fadeOutFrom ? Math.Max(0, (frames - f) / (3.0 * rate)) : 1);
-            var gain = volume * duck * fade;
+            // Cuando la voz terminó, la música sube en 1,5 s.
+            var rise = swellFrom is { } s ? 1 + (swell - 1) * Math.Clamp((f / (double)rate - s) / 1.5, 0, 1) : 1;
+            var gain = volume * duck * fade * rise;
             for (var c = 0; c < ch; c++)
             {
                 var i = f * ch + c;

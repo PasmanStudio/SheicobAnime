@@ -12,6 +12,8 @@ Uso: python edit.py <timeline.json>
             {"frames":90, "kind":"image", "path":"…"},
             {"frames":90, "kind":"layer", "bg":"…", "fg":"…png o jpg", "label":"WEAK KINGSLEY"},
             … "cut":"cut|zoom|whip|flash|impact|dip", "card":{"title":"…","detail":"…"}, "hook":["línea 1","línea 2"]}],
+   "pops":[{"kind":"image|score|award|count|end", "start":900, "frames":75, "slot":0, "of":1, "image":"…", "logo":"…",
+            "title":"100%", "detail":"reseñas positivas", "source":"Rotten Tomatoes"}],
    "words":[["Pues",0.12,0.31], …], "seconds":649.6}
 Deja además subs.ass y sfx.wav (48 kHz estéreo, del largo del video).
 Cada toma se guarda por contenido (cuts/cut_<hash>.mp4): volver a correr solo rehace lo que cambió.
@@ -30,7 +32,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-VERSION = 8
+VERSION = 9
 W, H = 1920, 1080
 YELLOW, RED, WHITE = (255, 225, 0), (255, 36, 36), (255, 255, 255)
 BOLD, SEMI = "Poppins-ExtraBold.ttf", "Poppins-SemiBold.ttf"
@@ -89,6 +91,15 @@ def content_box(frames, subs):
     return cx - tw / 2, cy - th / 2, tw, th
 
 
+def reframe(box, shot):
+    """Un plano que vuelve entra más cerca y corrido: se lee como otra toma, no como un repetido."""
+    if not shot.get("again"):
+        return box
+    x, y, w, h = box
+    side = (shot["seed"] // 7) % 3 / 2
+    return x + w * 0.28 * side, y + h * 0.28 * 0.3, w * 0.72, h * 0.72
+
+
 class Clip:
     """Tramo de un video, remuestreado a los cuadros de la toma (más lento si no alcanza)."""
 
@@ -111,7 +122,7 @@ class Clip:
                 samples.append(f)
         if not samples:
             raise RuntimeError(f"sin cuadros en {shot['path']} @{shot['start']}")
-        self.box = content_box(samples, shot.get("subs"))
+        self.box = reframe(content_box(samples, shot.get("subs")), shot)
         self.cap.set(cv2.CAP_PROP_POS_FRAMES, self.first)
         self.at, self.last = -1, samples[0]
 
@@ -459,6 +470,219 @@ class Layer:
         return img
 
 
+# ── Carteles ────────────────────────────────────────────────────────────────
+# Medido en las dos ediciones de referencia (15-dic-2026): el cartel entra desde un borde en
+# ~7 cuadros con desenfoque de movimiento, queda con sombra mientras el metraje sigue
+# cortando debajo, y lo acompaña un clic brillante de ~0,15 s.
+
+POP_IN, POP_OUT = 8, 5
+GOLD, INK = (255, 196, 70), (22, 24, 34)
+
+
+def fit(img, w, h):
+    s = min(w / img.width, h / img.height)
+    return img.resize((max(1, round(img.width * s)), max(1, round(img.height * s))), Image.LANCZOS)
+
+
+def rounded(img, radius, border=0, color=WHITE):
+    """Esquinas redondeadas y marco."""
+    out = Image.new("RGBA", (img.width + border * 2, img.height + border * 2), color + (255,))
+    out.paste(img.convert("RGB"), (border, border), img if img.mode == "RGBA" else None)
+    mask = Image.new("L", (out.width * 2, out.height * 2), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, mask.width - 1, mask.height - 1), radius * 2, fill=255)
+    out.putalpha(mask.resize(out.size, Image.LANCZOS))
+    return out
+
+
+def premultiplied(img):
+    """PIL RGBA → BGRA premultiplicada, lo que espera paste()."""
+    a = np.asarray(img).astype(np.float32)
+    a[:, :, :3] *= a[:, :, 3:] / 255
+    return a[:, :, [2, 1, 0, 3]]
+
+
+def trimmed(path):
+    img = Image.open(path).convert("RGBA")
+    box = img.getchannel("A").point(lambda a: 255 if a > 12 else 0).getbbox()
+    return img.crop(box) if box else img
+
+
+def logo_card(path, w, h):
+    """El logo sobre blanco, o sobre oscuro si es claro."""
+    logo = trimmed(path)
+    a = np.asarray(logo).astype(np.float32)
+    ink = a[a[:, :, 3] > 128][:, :3]
+    solid = np.asarray(logo)[:, :, 3].min() > 200
+    if solid:  # ya trae su fondo
+        return rounded(fit(logo, w, h), 22)
+    light = len(ink) > 0 and np.median(ink @ np.float32([0.299, 0.587, 0.114])) > 185
+    card = Image.new("RGBA", (w, h), (INK if light else WHITE) + (255,))
+    logo = fit(logo, int(w * 0.80), int(h * 0.62))
+    card.alpha_composite(logo, ((w - logo.width) // 2, (h - logo.height) // 2))
+    return rounded(card, 26)
+
+
+def text_at(draw, xy, text, size, color, width, font=BOLD, anchor="lm"):
+    while size > 22 and font_of(font, size).getlength(text) > width:
+        size -= 2
+    draw.text(xy, text, font=font_of(font, size), fill=color, anchor=anchor)
+    return size
+
+
+def laurel(draw, cx, cy, r, color):
+    for side in (-1, 1):
+        for k in range(9):
+            a = math.radians(100 + k * 17)
+            x, y = cx + side * -r * math.cos(a) * -1, cy + r * math.sin(a) * 1.0
+            leaf = [(x + 17 * math.cos(t) * (1 if k % 2 else 0.8), y + 8 * math.sin(t)) for t in np.linspace(0, 6.28, 14)]
+            rot = math.radians(90 - (100 + k * 17)) * side
+            pts = [((px - x) * math.cos(rot) - (py - y) * math.sin(rot) + x, (px - x) * math.sin(rot) + (py - y) * math.cos(rot) + y) for px, py in leaf]
+            draw.polygon(pts, fill=color)
+
+
+def counted(text, t):
+    """«20.000.000» o «100%» a medio contar (t de 0 a 1), con los mismos separadores."""
+    digits = "".join(c for c in text if c.isdigit())
+    if not digits or t >= 1:
+        return text
+    now = str(int(int(digits) * t)).rjust(len(digits), " ")
+    out, k = [], 0
+    for c in text:
+        if c.isdigit():
+            out.append(now[k])
+            k += 1
+        else:
+            out.append(c if k == 0 or now[k - 1] != " " else " ")
+    return "".join(out).strip()
+
+
+def panel(pop, value):
+    """Cartel con datos: portada a la izquierda, dato grande y quién lo dice."""
+    kind, w, h = pop["kind"], 1180, 470
+    light = kind == "score"
+    back = (247, 247, 250) if light else INK
+    im = Image.new("RGBA", (w, h), back + (255,))
+    d = ImageDraw.Draw(im)
+    if not light:
+        for x in range(w):
+            k = x / w
+            d.line((x, 0, x, h), fill=(int(20 + 26 * k), int(22 + 12 * k), int(36 + 46 * k), 255))
+        d.rectangle((0, 0, w, 9), fill=(GOLD if kind == "award" else YELLOW) + (255,))
+        d.rectangle((0, h - 9, w, h), fill=(GOLD if kind == "award" else YELLOW) + (255,))
+    left = 46
+    if pop.get("image"):
+        cover_ = fit(Image.open(pop["image"]).convert("RGB"), 330, h - 56)
+        im.paste(rounded(cover_, 14), (28, (h - cover_.height) // 2), rounded(cover_, 14))
+        left = 28 + cover_.width + 46
+    room, mid = w - left - 46, left + (w - left - 46) / 2
+    detail, source = pop.get("detail") or "", pop.get("source") or ""
+    if kind == "award":
+        laurel(d, mid, h * 0.43, 150, GOLD + (255,))
+        lines = wrap(value.upper(), 62, 250)[:3]
+        for k, l in enumerate(lines):
+            text_at(d, (mid, h * 0.42 + (k - (len(lines) - 1) / 2) * 62), l, 60, WHITE + (255,), 250, anchor="mm")
+        text_at(d, (mid, h - 62), detail, 46, GOLD + (255,), room, SEMI, "mm")
+    else:
+        text_at(d, (left, h * 0.34), value, 176 if len(value) < 7 else 132, (INK if light else YELLOW) + (255,), room - (250 if light and len(value) < 7 else 0))
+        text_at(d, (left, h * 0.63), detail[:1].upper() + detail[1:], 58, ((70, 72, 84) if light else WHITE) + (255,), room, SEMI)
+        if pop.get("logo"):
+            logo = fit(trimmed(pop["logo"]), min(room, 420), 74)
+            im.alpha_composite(logo, (int(left), int(h * 0.76)))
+        elif source:
+            text_at(d, (left, h * 0.83), source, 44, ((120, 122, 134) if light else (196, 198, 212)) + (255,), room, SEMI)
+    return rounded(im, 28)
+
+
+class Pop:
+    """Un cartel: sprite con sombra, lugar en pantalla e inclinación."""
+
+    def __init__(self, pop):
+        self.pop, self.n, k, of = pop, pop["frames"], pop.get("slot", 0), pop.get("of", 1)
+        self.first = pop["first"]  # cuadro del cartel en el que arranca esta toma
+        self.counts = pop["kind"] in ("score", "count")
+        self.tilt = (-2.0 if of == 1 else (-4.5, 3.5, -2.5, 4.5, -3.5)[k % 5])
+        self.from_below = k % 2 == 0
+        self.cy = H * 0.425 + (0 if of < 3 else (-26 if k % 2 else 26))
+        self.cx = W / 2 if of == 1 else W * (0.5 + (k - (of - 1) / 2) * min(0.36, 0.80 / of))
+        if pop["kind"] == "image":
+            mw, mh = {1: (980, 640), 2: (640, 600), 3: (540, 560)}.get(of, (430, 520))
+            if pop.get("logo"):
+                img = logo_card(pop["logo"], min(760, mw), int(min(760, mw) * 0.56))
+            else:
+                img = rounded(fit(Image.open(pop["image"]).convert("RGB"), mw, mh), 16, 7)
+            self.sprite, self.shadow = self.ready(img)
+        elif not self.counts:
+            self.sprite, self.shadow = self.ready(panel(pop, pop["title"]))
+
+    def ready(self, img):
+        img = img.rotate(self.tilt, Image.BICUBIC, expand=True)
+        a = cv2.copyMakeBorder(premultiplied(img), 70, 70, 70, 70, cv2.BORDER_CONSTANT, value=(0, 0, 0, 0))
+        glow = cv2.GaussianBlur(a[:, :, 3], (0, 0), 22)
+        return a, np.dstack([np.zeros((*glow.shape, 3), np.float32), glow * 0.80])
+
+    def draw(self, img, i, _):
+        f = self.first + i
+        left = self.n - 1 - f
+        if f < 0 or left < 0:
+            return
+        if self.counts:  # la cifra sube mientras el cartel se acomoda
+            t = min(1.0, max(0.0, (f - 3) / 20))
+            if t < 1 or not hasattr(self, "done"):
+                self.sprite, self.shadow = self.ready(panel(self.pop, counted(self.pop["title"], ease_out(t))))
+                if t >= 1:
+                    self.done = True
+        side, dy, speed = (1 if self.from_below else -1), 0.0, 0.0
+        travel = H * 0.95
+        if f < POP_IN:
+            go = lambda x: side * travel * (1 - ease_out(x / POP_IN))
+            dy, speed = go(f + 1), abs(go(f + 1) - go(f))
+        elif f < POP_IN + 6:
+            dy = -side * 13 * math.sin((f - POP_IN + 1) / 7 * math.pi)  # se pasa apenas y vuelve
+        if left < POP_OUT:
+            t = (POP_OUT - left) / POP_OUT
+            dy, speed = side * travel * t * t, travel * 2 * t / POP_OUT
+        spr, shade = self.sprite, self.shadow
+        if speed > 12:
+            blur = int(min(speed * 0.55, 190)) | 1
+            spr = cv2.blur(cv2.copyMakeBorder(spr, blur // 2, blur // 2, 0, 0, cv2.BORDER_CONSTANT, value=(0, 0, 0, 0)), (1, blur))
+        z = 1 + 0.035 * f / max(1, self.n)
+        paste(img, shade, self.cx + 10, self.cy + 20 + dy, z)
+        paste(img, spr, self.cx, self.cy + dy, z)
+
+
+class EndCard:
+    """Pantalla final: pregunta, canal y una ventana con el plano nítido, donde va el elemento de video de YouTube."""
+
+    BOX = (1010, 290, 800, 450)
+
+    def __init__(self, pop):
+        self.n, self.first = pop["frames"], pop["first"]
+        self.title = Words([(pop["title"].upper(), 112, YELLOW, 10, BOLD), (pop["detail"], 50, WHITE, 6, SEMI)], 500, 270, stagger=3, start=8)
+        self.logo = premultiplied(fit(trimmed(pop["logo"]), 560, 300))
+        self.label = sprite("SIGUE VIENDO", 50, YELLOW, 6)
+
+    def draw(self, img, i, _, sharp=None):
+        f = self.first + i
+        x, y, w, h = self.BOX
+        e = ease_out((f - 14) / 12)
+        if e > 0 and sharp is not None:
+            dx = int((W - x) * (1 - e))
+            x0, vis = x + dx, min(w, W - x - dx)
+            if vis > 12:
+                win = cv2.resize(sharp, (w, h), interpolation=cv2.INTER_AREA)
+                cv2.rectangle(img, (x0 - 7, y - 7), (x0 + w + 6, y + h + 6), YELLOW[::-1], -1)
+                img[y:y + h, x0:x0 + vis] = win[:, :vis]
+            paste(img, self.label, x + w / 2 + dx, y - 52)
+        self.title.draw(img, f, self.n + 99)
+        t = (f - 20) / 10
+        if t > 0:
+            pulse = 1 + 0.018 * math.sin(f / 9)
+            paste(img, self.logo, 500, 610, (0.5 + 0.5 * ease_out(t) + 0.10 * math.sin(min(1, t) * math.pi)) * pulse, min(1, t * 2))
+        left = self.n - 1 - f
+        if left < 30:
+            img[:] = cv2.convertScaleAbs(img, alpha=ease_in_out(left / 30))
+
+
 # ── Una toma ────────────────────────────────────────────────────────────────
 
 def overlays(shot):
@@ -497,6 +721,7 @@ def render_shot(job):
     still = shot["kind"] != "clip"
     move = Move(rng, still, energy)
     card, hook = overlays(shot)
+    pops = [EndCard(p) if p["kind"] == "end" else Pop(p) for p in shot.get("pops") or []]
 
     enter, leave = shot["cut"], shot.get("next")
     tin, tout = IN_FRAMES.get(enter, 0), OUT_FRAMES.get(leave, 0)
@@ -567,10 +792,16 @@ def render_shot(job):
             img = cv2.convertScaleAbs(img, alpha=ease_in_out((left + 1) / (tout + 1)))
         if card or hook:
             img = cv2.convertScaleAbs(img, alpha=1 - (0.52 if card else 0.22) * ease_in_out(i / 7))
+        sharp = img
+        if shot.get("end"):
+            img = cv2.resize(cv2.GaussianBlur(cv2.resize(img, (W // 4, H // 4), interpolation=cv2.INTER_AREA), (0, 0), 4), (W, H))
+            img = cv2.convertScaleAbs(img, alpha=0.42)
         img = vignette(img)
         for text in (layer.label if layer else None, card, hook):
             if text:
                 text.draw(img, i, n)
+        for pop in pops:
+            pop.draw(img, i, n, sharp) if isinstance(pop, EndCard) else pop.draw(img, i, n)
         ff.stdin.write(img.tobytes())
     ff.stdin.close()
     if ff.wait() != 0:
@@ -655,7 +886,20 @@ def tick():
     return np.sin(2 * np.pi * 1900 * t) * np.exp(-t * 110)
 
 
-def sfx(shots, fps, seconds, path):
+def snap(rng):
+    """Aparece un cartel: dos golpecitos brillantes (como un obturador) sobre un «pop» grave y corto."""
+    n = int(0.17 * RATE)
+    t = np.arange(n) / RATE
+    x = rng.standard_normal(n)
+    bright = np.diff(x, prepend=0.0)  # más agudos que graves
+    env = np.exp(-t * 60) + 0.75 * np.where(t > 0.055, np.exp(-(t - 0.055) * 42), 0)
+    body = np.sin(2 * np.pi * (210 * t + 900 * t * t)) * np.exp(-t * 38)
+    y = bright / np.abs(bright).max() * env * 0.9 + body * 0.55
+    y[:48] *= np.linspace(0, 1, 48)
+    return y / np.abs(y).max()
+
+
+def sfx(shots, fps, seconds, path, pops=()):
     rng = np.random.default_rng(7)
     track = np.zeros(int(round(seconds * RATE)), np.float32)
     zoom, whip, air, bass, click = whoosh(0.46, rng), whoosh(0.34, rng, 700, 6500), whoosh(0.30, rng, 200, 1800), boom(), tick()
@@ -684,6 +928,22 @@ def sfx(shots, fps, seconds, path):
             add(click, t + 0.10, 0.030)
             add(air, t, 0.035)
         at += s["frames"]
+    pop, rise = snap(rng), whoosh(0.30, rng, 500, 5200)
+    for p in pops:
+        t = p["start"] / fps
+        if p["kind"] == "end":
+            add(zoom, t - 0.05, 0.10)
+            add(pop, t + 0.55, 0.14)
+            add(pop, t + 0.80, 0.12)
+            continue
+        add(rise, t - 0.06, 0.060)
+        add(pop, t + 0.13, 0.17)
+        if p["kind"] in ("score", "count"):
+            for k in range(9):  # la cifra sube
+                add(click, t + 0.16 + 0.068 * k, 0.030)
+            add(pop, t + 0.80, 0.09)
+        if p["kind"] == "award":
+            add(bass, t + 0.12, 0.10)
     with wave.open(path, "wb") as w:
         w.setnchannels(2)
         w.setsampwidth(2)
@@ -699,9 +959,15 @@ def main():
     cuts = os.path.join(folder, "cuts")
     os.makedirs(cuts, exist_ok=True)
     jobs, files = [], []
+    pops, at = tl.get("pops") or [], 0
     for k, s in enumerate(shots):
         s = dict(s, fps=fps, next=shots[k + 1]["cut"] if k + 1 < len(shots) else None)
         s.setdefault("seed", k * 7 + 3)
+        # Un cartel sigue en pantalla aunque debajo corte: cada toma dibuja su parte.
+        mine = [dict(p, first=at - p["start"]) for p in pops if p["start"] < at + s["frames"] and p["start"] + p["frames"] > at]
+        if mine:
+            s["pops"] = mine
+        at += s["frames"]
         key = hashlib.sha1(json.dumps([VERSION, tl.get("accent"), s], sort_keys=True).encode()).hexdigest()[:16]
         out = os.path.join(cuts, f"cut_{key}.mp4")
         files.append(out)
@@ -719,7 +985,7 @@ def main():
                     os.path.join(folder, tl["out"])], check=True)
     with open(os.path.join(folder, "subs.ass"), "w", encoding="utf-8") as f:
         f.write(ass(tl["words"], tl["seconds"]))
-    sfx(shots, fps, tl["seconds"], os.path.join(folder, "sfx.wav"))
+    sfx(shots, fps, tl["seconds"], os.path.join(folder, "sfx.wav"), pops)
     print("edit: listo", flush=True)
 
 

@@ -212,13 +212,16 @@ public static partial class ShotTiming
     /// </summary>
     public static List<VideoShot> PlanAnchoredShots(IReadOnlyList<double> sceneSpans,
         IReadOnlyList<IReadOnlyList<double?>> anchors, double fillerSeconds = 3.5,
-        double maxHold = MaxHoldSeconds, double minShot = MinShotSeconds)
+        double maxHold = MaxHoldSeconds, double minShot = MinShotSeconds, Func<int, (double Filler, double MaxHold, double MinShot)?>? pace = null)
     {
+        var (defaultFiller, defaultHold, defaultMin) = (fillerSeconds, maxHold, minShot);
         var shots = new List<VideoShot>();
         var sceneStart = 0.0;
         for (var s = 0; s < sceneSpans.Count; s++)
         {
             var span = sceneSpans[s];
+            // Una escena puede tener su propio ritmo (una historia respira más que un dato).
+            (fillerSeconds, maxHold, minShot) = pace?.Invoke(s) ?? (defaultFiller, defaultHold, defaultMin);
             // (slot, inicio relativo), en orden y crecientes.
             var starts = new List<(int Slot, double At)>();
             var list = s < anchors.Count ? anchors[s] : [];

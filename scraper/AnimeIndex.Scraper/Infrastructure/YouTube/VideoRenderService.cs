@@ -210,8 +210,10 @@ public sealed partial class VideoRenderService(
         // Con "shots" en el plan, cada toma arranca cuando la voz DICE sus
         // palabras; sin ellos (planes viejos), tomas de duración fija.
         var words = new List<(string Word, double Start, double End)>(); // lo que se lee en pantalla
+        var popTimes = new List<(PopSpec Pop, int Scene, double At)>(); // carteles encima del metraje
+        PopPlanner.ClearBehind(plan);
         var shots = anchored
-            ? await PlanAnchoredAsync(plan, voiceParts, spans, words, opt, dir, ct)
+            ? await PlanAnchoredAsync(plan, voiceParts, spans, words, popTimes, opt, dir, ct)
             : PlanShots(spans, opt.ShotSeconds);
         var shotFiles = new List<string>();
         // De qué fuentes sale el metraje de cada escena, y qué ya se presentó: lo
@@ -228,6 +230,7 @@ public sealed partial class VideoRenderService(
             foreach (var spec in intro.Specs.SelectMany(s => s).OfType<ShotReference>().Where(r => r.Kind == ShotKind.Plano))
                 footage.Reserved.Add(spec.Value);
         }
+        var focus = catalog is null ? null : new ShotFocus(plan, catalog);
         FootagePick? lastPick = null; // último plano mostrado: la continuación sigue desde ahí
         var lastWasPlano = false;
         // Con catálogo las tomas no se renderizan una por una: van a la línea de tiempo
@@ -246,6 +249,7 @@ public sealed partial class VideoRenderService(
         for (var k = 0; k < shots.Count; k++)
         {
             var shot = shots[k];
+            footage.Now = shot.Start;
             var startFrame = (int)Math.Round(shot.Start * Fps);
             var frameCount = Math.Max(1, (int)Math.Round((shot.Start + shot.Duration) * Fps) - startFrame);
             var flash = k > 0 && k % 4 == 0; // flash blanco cada ~4 cortes, como la referencia
@@ -288,9 +292,8 @@ public sealed partial class VideoRenderService(
                     // Relleno con director: la frase sigue. El plano siguiente del mismo
                     // video (la misma escena del tráiler) o el mismo plano con otro
                     // movimiento; nunca uno cualquiera.
-                    pick = footage.PickFollowing(previous, shot.Duration);
-                    continued = pick is null ? "continúa: otro plano del tema" : $"continúa {previous.Segment.Id}";
-                    pick ??= PickRelated(footage, catalog, plan, shot, previous);
+                    pick = PickRelated(footage, catalog, focus!, shot, previous, out var following);
+                    continued = following ? $"continúa {previous.Segment.Id}" : pick?.Again == true ? "vuelve, con otro encuadre" : "continúa: otro plano del tema";
                     pick ??= previous with { AsClip = false };
                     source = pick.AsClip ? ShotSource.TrailerClip : ShotSource.TrailerStill;
                     resolved = true;
@@ -298,8 +301,7 @@ public sealed partial class VideoRenderService(
                 else if (catalog is not null && (spec is null || spec.Kind is ShotKind.Card or ShotKind.Scene or ShotKind.KeyArt or ShotKind.Ai))
                 {
                     // Un dato no es una placa quieta: va animado encima de un plano del tema.
-                    pick = (lastPick is null ? null : footage.PickFollowing(lastPick, shot.Duration))
-                           ?? PickRelated(footage, catalog, plan, shot, lastPick);
+                    pick = PickRelated(footage, catalog, focus!, shot, lastPick, out _);
                     if (pick is not null)
                     {
                         source = pick.AsClip ? ShotSource.TrailerClip : ShotSource.TrailerStill;
@@ -405,10 +407,11 @@ public sealed partial class VideoRenderService(
                 // Un plano corto no se congela: cuando se acaba, sigue el siguiente de la misma escena.
                 while (entry is { Kind: "clip", Card: null } && pick is not null)
                 {
-                    var lasts = Math.Max(MinPieceFrames, (int)(pick.Segment.Length / 0.8 * Fps));
+                    var lasts = Math.Max(MinPieceFrames, (int)(pick.Length / (focus!.IsStory(shot.Scene) ? 0.65 : 0.8) * Fps));
+                    footage.Seen(pick, Math.Min(pick.Length, entry.Frames / (double)Fps));
                     var rest = entry.Frames - lasts;
                     if (rest < MinPieceFrames) break;
-                    var more = footage.PickFollowing(pick, rest / (double)Fps) ?? PickRelated(footage, catalog, plan, shot, pick);
+                    var more = PickRelated(footage, catalog, focus, shot with { Duration = rest / (double)Fps }, pick, out _);
                     if (more is null) break;
                     entry.Frames = lasts;
                     entry = await EditShotAsync(shot, rest, timeline.Count, ShotSource.TrailerClip, more, "", null, catalog, keyArt,
@@ -442,8 +445,14 @@ public sealed partial class VideoRenderService(
         {
             await OpeningAsync(timeline, plan, catalog!, keyArt, cutouts, dir, ct);
             EditTimeline.ChooseCuts(timeline, plan.Scenes.Select(s => s.Narration).ToList(), Fps);
-            shotFiles.Add(await RunEditorAsync(timeline, words, elapsed, plan, opt, dir, ct));
+            footage.Now = spokenEnd;
+            var pops = await EditPopsAsync(plan, popTimes, spans, catalog!, keyArt, dir, ct);
+            pops.Add(EndingPop(plan, timeline, (int)Math.Round(spokenEnd * Fps), (int)Math.Round(elapsed * Fps)));
+            Ending(timeline, footage, catalog!, plan, (int)Math.Round(elapsed * Fps));
+            shotFiles.Add(await RunEditorAsync(timeline, pops, words, elapsed, plan, opt, dir, ct));
         }
+        else
+        {
 
         // Pantalla final: la imagen de portada quieta, desenfocada y oscurecida,
         // así los elementos de YouTube se leen encima. Sin voz ni subtítulos.
@@ -451,6 +460,7 @@ public sealed partial class VideoRenderService(
         var endFrames = (int)Math.Round(elapsed * Fps) - (int)Math.Round(spokenEnd * Fps);
         await RunAsync(opt.FfmpegPath, EndScreenArgs(frames[0], endFrames, endScreen), dir, ct);
         shotFiles.Add(endScreen);
+        }
 
         // ── 4. Unir tomas + voz + subtítulos ───────────────────────────────
         await File.WriteAllLinesAsync(Path.Combine(dir, "shots.txt"),
@@ -460,8 +470,8 @@ public sealed partial class VideoRenderService(
 
         await File.WriteAllTextAsync(Path.Combine(dir, "subs.srt"), MergeSrt(subtitles), new UTF8Encoding(false), ct);
         var final = Path.Combine(dir, "video.mp4");
-        var (musicBed, credits) = await PrepareMusicAsync(plan, opt, dir, ct);
-        var audio = await MixAudioAsync(musicBed, opt, elapsed, dir, ct);
+        var (musicBed, credits) = await PrepareMusicAsync(plan, MusicSections(plan, spans, elapsed), opt, dir, ct);
+        var audio = await MixAudioAsync(musicBed, opt, elapsed, catalog is null ? null : spokenEnd - EndTailSeconds, dir, ct);
         await RunAsync(opt.FfmpegPath, FinalMuxArgs(audio, elapsed, animated: timeline.Count > 0), dir, ct, TimeSpan.FromHours(1));
         await CheckAudioGapsAsync(opt, final, dir, ct);
 
@@ -478,10 +488,11 @@ public sealed partial class VideoRenderService(
     /// descarga: el video sale igual, sin música. Los MP3 quedan en caché.
     /// </summary>
     private async Task<(string? Bed, IReadOnlyList<string> Credits)> PrepareMusicAsync(
-        VideoPlan plan, VideoRenderOptions opt, string dir, CancellationToken ct)
+        VideoPlan plan, IReadOnlyList<double>? sections, VideoRenderOptions opt, string dir, CancellationToken ct)
     {
         if (opt.MusicVolume <= 0) return (null, []);
-        var tracks = VideoMusic.PickTracks(plan.Mood, plan.Title, count: 3);
+        var tracks = VideoMusic.PickTracks(plan.Mood, plan.Title, count: sections?.Count ?? 3);
+        if (sections is not null) tracks = sections.Select((_, i) => tracks[i % tracks.Count]).ToList();
         try
         {
             var http = httpFactory.CreateClient("youtube-research");
@@ -493,10 +504,10 @@ public sealed partial class VideoRenderService(
                     await File.WriteAllBytesAsync(file, await http.GetByteArrayAsync(t.Url, ct), ct);
                 files.Add((Path.GetFileName(file), t.StartSeconds));
             }
-            await RunAsync(opt.FfmpegPath, VideoMusic.MusicBedArgs(files, "music.wav"), dir, ct);
+            await RunAsync(opt.FfmpegPath, VideoMusic.MusicBedArgs(files, "music.wav", sections), dir, ct);
             logger.LogInformation("Música ({Mood}): {Tracks}", plan.Mood ?? "dark",
                 string.Join(" → ", tracks.Select(t => t.Title)));
-            return ("music.wav", tracks.Select(t => t.Attribution).OfType<string>().ToList());
+            return ("music.wav", tracks.Select(t => t.Attribution).OfType<string>().Distinct().ToList());
         }
         catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException && !ct.IsCancellationRequested)
         {
@@ -601,7 +612,7 @@ public sealed partial class VideoRenderService(
     /// ganancia fija y un limitador de picos. ffmpeg solo hace pasos de una entrada (remuestrear, recortar la
     /// música, medir el volumen); después de cada uno se verifica el largo.
     /// </summary>
-    private async Task<string> MixAudioAsync(string? musicBed, VideoRenderOptions opt, double duration, string dir, CancellationToken ct)
+    private async Task<string> MixAudioAsync(string? musicBed, VideoRenderOptions opt, double duration, double? voiceEnd, string dir, CancellationToken ct)
     {
         var inv = CultureInfo.InvariantCulture;
         var frames = (int)Math.Round(duration * 48000);
@@ -619,7 +630,8 @@ public sealed partial class VideoRenderService(
             music = AudioMix.Fit(PcmAudio.Read(Path.Combine(dir, "music_fit.wav")), frames);
         }
         // Música a volumen constante (ratio 1 = sin ducking).
-        var mix = music is null ? voice : AudioMix.Mix(voice, music, AudioMix.MusicGain(voice, music, opt.MusicVolume), ratio: 1);
+        // En la pantalla final ya no hay voz: la música pasa al frente y cierra el video.
+        var mix = music is null ? voice : AudioMix.Mix(voice, music, AudioMix.MusicGain(voice, music, opt.MusicVolume), ratio: 1, swellFrom: voiceEnd);
         var effects = Path.Combine(dir, "sfx.wav");
         if (File.Exists(effects)) mix = AudioMix.Add(mix, AudioMix.Fit(PcmAudio.Read(effects), frames));
         mix.Write(Path.Combine(dir, "mix.wav"));
@@ -823,12 +835,25 @@ public sealed partial class VideoRenderService(
     private const int MinPieceFrames = 22;
 
     /// <summary>El plano sin usar que más tiene que ver con la frase (relleno, o fondo de un dato).</summary>
-    private static FootagePick? PickRelated(FootageLibrary footage, SeriesCatalog catalog, VideoPlan plan, VideoShot shot, FootagePick? previous)
+    /// <remarks>
+    /// Nunca se va de tema (<see cref="ShotFocus"/>): el plano siguiente del mismo video, otro de
+    /// las fuentes del tema, otro donde aparezca de quien se habla, uno del tema que ya salió (la
+    /// parte que no se vio, o con otro encuadre) y recién ahí uno de la misma temporada.
+    /// </remarks>
+    private static FootagePick? PickRelated(FootageLibrary footage, SeriesCatalog catalog, ShotFocus focus, VideoShot shot, FootagePick? previous, out bool following)
     {
-        var narration = plan.Scenes[shot.Scene].Narration;
-        return footage.PickBest(id => catalog.Find(id) is { } c
-            ? ShotDirector.Relevance(narration, c) + (c.Source == previous?.Pool.Id ? 0.6 : 0)
-            : 0, shot.Duration);
+        var before = previous?.Segment.Id is { } p ? catalog.Find(p) : null;
+        Func<string, double> Up(int worst) => id => catalog.Find(id) is { } c && focus.Rank(shot.Scene, c) <= worst
+            ? focus.Score(shot.Scene, c, before) : double.NegativeInfinity;
+        var pick = previous is null ? null : footage.PickFollowing(previous, shot.Duration,
+            allowed: id => catalog.Find(id) is { } c && focus.Rank(shot.Scene, c) == ShotFocus.OnTopic);
+        following = pick is not null;
+        pick ??= footage.PickBest(Up(ShotFocus.OnTopic), shot.Duration);
+        if (pick is null && focus.IsStory(shot.Scene)) pick = footage.PickAgain(Up(ShotFocus.OnTopic), shot.Duration, ShotFocus.AgainAfterSeconds);
+        return pick ?? footage.PickBest(Up(ShotFocus.SameCharacters), shot.Duration)
+            ?? footage.PickAgain(Up(ShotFocus.SameCharacters), shot.Duration, ShotFocus.AgainAfterSeconds)
+            ?? footage.PickBest(Up(ShotFocus.SameWorld), shot.Duration)
+            ?? footage.PickAgain(Up(ShotFocus.SameWorld), shot.Duration, 12);
     }
 
     /// <summary>Una toma ya resuelta → su entrada en la línea de tiempo del editor.</summary>
@@ -841,8 +866,9 @@ public sealed partial class VideoRenderService(
         {
             var info = pick.Segment.Id is { } id ? catalog.Find(id) : null;
             item.Path = pick.Pool.Path;
-            item.Start = Math.Round(pick.Segment.Start, 3);
-            item.Length = Math.Round(pick.Segment.Length, 3);
+            item.Start = Math.Round(pick.Segment.Start + pick.Offset, 3);
+            item.Length = Math.Round(pick.Length, 3);
+            item.Again = pick.Again;
             item.Mood = info?.Mood;
             item.Subs = info?.Subs ?? (info is not null && catalog.HasBurnedSubs(info.Source) ? "bottom" : null);
             return item;
@@ -897,8 +923,110 @@ public sealed partial class VideoRenderService(
         first.Past = false;
     }
 
+    /// <summary>
+    /// Largo de cada tramo de música (s): cambia de tema donde empieza y termina una historia,
+    /// no en cualquier lado. Null sin historias: los tracks van uno detrás del otro. Público para tests.
+    /// </summary>
+    public static List<double>? MusicSections(VideoPlan plan, IReadOnlyList<double> spans, double total)
+    {
+        double At(int scene) => spans.Take(Math.Min(scene, spans.Count)).Sum();
+        var marks = (plan.Topics ?? []).Where(t => t.Story).SelectMany(t => new[] { At(t.From - 1), At(t.To) }).Order().ToList();
+        var sections = new List<double>();
+        var last = 0.0;
+        foreach (var m in marks)
+            if (m - last >= 30 && total - m >= 30) { sections.Add(m - last); last = m; }
+        if (sections.Count == 0) return null;
+        sections.Add(total - last);
+        return sections;
+    }
+
+    /// <summary>Carteles del plan → con su imagen y sus cuadros. Uno sin imagen no sale.</summary>
+    private async Task<List<EditPop>> EditPopsAsync(VideoPlan plan, IReadOnlyList<(PopSpec Pop, int Scene, double At)> times,
+        IReadOnlyList<double> spans, SeriesCatalog catalog, IReadOnlyList<string> keyArt, string dir, CancellationToken ct)
+    {
+        var result = new List<EditPop>();
+        var groups = times.GroupBy(t => t.Scene).OrderBy(g => g.Key).ToList();
+        for (var g = 0; g < groups.Count; g++)
+        {
+            var ready = new List<(EditPop Pop, double At)>();
+            foreach (var (pop, _, at) in groups[g].OrderBy(x => x.At))
+            {
+                if (PopReference.Parse(pop.Show) is not { } r) continue;
+                Task<string?> Image(string kind, string value) => RawMentionImageAsync(ShotReference.Parse($"{kind}: {value}"), keyArt, dir, ct);
+                var item = new EditPop { Kind = r.IsPicture ? "image" : r.Kind, Title = r.Value, Detail = r.Detail, Source = r.Source };
+                if (r.IsPicture)
+                {
+                    item.Title = null;
+                    item.Image = await Image(r.Kind, r.Value);
+                    if (item.Image is null) { logger.LogWarning("Cartel sin imagen: \"{Show}\" (escena {Scene})", pop.Show, groups[g].Key + 1); continue; }
+                    if (r.Kind == "logo") (item.Logo, item.Image) = (item.Image, null);
+                }
+                else
+                {
+                    // Panel: la portada de lo que se premia o se vende, y el logo del sitio que lo dice.
+                    item.Image = r is { Kind: "count", Source: { } product } ? await Image("photo", product) : null;
+                    item.Image ??= await Image("poster", catalog.Series) ?? keyArt.LastOrDefault();
+                    if (r is { Kind: "score", Source: { } site }) item.Logo = await Image("logo", site);
+                }
+                ready.Add((item, at));
+            }
+            if (ready.Count == 0) continue;
+            var sceneEnd = spans.Take(groups[g].Key + 1).Sum();
+            var next = g + 1 < groups.Count ? groups[g + 1].Min(x => x.At) : double.PositiveInfinity;
+            for (var k = 0; k < ready.Count; k++)
+            {
+                var (start, end) = PopPlanner.Window(ready[k].At, ready[^1].At, sceneEnd, next);
+                (ready[k].Pop.Start, ready[k].Pop.Frames) = ((int)Math.Round(start * Fps), (int)Math.Round((end - start) * Fps));
+                (ready[k].Pop.Slot, ready[k].Pop.Of) = (k, ready.Count);
+                result.Add(ready[k].Pop);
+            }
+        }
+        logger.LogInformation("Carteles: {N} de {Total} con imagen", result.Count, times.Count);
+        return result;
+    }
+
+    /// <summary>Textos de la pantalla final: si el video cierra con una pregunta, invita a contestarla.</summary>
+    private static EditPop EndingPop(VideoPlan plan, List<EditShot> timeline, int from, int to)
+    {
+        var asks = plan.Scenes[^1].Narration.Contains('?');
+        return new EditPop
+        {
+            Kind = "end", Start = from, Frames = to - from, Title = asks ? "¿Tú qué crees?" : "Gracias por ver",
+            Detail = asks ? "Te leo en los comentarios" : "Nos vemos en el próximo video",
+            Logo = Path.Combine(AppContext.BaseDirectory, "Resources", "sheicob-logo.png"),
+        };
+    }
+
+    /// <summary>
+    /// La pantalla final no es una imagen quieta: siguen planos del tema principal del video,
+    /// lentos y oscurecidos, con lugar para los elementos de YouTube encima.
+    /// </summary>
+    private static void Ending(List<EditShot> timeline, FootageLibrary footage, SeriesCatalog catalog, VideoPlan plan, int total)
+    {
+        var sources = (plan.Topics ?? []).OrderByDescending(t => t.Story).ThenByDescending(t => t.To - t.From).FirstOrDefault()?.Sources ?? [];
+        var left = total - timeline.Sum(t => t.Frames);
+        const int each = (int)(3.75 * Fps);
+        double Score(string id) => catalog.Find(id) is { } s && (sources.Count == 0 || sources.Contains(s.Source))
+            ? Math.Min(3, s.Length) + (s.Chars.Count > 0 ? 2 : 0) : double.NegativeInfinity;
+        while (left > 0)
+        {
+            var frames = left < each * 3 / 2 ? left : each;
+            var pick = footage.PickAgain(Score, frames / (double)Fps, 20) ?? footage.PickBest(Score, frames / (double)Fps)
+                       ?? footage.PickAgain(_ => 0, frames / (double)Fps, 0);
+            if (pick is null) { timeline[^1].Frames += left; return; }
+            var info = catalog.Find(pick.Segment.Id ?? "");
+            timeline.Add(new EditShot
+            {
+                Frames = frames, Cut = timeline[^1].End ? "cut" : "dip", Path = pick.Pool.Path, Start = Math.Round(pick.Segment.Start, 3),
+                Length = Math.Round(pick.Segment.Length, 3), Mood = info?.Mood, Seed = timeline.Count * 7 + 3, End = true, Scene = plan.Scenes.Count - 1,
+                Subs = info?.Subs ?? (info is not null && catalog.HasBurnedSubs(info.Source) ? "bottom" : null),
+            });
+            left -= frames;
+        }
+    }
+
     /// <summary>Corre Scripts/edit.py: deja edit.mp4, subs.ass y sfx.wav.</summary>
-    private async Task<string> RunEditorAsync(IReadOnlyList<EditShot> timeline, IReadOnlyList<(string Word, double Start, double End)> words,
+    private async Task<string> RunEditorAsync(IReadOnlyList<EditShot> timeline, IReadOnlyList<EditPop> pops, IReadOnlyList<(string Word, double Start, double End)> words,
         double seconds, VideoPlan plan, VideoRenderOptions opt, string dir, CancellationToken ct)
     {
         var fonts = Path.Combine(dir, "fonts"); // relativa al video: "C:" rompe el filtro de subtítulos
@@ -917,7 +1045,7 @@ public sealed partial class VideoRenderService(
         await File.WriteAllTextAsync(job, System.Text.Json.JsonSerializer.Serialize(new
         {
             fps = Fps, dir, @out = "edit.mp4", fonts, accent = techno ? "glitch" : "flash",
-            shots = timeline, words = words.Select(w => new object[] { w.Word, Math.Round(w.Start, 3), Math.Round(w.End, 3) }), seconds,
+            shots = timeline, pops, words = words.Select(w => new object[] { w.Word, Math.Round(w.Start, 3), Math.Round(w.End, 3) }), seconds,
         }, json), ct);
         var parts = opt.MatcherPython.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var sw = Stopwatch.StartNew();
@@ -952,7 +1080,8 @@ public sealed partial class VideoRenderService(
     /// segundo, palabras, qué se muestra) para revisar la sincronía sin ver el video.
     /// </summary>
     private async Task<List<VideoShot>> PlanAnchoredAsync(VideoPlan plan, IReadOnlyList<string> voiceParts,
-        IReadOnlyList<double> spans, List<(string Word, double Start, double End)> words, VideoRenderOptions opt, string dir, CancellationToken ct)
+        IReadOnlyList<double> spans, List<(string Word, double Start, double End)> words, List<(PopSpec Pop, int Scene, double At)> pops,
+        VideoRenderOptions opt, string dir, CancellationToken ct)
     {
         // Lo que la voz LEYÓ (con el glosario aplicado), no la narración: es lo que suena.
         var spoken = plan.Scenes.Select(s => VideoPlan.ForSpeech(s.Narration, plan.Pronunciations)).ToList();
@@ -978,6 +1107,9 @@ public sealed partial class VideoRenderService(
                     $"{i + 1,2} {sceneStart + (found?.Time ?? 0),7:F2}s  «{spec.At}»{(found is null && list.Count > 1 ? " (NO ENCONTRADO)" : "")} → {spec.Show}\n");
             }
             anchors.Add(list);
+            foreach (var pop in scene.Pops ?? [])
+                if (ShotTiming.FindAnchor(scene.Narration, starts, pop.At) is { } p)
+                    pops.Add((pop, i, Math.Max(sceneStart, sceneStart + p.Time - ShotTiming.LeadSeconds)));
             words.AddRange(EditTimeline.DisplayWords(scene.Narration, starts, sceneStart, sceneStart + seconds));
             sceneStart += spans[i];
         }
@@ -985,7 +1117,9 @@ public sealed partial class VideoRenderService(
         // Con catálogo hay metraje de sobra: ninguna toma dura más de ~4 s.
         var shots = opt.Catalog is null
             ? ShotTiming.PlanAnchoredShots(spans, anchors, opt.ShotSeconds)
-            : ShotTiming.PlanAnchoredShots(spans, anchors, EditFillerSeconds, EditMaxHoldSeconds, EditMinShotSeconds);
+            : ShotTiming.PlanAnchoredShots(spans, anchors, EditFillerSeconds, EditMaxHoldSeconds, EditMinShotSeconds,
+                // Una historia respira: se ve lo que se cuenta, sin un corte cada segundo y medio.
+                s => plan.Topics?.Any(t => t.Story && s + 1 >= t.From && s + 1 <= t.To) == true ? (3.0, 4.6, 1.9) : null);
         logger.LogInformation("Tomas ancladas: {Shots} ({Named} con referencia, {Missing} anclas no encontradas, tiempos {Src})",
             shots.Count, shots.Count(s => s.Slot >= 0), missing, heard.Count > 0 ? "alineados con la voz" : "estimados por letras");
         return shots;

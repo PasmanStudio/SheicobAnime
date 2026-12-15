@@ -32,6 +32,9 @@ public sealed class VideoPlan
     /// </summary>
     public string? Catalog { get; set; }
 
+    /// <summary>De qué habla cada tramo y con qué material se muestra (ver <see cref="ShotFocus"/>).</summary>
+    public List<VideoTopic>? Topics { get; set; }
+
     /// <summary>
     /// Tono de la música de fondo: epic | dark | upbeat | chill | emotional (los
     /// moods de la biblioteca de los reels). Lo elige Gemini; null → "dark", que
@@ -175,6 +178,12 @@ public sealed class VideoScene
     /// Scripts/word_times.py). Si está, reemplaza a <see cref="VisualQueries"/>.
     /// </summary>
     public List<VideoShotSpec>? Shots { get; set; }
+
+    /// <summary>
+    /// Carteles que aparecen ENCIMA del metraje cuando la voz los nombra (el logo de la
+    /// plataforma, la nota de la crítica, un premio, las portadas). Ver <see cref="PopPlanner"/>.
+    /// </summary>
+    public List<PopSpec>? Pops { get; set; }
 
     /// <summary>
     /// Ids de <see cref="VideoPlan.Footage"/> de donde sale el metraje de esta

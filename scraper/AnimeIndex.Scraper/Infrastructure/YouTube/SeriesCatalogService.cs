@@ -213,7 +213,7 @@ public sealed partial class SeriesCatalogService(GeminiClient gemini, MentionIma
         var kind = v.Kind switch
         {
             "trailer" => "Tráiler", "teaser" => "Teaser", "pv" => "PV", "mv" => "Videoclip",
-            "opening" => "Opening", "ending" => "Ending", _ => "Clip",
+            "opening" => "Opening", "ending" => "Ending", "game" => "Videojuego", "making" => "Detrás de escena", _ => "Clip",
         };
         return $"{kind}{(v.Season is { } s ? $" T{s}" : "")}{(v.Channel is { Length: > 0 } c ? $" ({c})" : "")}";
     }

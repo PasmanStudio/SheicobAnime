@@ -25,7 +25,11 @@ Solo metadatos: qué videos oficiales entran, con id, temporada y tipo. Nada de 
 }
 ```
 
-- `kind`: `trailer`, `teaser`, `pv`, `mv`, `opening`, `ending` o `clip`.
+- `kind`: `trailer`, `teaser`, `pv`, `mv`, `opening`, `ending` o `clip`; `game` para el videojuego del
+  que habla el guion y `making` para detrás de escena con gente real. Sin `season` si no es de una.
+- **Juntá material de TODO lo que nombra el guion**, no solo de la serie: si se habla del videojuego,
+  sus tráileres; si se cuenta la historia de dos personajes, sus clips y teasers oficiales; si se habla
+  del director, el detrás de escena. Lo que falta acá es lo que después se rellena con otra cosa.
 - `characters`: personajes que todavía no están en el elenco de AniList (temporada nueva). Van por
   nombre, sin retrato.
 - Solo canales oficiales y **sin subtítulos quemados** (ver `youtube/METRAJE.md`).
@@ -60,12 +64,32 @@ Todo queda en la carpeta del catálogo, **fuera del repo** (es público): `catal
 
 ## 3. El director (en cada video)
 
+Antes de elegir planos, divide el guion en **temas** (`topics` en `plan.json`, se puede corregir a mano):
+
+```json
+{ "from": 100, "to": 127, "about": "la historia del videoclip", "sources": ["mv-watson"],
+  "characters": ["Weak Kingsley", "Avida Yang"], "story": true }
+```
+
+- Los planos **y el relleno** salen de `sources`; si no alcanzan, de otro material oficial donde aparezcan
+  `characters`; después vuelve un plano del tema que ya salió (la parte que no se vio, o con otro
+  encuadre). Nunca otra temporada, otra obra u otro personaje, salvo que la frase los nombre.
+- `story: true` (se cuenta paso a paso lo que pasa en un video): planos más largos, en el orden del video,
+  y ese video se guarda: antes de la historia solo salen los planos que le sobran. La música también
+  cambia de tema al empezar y al terminar.
+- Reglas en `ShotFocus.cs`, sin IA.
+
+Y elige los **carteles** (`pops` por escena): imágenes que aparecen encima del metraje cuando la voz las
+nombra, con su sonido. `logo: Netflix`, `poster: Kill la Kill`, `photo: Fortnite`,
+`score: 100% | reseñas positivas | Rotten Tomatoes`, `award: Anime del Año | Crunchyroll Anime Awards 2023`,
+`count: 20.000.000 | copias vendidas | Cyberpunk 2077`. Nunca durante una historia.
+
 ```powershell
 dotnet run --project scraper/AnimeIndex.Scraper -c Release -- --youtube --plan <dir>\plan.json `
   --catalog C:\S\SheicobAnime\youtube-output\catalog\cyberpunk-edgerunners --director-only
 ```
 
-- 1 a 3 llamadas a Gemini (55 escenas por llamada), solo texto: el catálogo + el guion entero.
+- Unas 7 llamadas a Gemini (temas, planos clave, una cada 40 escenas, carteles), solo texto.
 - Por frase: `plano:<id>`, `character:` (solo la primera presentación o si ningún plano lo muestra),
   `poster:`, `card:` o `gap:<qué falta>` con la tarjeta que va en su lugar.
 - Se valida en código: el id existe y es usable, ningún plano (ni su mismo momento en otra fuente)
