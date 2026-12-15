@@ -29,8 +29,12 @@
   // cache de KV, y el visitante raro de las 6 AM paga un cold start que ahora
   // los reintentos de web/src/lib/api.ts sí esperan (antes el timeout de 12 s
   // era menor que el arranque de 20-36 s y fallaba siempre).
+  //
+  // El tercer cron NO es keep-alive: dispara las 4 corridas de noticias de
+  // Instagram (12, 14, 16 y 20 h de Argentina). Si se cambia, hay
+  // que cambiar también NEWS_CRON en worker.js: se comparan como texto.
   "triggers": {
-    "crons": ["*/5 13-23 * * *", "*/5 0-5 * * *"]
+    "crons": ["*/5 13-23 * * *", "*/5 0-5 * * *", "0 15,17,19,23 * * *"]
   },
 
   // Sin ruta pública: el worker existe para el cron, no para atender tráfico.

@@ -39,6 +39,22 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
 
+      # Token con el que el worker dispara news-cron.yml a horario. Fine-grained,
+      # solo este repo, permiso "Actions: Read and write". Sin el secret, el
+      # worker no dispara nada y las noticias siguen saliendo por el cron de GitHub.
+      - name: Cargar el token que dispara las noticias
+        env:
+          NEWS_DISPATCH_TOKEN: ${{ secrets.NEWS_DISPATCH_TOKEN }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        working-directory: infra/keepalive
+        run: |
+          if [ -z "$NEWS_DISPATCH_TOKEN" ]; then
+            echo "::warning::Falta el secret NEWS_DISPATCH_TOKEN — las noticias siguen dependiendo del cron de GitHub, que llega horas tarde"
+            exit 0
+          fi
+          printf '%s' "$NEWS_DISPATCH_TOKEN" | npx --yes wrangler@4 secret put GITHUB_DISPATCH_TOKEN
+
       - name: Smoke test — el worker despierta el API
         run: |
           # Invocación manual del mismo código que corre por cron.

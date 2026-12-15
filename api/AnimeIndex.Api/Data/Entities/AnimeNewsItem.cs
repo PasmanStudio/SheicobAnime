@@ -69,6 +69,12 @@ public class AnimeNewsItem
     /// </summary>
     public double? IgReelDurationSeconds { get; set; }
 
+    /// <summary>
+    /// Video que usó el reel, normalizado ("yt:ID", "x:ID"). Sirve para no
+    /// publicar dos veces el mismo tráiler con dos notas distintas.
+    /// </summary>
+    public string? IgReelSourceVideo { get; set; }
+
     /// <summary>Cuándo se sincronizaron las métricas de arriba.</summary>
     public DateTime? IgInsightsAt { get; set; }
 }

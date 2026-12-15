@@ -993,3 +993,29 @@ n=29)**. Watch time 4,2 → 4,8 → 5,6 → 5,9 s. Shares totales 834 → 1.630 
    retención real) — queda pendiente de este corte.
 4. **Encontrar de dónde salen las ~7 piezas de feed por mes** y cortarlas.
 5. Arreglar la columna `reach_` duplicada del export de cuenta.
+
+---
+
+## 13. Tercer corte — caída de distribución (15-dic-2026)
+
+Export de 130 días cruzado con los logs de `news-cron` por media id. Observacional.
+
+| Reels | 13-oct → 11-nov | 14-nov → 12-dic |
+|---|---|---|
+| Views | 612.000 | 155.000 |
+| Views sin los 3 mayores | 189.000 | 93.000 |
+
+- **El quiebre es el 3-dic:** mediana 939 (12-nov → 2-dic, n=68) → 263 (3 → 13-dic, n=45), con
+  watch time que no bajó (5,6 → 6,4 s). Cae en todas las fuentes, temas y horarios: es
+  distribución de la cuenta. **Causa no probada**; falta mirar el Estado de la cuenta en la app.
+- **Horarios:** los crones de GitHub llegaban más de 10 h tarde (slots de 10-20 h corriendo
+  entre la 1 y las 9). No explica la caída solo: en dic, de día 254 y de madrugada 290.
+- **Ajenas al anime:** 5 % → 17 % → 29 % de los reels, con cerca de un tercio de las views.
+- **Tráilers repetidos:** 14 pares; mediana 932 la primera nota, 265 la segunda.
+- **Videos musicales:** mediana 396 contra 940 de los anuncios (14-oct → 2-dic). La prioridad de
+  §12 salió de 3 virales; desde entonces ninguno de 12 pasó las 3.000.
+
+**Arreglado:** disparo desde Cloudflare (`infra/keepalive`, el cron de GitHub queda de respaldo) ·
+las ajenas al anime se descartan antes de buscar video · `ig_reel_source_video` evita repetir un
+tráiler por 45 días · la música pasa a segunda prioridad y solo con artista u obra conocida ·
+de 7 a 4 corridas por día (12, 14, 16 y 20 h; en dic casi la mitad no publicaba). Medir de nuevo a las 2 semanas contra la mediana de 263.

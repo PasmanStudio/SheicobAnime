@@ -53,8 +53,9 @@ public class AnimeNewsJob(
         // Step 2: get pending candidates. Se pide un pool más grande que MaxPerRun:
         // cuando el Reel del día está disponible, el publisher elige la noticia
         // MÁS RELEVANTE del pool (IA/heurística) en vez de la más nueva, y el
-        // resto queda pendiente para las corridas siguientes.
-        var candidates = await feedService.GetPendingItemsAsync(ct, take: Math.Max(settings.MaxPerRun, 10));
+        // resto queda pendiente para las corridas siguientes. 20 y no 10 desde que
+        // las corridas bajaron de 7 a 4 por día: cada una elige entre más notas.
+        var candidates = await feedService.GetPendingItemsAsync(ct, take: Math.Max(settings.MaxPerRun, 20));
 
         if (candidates.Count == 0)
         {
