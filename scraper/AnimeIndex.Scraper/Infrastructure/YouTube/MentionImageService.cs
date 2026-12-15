@@ -32,7 +32,7 @@ public sealed partial class MentionImageService(IHttpClientFactory httpFactory, 
 
     /// <summary>"X Temporada 2", "X (Season 2)", "X dos" → "X 2", como titula AniList. Público para tests.</summary>
     public static string SeasonTitle(string name) =>
-        Regex.Replace(name.Trim(), @"[\s:,-]*\(?(?:temporada|season)\s*(\d+)\)?$", m => m.Groups[1].Value == "1" ? "" : " " + m.Groups[1].Value,
+        Regex.Replace(name.Trim(), @"[\s:,-]*\(?(?:temporada\s*|season\s*|\bT)(\d+)\)?$", m => m.Groups[1].Value == "1" ? "" : " " + m.Groups[1].Value,
             RegexOptions.IgnoreCase);
 
     public async Task<string?> LogoAsync(string name, string dir, CancellationToken ct)

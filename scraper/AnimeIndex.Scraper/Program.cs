@@ -318,7 +318,13 @@ if (args.Contains("--youtube"))
                     corrections >= 0 ? report[corrections..] : "Sin correcciones.\n");
                 await File.WriteAllTextAsync(Path.Combine(outDir, "plan.json"), plan.ToJson());
             }
-            else Log.Information("El plan ya trae los planos del director ({Series}): no se lo vuelve a llamar", plan.Catalog);
+            else
+            {
+                var checkedPlan = AnimeIndex.Scraper.Infrastructure.YouTube.ShotDirector.Revalidate(plan, catalog);
+                Log.Information("El plan ya trae los planos del director ({Series}): no se lo vuelve a llamar. {Planos} planos, {Fixes} corregidos al revalidar",
+                    plan.Catalog, checkedPlan.Planos, checkedPlan.Issues.Count);
+                foreach (var x in checkedPlan.Issues) Log.Debug("esc {Scene} «{At}» {Show}: {Problem}", x.Scene, x.At, x.Show, x.Problem);
+            }
         }
 
         // --director-only: el plan con las tomas del director y director.md, sin render.

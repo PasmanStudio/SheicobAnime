@@ -196,6 +196,8 @@ public sealed partial class VideoRenderService(
             var scene = plan.Scenes[i];
             var raw = UsesKeyArt(scene) ? keyArt[keyArtTurn++ % keyArt.Count] : await images[i].Task;
             raw ??= keyArt.Count > 0 ? keyArt[i % keyArt.Count] : null;
+            // Con catálogo casi todo es metraje: alcanza con el primer cuadro (respaldo y pantalla final).
+            if (opt.Catalog is not null && frames.Count > 0) { frames.Add(frames[0]); continue; }
             var frame = Path.Combine(dir, $"frame_{(i + 1).ToString("00", CultureInfo.InvariantCulture)}.jpg");
             await RunAsync(opt.FfmpegPath, FrameArgs(raw, frame,
                 isAiImage: raw is not null && Path.GetFileName(raw).StartsWith("raw_", StringComparison.Ordinal)), dir, ct);
@@ -397,8 +399,24 @@ public sealed partial class VideoRenderService(
             if (catalog is not null)
             {
                 var spec = shot.Slot >= 0 && shot.Slot < intro.Specs[shot.Scene].Count ? intro.Specs[shot.Scene][shot.Slot] : null;
-                timeline.Add(await EditShotAsync(shot, frameCount, k, source, pick, portrait ?? frames[shot.Scene], spec, catalog, keyArt,
-                    plan.Scenes[shot.Scene].Narration, cutouts, dir, ct));
+                var entry = await EditShotAsync(shot, frameCount, timeline.Count, source, pick, portrait ?? frames[shot.Scene], spec, catalog, keyArt,
+                    plan.Scenes[shot.Scene].Narration, cutouts, dir, ct);
+                timeline.Add(entry);
+                // Un plano corto no se congela: cuando se acaba, sigue el siguiente de la misma escena.
+                while (entry is { Kind: "clip", Card: null } && pick is not null)
+                {
+                    var lasts = Math.Max(MinPieceFrames, (int)(pick.Segment.Length / 0.8 * Fps));
+                    var rest = entry.Frames - lasts;
+                    if (rest < MinPieceFrames) break;
+                    var more = footage.PickFollowing(pick, rest / (double)Fps) ?? PickRelated(footage, catalog, plan, shot, pick);
+                    if (more is null) break;
+                    entry.Frames = lasts;
+                    entry = await EditShotAsync(shot, rest, timeline.Count, ShotSource.TrailerClip, more, "", null, catalog, keyArt,
+                        plan.Scenes[shot.Scene].Narration, cutouts, dir, ct);
+                    timeline.Add(entry);
+                    lastPick = pick = more;
+                    director.Append(CultureInfo.InvariantCulture, $"        + {more.Segment.Id} — {catalog.Find(more.Segment.Id ?? "")?.Desc}\n");
+                }
                 continue;
             }
 
@@ -422,7 +440,7 @@ public sealed partial class VideoRenderService(
 
         if (timeline.Count > 0)
         {
-            if (EditTimeline.HookLines(plan.Title) is { Count: > 0 } hook) timeline[0].Hook = hook;
+            await OpeningAsync(timeline, plan, catalog!, keyArt, cutouts, dir, ct);
             EditTimeline.ChooseCuts(timeline, plan.Scenes.Select(s => s.Narration).ToList(), Fps);
             shotFiles.Add(await RunEditorAsync(timeline, words, elapsed, plan, opt, dir, ct));
         }
@@ -795,6 +813,15 @@ public sealed partial class VideoRenderService(
     /// <summary>Con catálogo: lo más que dura una toma, y lo que dura cada relleno si la frase sigue.</summary>
     public const double EditMaxHoldSeconds = 3.8, EditFillerSeconds = 2.3;
 
+    /// <summary>"Weak Kingsley y Avida Yang": cada uno aparece cuando se lo nombra, aunque sea menos de 1 s.</summary>
+    public const double EditMinShotSeconds = 0.8;
+
+    /// <summary>Lo que queda en pantalla el título de apertura.</summary>
+    private const double HookSeconds = 2.6;
+
+    /// <summary>Pedazo más corto que se llega a ver cuando una toma encadena dos planos (0,73 s).</summary>
+    private const int MinPieceFrames = 22;
+
     /// <summary>El plano sin usar que más tiene que ver con la frase (relleno, o fondo de un dato).</summary>
     private static FootagePick? PickRelated(FootageLibrary footage, SeriesCatalog catalog, VideoPlan plan, VideoShot shot, FootagePick? previous)
     {
@@ -813,12 +840,11 @@ public sealed partial class VideoRenderService(
         if (source is ShotSource.TrailerClip or ShotSource.TrailerStill && pick is not null)
         {
             var info = pick.Segment.Id is { } id ? catalog.Find(id) : null;
-            item.Kind = pick.AsClip ? "clip" : "image";
-            item.Path = pick.AsClip ? pick.Pool.Path : pick.Segment.Still;
+            item.Path = pick.Pool.Path;
             item.Start = Math.Round(pick.Segment.Start, 3);
             item.Length = Math.Round(pick.Segment.Length, 3);
             item.Mood = info?.Mood;
-            item.Subs = info?.Subs;
+            item.Subs = info?.Subs ?? (info is not null && catalog.HasBurnedSubs(info.Source) ? "bottom" : null);
             return item;
         }
         // Un personaje, una persona o un póster: recorte sobre un fondo con profundidad.
@@ -836,6 +862,39 @@ public sealed partial class VideoRenderService(
         item.Kind = "image";
         item.Path = image;
         return item;
+    }
+
+    /// <summary>
+    /// Los primeros segundos: el protagonista recortado, el fondo apagado y el título
+    /// letra por letra. Es lo que decide si alguien se queda; un plano cualquiera del
+    /// tráiler con el título encima no decía nada.
+    /// </summary>
+    private async Task OpeningAsync(List<EditShot> timeline, VideoPlan plan, SeriesCatalog catalog, IReadOnlyList<string> keyArt,
+        CutoutCache cutouts, string dir, CancellationToken ct)
+    {
+        if (EditTimeline.HookLines(plan.Title) is not { Count: > 0 } hook) return;
+        var first = timeline[0];
+        while (first.Frames < HookSeconds * Fps && timeline.Count > 1)
+        {
+            first.Frames += timeline[1].Frames;
+            timeline.RemoveAt(1);
+        }
+        first.Hook = hook;
+        first.Card = null;
+        first.Label = null;
+        // Los dos personajes de la serie que más nombra el guion (con sus apodos).
+        var spoken = plan.Scenes.SelectMany(s => ShotTiming.Tokens(s.Narration)).GroupBy(t => t).ToDictionary(g => g.Key, g => g.Count());
+        var heroes = catalog.Cast.Where(c => c.Image is not null)
+            .Select(c => (Cast: c, Count: (c.Aliases ?? []).Append(c.Name).SelectMany(ShotTiming.Tokens).Distinct().Where(t => t.Length > 2).Sum(t => spoken.GetValueOrDefault(t))))
+            .Where(x => x.Count > 2).OrderByDescending(x => x.Count).Take(2).Select(x => x.Cast).ToList();
+        if (heroes.Count == 0) return;
+        first.Kind = "layer";
+        first.Path = null;
+        first.Fg = await cutouts.GetAsync(catalog.PathOf(heroes[0].Image!), ct);
+        first.Fg2 = heroes.Count > 1 ? await cutouts.GetAsync(catalog.PathOf(heroes[1].Image!), ct) : null;
+        first.Bg = catalog.Usable.Where(s => s.Chars.Any(c => SameCharacter(c, heroes[0].Name))).OrderByDescending(s => s.Chars.Count).FirstOrDefault() is { } scene
+            ? catalog.PathOf(scene.Still) : keyArt.FirstOrDefault() ?? first.Fg;
+        first.Past = false;
     }
 
     /// <summary>Corre Scripts/edit.py: deja edit.mp4, subs.ass y sfx.wav.</summary>
@@ -926,7 +985,7 @@ public sealed partial class VideoRenderService(
         // Con catálogo hay metraje de sobra: ninguna toma dura más de ~4 s.
         var shots = opt.Catalog is null
             ? ShotTiming.PlanAnchoredShots(spans, anchors, opt.ShotSeconds)
-            : ShotTiming.PlanAnchoredShots(spans, anchors, EditFillerSeconds, EditMaxHoldSeconds);
+            : ShotTiming.PlanAnchoredShots(spans, anchors, EditFillerSeconds, EditMaxHoldSeconds, EditMinShotSeconds);
         logger.LogInformation("Tomas ancladas: {Shots} ({Named} con referencia, {Missing} anclas no encontradas, tiempos {Src})",
             shots.Count, shots.Count(s => s.Slot >= 0), missing, heard.Count > 0 ? "alineados con la voz" : "estimados por letras");
         return shots;

@@ -134,6 +134,8 @@ public sealed partial class SeriesCatalogService(GeminiClient gemini, MentionIma
             catalog.Cast.Add(new CatalogCastMember { Name = name });
         // Los que no están en el elenco de la serie (una temporada nueva es otra ficha en
         // AniList): su retrato por nombre. Sin cara de referencia, Gemini los confunde.
+        foreach (var (name, aliases) in manifest.Aliases)
+            if (catalog.Cast.FirstOrDefault(c => VideoRenderService.SameCharacter(c.Name, name)) is { } named) named.Aliases = aliases;
         foreach (var member in catalog.Cast.Where(c => c.Image is null))
             if (await mentions.CharacterAsync(member.Name, dir, ct) is { } portrait)
                 member.Image = SeriesCatalog.Relative(dir, portrait);

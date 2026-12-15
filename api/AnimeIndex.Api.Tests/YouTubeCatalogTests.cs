@@ -204,11 +204,11 @@ public class YouTubeCatalogTests
     [Fact]
     public void Apply_RepeatedShot_TakesTheFirstFreeAlternative()
     {
-        var plan = Plan("David corre por la calle.", "David corre otra vez.");
+        var plan = Plan("David corre por la calle.", "La noche sigue igual.");
         ShotDirector.Apply(plan, new Dictionary<int, List<DirectorShot>>
         {
             [1] = [new("David corre", "plano:s1-trailer-003")],
-            [2] = [new("David corre", "plano:s1-trailer-003", Alternatives: ["s1-trailer-003", "no-existe", "mv-watson-001", "s1-trailer-012"])],
+            [2] = [new("La noche", "plano:s1-trailer-003", Alternatives: ["s1-trailer-003", "no-existe", "mv-watson-001", "s1-trailer-012"])],
         }, Catalog());
         Assert.Equal("plano: mv-watson-001", plan.Scenes[1].Shots![0].Show);
     }
@@ -248,10 +248,22 @@ public class YouTubeCatalogTests
     [Theory]
     [InlineData("Cyberpunk: Edgerunners Temporada 2", "Cyberpunk: Edgerunners 2")]
     [InlineData("Cyberpunk: Edgerunners (Season 2)", "Cyberpunk: Edgerunners 2")]
+    [InlineData("Cyberpunk: Edgerunners T2", "Cyberpunk: Edgerunners 2")]
     [InlineData("Frieren Temporada 1", "Frieren")]
     [InlineData("Cyberpunk: Edgerunners", "Cyberpunk: Edgerunners")]
     public void SeasonTitle_MatchesHowAniListNamesSeasons(string written, string expected) =>
         Assert.Equal(expected, MentionImageService.SeasonTitle(written));
+
+    [Fact]
+    public void ShowsSomeoneElse_KnowsAliases()
+    {
+        var catalog = Catalog();
+        catalog.Cast = [new() { Name = "David Martinez" }, new() { Name = "Weak Kingsley", Aliases = ["King"] }];
+        var david = catalog.Find("s1-trailer-003")!;
+        Assert.True(ShotDirector.ShowsSomeoneElse("King decide devolver el dinero.", david, catalog));
+        Assert.False(ShotDirector.ShowsSomeoneElse("King recuerda a David.", david, catalog));
+        Assert.False(ShotDirector.ShowsSomeoneElse("La ciudad no perdona.", david, catalog)); // no nombra a nadie
+    }
 
     [Fact]
     public void Relevance_CountsSharedWordsAndNamedCharacters()

@@ -26,6 +26,8 @@ public sealed class EditShot
     public bool Past { get; set; }
     public string? Bg { get; set; }
     public string? Fg { get; set; }
+    /// <summary>Segundo personaje (apertura con dos protagonistas).</summary>
+    public string? Fg2 { get; set; }
     public string? Label { get; set; }
     public EditCard? Card { get; set; }
     public List<string>? Hook { get; set; }
@@ -142,7 +144,7 @@ public static partial class EditTimeline
     [GeneratedRegex("trist|melanc|dolor|desol|soledad", RegexOptions.CultureInvariant)]
     private static partial Regex Sad();
 
-    [GeneratedRegex(@"\b(su pasado|un pasado|del pasado|recuerd\w+|flashback|antigua gloria|en otro tiempo|años atrás)\b",
+    [GeneratedRegex(@"\b(su pasado|del pasado|flashback|antigua gloria|en otro tiempo|años atrás)\b",
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Past();
 }

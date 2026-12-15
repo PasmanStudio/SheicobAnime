@@ -260,6 +260,19 @@ public sealed class ShotDirector(GeminiClient gemini, ILogger<ShotDirector> logg
         s.Trim() is var t && t.StartsWith("plano:", StringComparison.OrdinalIgnoreCase) ? t[6..].Trim() : t;
 
     /// <summary>
+    /// La frase nombra a uno o más personajes y el plano muestra SOLO a otros: se habla
+    /// de King y se ve a David. Público para tests.
+    /// </summary>
+    public static bool ShowsSomeoneElse(string narration, CatalogShot shot, SeriesCatalog catalog)
+    {
+        if (shot.Chars.Count == 0) return false;
+        var tokens = ShotTiming.Tokens(narration);
+        bool Named(CatalogCastMember c) => (c.Aliases ?? []).Append(c.Name).SelectMany(ShotTiming.Tokens).Any(t => t.Length > 2 && tokens.Contains(t));
+        var named = catalog.Cast.Where(Named).Select(c => c.Name).ToList();
+        return named.Count > 0 && !shot.Chars.Any(c => named.Any(n => VideoRenderService.SameCharacter(n, c)));
+    }
+
+    /// <summary>
     /// Cuánto tiene que ver un plano con una frase: palabras en común (por raíz) con su
     /// descripción, lugar y tono, y el doble si muestra a un personaje nombrado. Sin IA:
     /// decide los rellenos y los reemplazos de planos repetidos. Público para tests.
@@ -350,12 +363,12 @@ public sealed class ShotDirector(GeminiClient gemini, ILogger<ShotDirector> logg
                 var gap = show.StartsWith("gap:", StringComparison.OrdinalIgnoreCase);
                 // Un dato cada tanto: con tarjetas seguidas el video vuelve a ser de texto.
                 var card = show.StartsWith("card:", StringComparison.OrdinalIgnoreCase) && i - lastCard < MinScenesBetweenCards;
-                if ((wanted is not null && (catalog.Find(wanted) is not { } w || !Free(w, i + 1))) || gap || card)
+                if ((wanted is not null && (catalog.Find(wanted) is not { } w || !Free(w, i + 1) || ShowsSomeoneElse(scene.Narration, w, catalog))) || gap || card)
                 {
                     var narration = scene.Narration;
-                    var other = (p.Alternatives ?? []).Select(catalog.Find).FirstOrDefault(s => s is not null && Free(s, i + 1))
+                    var other = (p.Alternatives ?? []).Select(catalog.Find).FirstOrDefault(s => s is not null && Free(s, i + 1) && !ShowsSomeoneElse(narration, s, catalog))
                         ?? catalog.Usable.Where(s => Free(s, i + 1)).Select(s => (Shot: s, Score: Relevance(narration, s)))
-                            .Where(x => x.Score >= 2).OrderByDescending(x => x.Score).Select(x => x.Shot).FirstOrDefault();
+                            .Where(x => x.Score >= 2 && !ShowsSomeoneElse(narration, x.Shot, catalog)).OrderByDescending(x => x.Score).Select(x => x.Shot).FirstOrDefault();
                     if (other is not null)
                     {
                         issues.Add(new DirectorIssue(i + 1, p.At, p.Show, $"va {other.Id} en su lugar"));
@@ -426,6 +439,18 @@ public sealed class ShotDirector(GeminiClient gemini, ILogger<ShotDirector> logg
         }
         plan.Catalog = catalog.Series;
         return new DirectorOutcome(issues, total, planos, gaps);
+    }
+
+    /// <summary>
+    /// Vuelve a pasar por <see cref="Apply"/> las tomas que ya trae el plan (editado a
+    /// mano, o de antes de una regla nueva o de un cambio del catálogo). No usa IA.
+    /// </summary>
+    public static DirectorOutcome Revalidate(VideoPlan plan, SeriesCatalog catalog)
+    {
+        var current = plan.Scenes.Select((s, i) => (Number: i + 1, Shots: (s.Shots ?? [])
+                .Select(x => new DirectorShot(x.At, x.Show == "keyart" && x.Gap is not null ? "gap: " + x.Gap : x.Show)).ToList()))
+            .ToDictionary(x => x.Number, x => x.Shots);
+        return Apply(plan, current, catalog);
     }
 
     private static VideoShotSpec Gap(string at, string what, string? card)

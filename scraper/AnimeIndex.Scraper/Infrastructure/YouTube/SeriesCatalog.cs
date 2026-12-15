@@ -31,6 +31,9 @@ public sealed class CatalogManifest
     /// </summary>
     public List<string> Characters { get; set; } = [];
 
+    /// <summary>Otros nombres con que el guion llama a un personaje: {"Weak Kingsley": ["King"]}.</summary>
+    public Dictionary<string, List<string>> Aliases { get; set; } = [];
+
     public static CatalogManifest Parse(string json) =>
         JsonSerializer.Deserialize<CatalogManifest>(json, VideoPlan.Json) ?? throw new InvalidDataException("manifiesto vacío");
 
@@ -95,6 +98,17 @@ public sealed class SeriesCatalog
 
     public CatalogSource? SourceOf(CatalogShot shot) => Sources.FirstOrDefault(s => s.Id == shot.Source);
 
+    /// <summary>
+    /// El video trae subtítulos quemados (más de uno de cada cinco planos). Pueden
+    /// aparecer en un plano después del fotograma que se describió, así que el editor
+    /// recorta abajo en todos los de esa fuente. Público para tests.
+    /// </summary>
+    public bool HasBurnedSubs(string source)
+    {
+        var shots = Shots.Where(s => s.Source == source).ToList();
+        return shots.Count(s => s.Subs is not null) * 5 > shots.Count;
+    }
+
     /// <summary>Planos que el director puede elegir: descriptos y usables.</summary>
     public IEnumerable<CatalogShot> Usable => Shots.Where(s => s.Desc is not null && s.Usable != false);
 
@@ -158,6 +172,8 @@ public sealed class SeriesCatalog
             // Una placa con logo o texto que se coló como útil.
             if (shot.Chars.Count == 0 && Regex.IsMatch(d.Desc, @"\b(logo|logotipo|créditos|texto en japonés|título de la serie)\b", RegexOptions.IgnoreCase))
                 d = d with { Usable = false };
+            // Letras grandes encima (título, créditos, lema del tráiler), que no sean marca de agua ni subtítulos.
+            if (d.Subs is not ("bottom" or "top") && LettersOnScreen(d.Text) > 11) d = d with { Usable = false };
             // Desnudez: YouTube restringe el video por edad o le saca la monetización.
             shot.Usable = d.Usable && !Regex.IsMatch(d.Desc, @"\b(desnud\w*|topless|genital\w*)\b", RegexOptions.IgnoreCase);
             shot.Subs = d.Subs?.Trim().ToLowerInvariant() is "bottom" or "top" ? d.Subs.Trim().ToLowerInvariant() : null;
@@ -165,6 +181,10 @@ public sealed class SeriesCatalog
         }
         return applied;
     }
+
+    /// <summary>Letras del texto en pantalla sin contar la marca de agua del canal. Público para tests.</summary>
+    public static int LettersOnScreen(string? text) =>
+        Regex.Replace(text ?? "", "netflix|crunchyroll|cd projekt( red)?|trigger|cyberpunk( 2077)?", "", RegexOptions.IgnoreCase).Count(char.IsLetter);
 
     /// <summary>El nombre del elenco que corresponde a <paramref name="name"/>, o el mismo nombre.</summary>
     public string CastName(string name)
@@ -207,6 +227,8 @@ public sealed class SeriesCatalog
 public sealed class CatalogCastMember
 {
     public string Name { get; set; } = "";
+    /// <summary><see cref="CatalogManifest.Aliases"/> del personaje.</summary>
+    public List<string>? Aliases { get; set; }
     /// <summary>Retrato de AniList, relativo a la carpeta del catálogo.</summary>
     public string? Image { get; set; }
 }

@@ -58,7 +58,7 @@ public sealed partial record ShotReference(ShotKind Kind, string Value, string? 
         var rest = s[m.Length..].Trim();
         switch (m.Groups[1].Value.ToLowerInvariant())
         {
-            case "poster": return new(ShotKind.Poster, CleanNames(rest));
+            case "poster": return new(ShotKind.Poster, MentionImageService.SeasonTitle(CleanNames(rest)));
             case "logo": return new(ShotKind.Logo, CleanNames(rest));
             case "character": return new(ShotKind.Character, CleanNames(rest));
             case "photo": return new(ShotKind.Photo, CleanNames(rest));
@@ -212,7 +212,7 @@ public static partial class ShotTiming
     /// </summary>
     public static List<VideoShot> PlanAnchoredShots(IReadOnlyList<double> sceneSpans,
         IReadOnlyList<IReadOnlyList<double?>> anchors, double fillerSeconds = 3.5,
-        double maxHold = MaxHoldSeconds)
+        double maxHold = MaxHoldSeconds, double minShot = MinShotSeconds)
     {
         var shots = new List<VideoShot>();
         var sceneStart = 0.0;
@@ -237,7 +237,7 @@ public static partial class ShotTiming
             for (var i = 0; i < starts.Count; i++)
             {
                 var end = i + 1 < starts.Count ? starts[i + 1].At : span;
-                if (end - starts[i].At >= MinShotSeconds || starts.Count == 1) continue;
+                if (end - starts[i].At >= minShot || starts.Count == 1) continue;
                 if (i == 0) starts[1] = (starts[1].Slot, 0);
                 starts.RemoveAt(i);
                 i = -1;

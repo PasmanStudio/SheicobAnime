@@ -30,7 +30,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-VERSION = 6
+VERSION = 8
 W, H = 1920, 1080
 YELLOW, RED, WHITE = (255, 225, 0), (255, 36, 36), (255, 255, 255)
 BOLD, SEMI = "Poppins-ExtraBold.ttf", "Poppins-SemiBold.ttf"
@@ -79,9 +79,9 @@ def content_box(frames, subs):
     t, b, l, r = black_bars(frames)
     y0, y1, x0, x1 = t, h - b, l, w - r
     if subs == "bottom":
-        y1 = min(y1, int(h * 0.80))
+        y1 = min(y1, int(h * 0.76))
     elif subs == "top":
-        y0 = max(y0, int(h * 0.21))
+        y0 = max(y0, int(h * 0.27))
     bw, bh = x1 - x0, y1 - y0
     tw = min(bw, bh * W / H)
     th = tw * H / W
@@ -128,10 +128,10 @@ class Clip:
 class Still:
     def __init__(self, shot):
         img = read(shot["path"])
-        if shot.get("subs"):
-            self.img, self.box = img, content_box([img], shot["subs"])
-            return
         h, w = img.shape[:2]
+        if w > h * 1.5:
+            self.img, self.box = img, content_box([img], shot.get("subs"))
+            return
         tw = min(w, h * W / H)
         # Imagen vertical: se encuadra la parte de arriba (la cara), no el centro.
         y = (h - tw * H / W) * (0.22 if h > w else 0.5)
@@ -208,7 +208,7 @@ class Move:
 
 # tono → (saturación, contraste, tinte BGR)
 GRADES = {
-    "past": (0.28, 1.10, (0.90, 0.99, 1.07)),
+    "past": (0.50, 1.08, (0.90, 0.99, 1.07)),
     "sad": (0.62, 1.04, (1.08, 1.01, 0.92)),
     "dark": (0.85, 1.14, (1.06, 0.99, 0.95)),
     "warm": (1.12, 1.03, (0.94, 1.00, 1.05)),
@@ -410,17 +410,20 @@ class Layer:
         bg = cv2.GaussianBlur(cover(read(shot["bg"])), (0, 0), 14)
         g = cv2.cvtColor(cv2.cvtColor(bg, cv2.COLOR_BGR2GRAY), cv2.COLOR_GRAY2BGR)
         self.bg = (g * np.float32([0.46, 0.36, 0.36]) + bg * 0.34).clip(0, 255).astype(np.uint8)
+        self.pair = Layer({"bg": shot["bg"], "fg": shot["fg2"], "half": True}, rng) if shot.get("fg2") else None
         fg = read(shot["fg"], alpha=True)
         cut = fg.ndim == 3 and fg.shape[2] == 4 and fg[:, :, 3].min() < 200
         self.side = rng.choice([-1, 1])
         self.label = None
         label = shot.get("label")
+        if self.pair or shot.get("half"):  # dos protagonistas: uno a cada lado
+            self.side, label = (-1, " ") if self.pair else (1, " ")
         if cut:
             ys, xs = np.where(fg[:, :, 3] > 24)
             fg = fg[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
             scale = min(H * 1.02 / fg.shape[0], W * 0.62 / fg.shape[1])
             fg = cv2.resize(fg, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
-            self.cx, self.cy = W / 2 + self.side * W * (0.17 if label else 0), H - fg.shape[0] / 2 + 34
+            self.cx, self.cy = W / 2 + self.side * W * (0.19 if label == " " else 0.17 if label else 0), H - fg.shape[0] / 2 + 34
         else:
             if fg.ndim == 2 or fg.shape[2] == 4:
                 fg = cv2.cvtColor(fg, cv2.COLOR_GRAY2BGR if fg.ndim == 2 else cv2.COLOR_BGRA2BGR)
@@ -435,7 +438,7 @@ class Layer:
         glow = cv2.GaussianBlur(a[:, :, 3], (0, 0), 20)
         self.fg = a
         self.shadow = np.dstack([np.zeros((*glow.shape, 3), np.float32), glow * 0.75])
-        if label:
+        if label and label.strip():
             size = 118 if len(label) < 16 else 92
             lines = [(l, size, YELLOW, 9, BOLD) for l in wrap(label.upper(), size, W * 0.44)]
             self.label = Words(lines, W / 2 - self.side * W * 0.23, H * 0.46, stagger=4, start=5)
@@ -443,6 +446,12 @@ class Layer:
     def frame(self, i, n, fps):
         t = i / max(1, n - 1)
         img = camera(self.bg, (0, 0, W, H), 1.16 - 0.08 * t, self.side * (26 - 52 * t))
+        if self.pair:
+            self.pair.put(img, i, n, fps)
+        return self.put(img, i, n, fps)
+
+    def put(self, img, i, n, fps):
+        t = i / max(1, n - 1)
         x = self.cx + self.side * (190 * (1 - ease_out(i / 9)) - 16 + 32 * t)
         bob, z = 5 * math.sin(i / fps * 1.7), 1.0 + 0.055 * t
         paste(img, self.shadow, x + 16, self.cy + 18 + bob, z, min(1, (i + 1) / 4))
@@ -468,7 +477,8 @@ def overlays(shot):
             while size > 40 and font_of(BOLD, size).getlength(text) > W * 0.86:
                 size -= 6
             lines.append((text, size, YELLOW if k == 0 else RED, 12))
-        hook = Letters(lines, W / 2, H * 0.48)
+        # Sobre un personaje va a la altura del pecho: la cara queda libre.
+        hook = Letters(lines, W / 2, H * (0.66 if shot["kind"] == "layer" else 0.48))
     return card, hook
 
 
