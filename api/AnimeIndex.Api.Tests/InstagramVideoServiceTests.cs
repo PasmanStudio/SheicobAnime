@@ -1091,6 +1091,8 @@ public class NewsRelevanceTests
     [InlineData("Fortnite Infinite: así funcionan las invasiones en partida", null, false, true)]
     [InlineData("La promoción de Xfinity fija 45 dólares al mes", null, true, true)]
     [InlineData("Kingdom Hearts IV muestra Haunted Mansion, Zootopia y a Vincent", null, true, true)]
+    [InlineData("Fortnite anuncia una colaboración con Marvel", null, true, true)]
+    [InlineData("Free Fire anuncia una colaboración con Attack on Titan", null, true, false)]
     // Sin la IA, lo que no es claramente un juego queda adentro.
     [InlineData("La promoción de Xfinity fija 45 dólares al mes", null, false, false)]
     // "Steam" acá no es la tienda: es una película de Doraemon.
@@ -1111,6 +1113,17 @@ public class NewsRelevanceTests
 
         Assert.Equal(2, index);
         Assert.Equal([0, 3], off.Order());
+    }
+
+    [Theory]
+    [InlineData("{\"index\": null, \"fuera_de_tema\": [0, 1]}")]
+    [InlineData("{\"fuera_de_tema\": [0, 1]}")]
+    public void ParseSelection_KeepsOffTopicWithoutIndex(string response)
+    {
+        var (index, off) = AnimeNewsPublisherService.ParseSelection(response, count: 2);
+
+        Assert.Null(index);
+        Assert.Equal([0, 1], off.Order());
     }
 
     [Fact]

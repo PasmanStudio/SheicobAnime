@@ -91,6 +91,10 @@ jobs:
     name: Post anime news
     needs: gate
     if: needs.gate.outputs.run == 'true'
+    # De a una: dos corridas a la vez podrían publicar la misma nota pendiente.
+    concurrency:
+      group: news-publish
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     # Safety cap. Subió de 12 a 20 el 10-sep-2026, cuando el tráiler pasó a ir
     # entero (hasta 90 s): renderizar un reel de 93,5 s midió 260-296 s de ffmpeg
@@ -106,9 +110,12 @@ jobs:
       # un carrusel a mano, y "auto" mantiene el dedup original de máx. 1 reel
       # por 24 h.
       - name: Resolver formato de la corrida
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+          INPUT_FORMAT: ${{ inputs.format || 'auto' }}
         run: |
-          case "${{ github.event.schedule }}" in
-            "") FORMAT="${{ inputs.format || 'auto' }}" ;;
+          case "$SCHEDULE" in
+            "") FORMAT="$INPUT_FORMAT" ;;
             *) FORMAT=reel ;;
           esac
           echo "NEWS_FORMAT=$FORMAT" >> "$GITHUB_ENV"

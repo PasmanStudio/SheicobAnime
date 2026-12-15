@@ -445,7 +445,13 @@ public class AnimeNewsPublisherService(
     public static (int? Index, IReadOnlySet<int> OffTopic) ParseSelection(string response, int count)
     {
         using var doc = System.Text.Json.JsonDocument.Parse(response);
-        var idx = doc.RootElement.GetProperty("index").GetInt32();
+        // Con todo el pool ajeno el modelo puede mandar "index": null: la lista
+        // de descartadas sirve igual.
+        var idx = -1;
+        if (doc.RootElement.TryGetProperty("index", out var chosen)
+            && chosen.ValueKind == System.Text.Json.JsonValueKind.Number
+            && !chosen.TryGetInt32(out idx))
+            idx = -1;
         var off = new HashSet<int>();
         if (doc.RootElement.TryGetProperty("fuera_de_tema", out var list)
             && list.ValueKind == System.Text.Json.JsonValueKind.Array)
@@ -466,11 +472,16 @@ public class AnimeNewsPublisherService(
     public static bool IsOffTopic(string title, string? summary, bool flaggedByAi)
     {
         var t = TrailerDownloadService.Normalize(title);
-        if (MentionsAnimeWorld(t)) return false;
+        if (NamesAnime(t)) return false;
         if (flaggedByAi) return true;
         return VideogameWords.Any(t.Contains)
-               && !MentionsAnimeWorld(TrailerDownloadService.Normalize(summary ?? string.Empty));
+               && !NamesAnime(TrailerDownloadService.Normalize(summary ?? string.Empty));
     }
+
+    // Más estricto que MentionsAnimeWorld: sin los verbos de cruce, porque
+    // "Fortnite anuncia una colaboración con Marvel" no tiene nada de anime.
+    private static bool NamesAnime(string normalizedText) =>
+        AnimeWorldWords.Any(normalizedText.Contains) || BigFranchises.Any(normalizedText.Contains);
 
     // Sin "steam": matchea "Nobita's Steam-Powered Time Machine" (Doraemon).
     private static readonly string[] VideogameWords =

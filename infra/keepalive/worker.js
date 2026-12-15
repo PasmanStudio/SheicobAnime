@@ -105,8 +105,9 @@ async function run(env) {
  * Sin GITHUB_DISPATCH_TOKEN no hace nada: el cron de GitHub sigue como respaldo
  * (ver el job `gate` de news-cron.yml).
  *
- * Solo se reintenta ante un 5xx o 429. Un timeout NO se reintenta: GitHub pudo
- * haber aceptado el pedido y saldrían dos publicaciones.
+ * Solo se reintenta ante 429 o 503, que son rechazos. Un timeout, 500, 502 o 504
+ * NO se reintenta: GitHub pudo haber aceptado el pedido y saldrían dos
+ * publicaciones.
  */
 async function dispatchNews(env) {
   if (!env.GITHUB_DISPATCH_TOKEN) {
@@ -135,7 +136,7 @@ async function dispatchNews(env) {
         console.log(JSON.stringify({ event: "news_dispatch", status, attempt }));
         return true;
       }
-      if (status < 500 && status !== 429) break;
+      if (status !== 503 && status !== 429) break;
     } catch (err) {
       error = String(err && err.message);
       break;
