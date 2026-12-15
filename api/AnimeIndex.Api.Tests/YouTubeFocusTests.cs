@@ -67,6 +67,12 @@ public class YouTubeFocusTests
         Assert.Equal(ShotFocus.OnTopic, focus.Rank(7, catalog.Find("game-launch-000")!));
         Assert.Equal(ShotFocus.Off, focus.Rank(7, catalog.Find("s2-trailer-001")!));
 
+        // Al director se le respeta el videojuego fuera de una historia; a otra temporada, nunca.
+        Assert.True(focus.Accepts(0, catalog.Find("game-launch-000")!));
+        Assert.False(focus.Accepts(3, catalog.Find("game-launch-000")!));
+        Assert.False(focus.Accepts(3, catalog.Find("s2-trailer-000")!));
+        Assert.False(focus.Accepts(6, catalog.Find("s1-trailer-010")!));
+
         plan.Scenes[3].Narration = "Lo mismo que le pasó a David Martínez.";
         Assert.Equal(ShotFocus.SameCharacters, new ShotFocus(plan, catalog).Rank(3, catalog.Find("s1-trailer-000")!));
     }
@@ -92,6 +98,21 @@ public class YouTubeFocusTests
         ShotDirector.Apply(plan, proposal, catalog);
 
         Assert.All(plan.Scenes.Skip(2).Take(4).SelectMany(s => s.Shots!), s => Assert.StartsWith("plano: mv-watson", s.Show));
+    }
+
+    [Fact]
+    public void Apply_AStoryShotReturnsOnceWhenTheStoryIsCommented()
+    {
+        var (plan, catalog) = (Plan(), Catalog());
+        var rose = new DirectorShot("Aún ensangrentado", "plano: mv-watson-002");
+        ShotDirector.Apply(plan, new Dictionary<int, List<DirectorShot>>
+        {
+            [4] = [rose], [5] = [rose with { At = "Y se desmaya" }], [7] = [rose with { At = "Este videoclip" }],
+        }, catalog);
+
+        Assert.Equal("plano: mv-watson-002", plan.Scenes[3].Shots!.Single().Show);
+        Assert.NotEqual("plano: mv-watson-002", plan.Scenes[4].Shots!.Single().Show); // durante la historia no se repite
+        Assert.Equal("plano: mv-watson-002", plan.Scenes[6].Shots!.Single().Show);
     }
 
     [Fact]

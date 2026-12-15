@@ -205,7 +205,7 @@ public sealed partial class MentionImageService(IHttpClientFactory httpFactory, 
     /// <summary>¿El artículo (después de redirecciones) es de ese nombre? "CD Projekt" → "CD Projekt Red" sí; "Militech" → "Cyberpunk 2077" no. Público para tests.</summary>
     public static bool TitleIsName(string name, string title)
     {
-        var wanted = ShotTiming.Tokens(name);
+        var wanted = ShotTiming.Tokens(Regex.Replace(name, @"\s*\(.*\)$", "")); // "Overwatch (video game)"
         var got = ShotTiming.Tokens(Regex.Replace(title, @"\s*\(.*\)$", ""));
         return wanted.Count > 0 && wanted.All(got.Contains) && got.Count - wanted.Count <= 1;
     }
@@ -369,6 +369,15 @@ public sealed partial class MentionImageService(IHttpClientFactory httpFactory, 
         using (var parse = await WikiJsonAsync(api + "action=parse&prop=wikitext&section=0&redirects=1&page=" + Uri.EscapeDataString(title), ct))
         {
             var wikitext = parse.RootElement.GetProperty("parse").GetProperty("wikitext").GetString() ?? "";
+            // "Steam" a secas es el vapor de agua: la empresa está en otro artículo. Sin logo
+            // y sin ficha de empresa, nunca la foto de lo que tenga el mismo nombre.
+            if (logo && InfoboxImage(wikitext, "logo") is null && InfoboxKind(wikitext) != "company")
+            {
+                if (name.Contains('(', StringComparison.Ordinal)) return null;
+                foreach (var what in new[] { "service", "company", "studio", "website" })
+                    if (await WikipediaImageAsync($"{name} ({what})", logo, ct) is { } found) return found;
+                return null;
+            }
             file = InfoboxImage(wikitext, logo ? "logo" : "image") ?? (logo ? null : InfoboxImage(wikitext, "cover"));
         }
         if (file is null)

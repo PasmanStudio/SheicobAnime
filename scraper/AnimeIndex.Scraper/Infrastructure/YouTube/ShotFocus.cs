@@ -68,7 +68,9 @@ public sealed class ShotFocus
                 for (var i = 0; i < plan.Scenes.Count; i++)
                     foreach (var id in (plan.Scenes[i].Shots ?? []).Select(s => ShotReference.Parse(s.Show)).Where(r => r.Kind == ShotKind.Plano).Select(r => r.Value))
                         (i + 1 < story.From ? early : kept).Add(id);
-                var words = plan.Scenes.Skip(story.From - 1).Take(story.To - story.From + 1).Sum(s => ShotTiming.Tokens(s.Narration).Count);
+                // Lo que se comenta DESPUÉS de la historia también se muestra con ella: cuenta la mitad.
+                double Words(VideoTopic t) => plan.Scenes.Skip(t.From - 1).Take(t.To - t.From + 1).Sum(s => ShotTiming.Tokens(s.Narration).Count);
+                var words = Words(story) + plan.Topics!.Where(t => t.From > story.To && t.Sources.FirstOrDefault() == source).Sum(Words) / 2;
                 var needed = (int)Math.Ceiling(words / WordsPerSecond / StoryShotSeconds / story.Sources.Count);
                 var free = shots.Where(s => !kept.Contains(s.Id) && !early.Contains(s.Id)).ToList();
                 var extra = Math.Clamp(shots.Count - Math.Max(needed, shots.Count(s => kept.Contains(s.Id))) - early.Count, 0, free.Count);
@@ -109,6 +111,25 @@ public sealed class ShotFocus
         return SameOrigin(topic, source) ? SameWorld : Off;
     }
 
+    /// <summary>
+    /// La historia ya se contó y ahora se la comenta ("la rosa", "la corona"): sus planos pueden
+    /// volver una vez, en vez de mostrar otra cosa. Público para tests.
+    /// </summary>
+    public bool CanReturn(int scene, CatalogShot shot) =>
+        _story.TryGetValue(shot.Source, out var story) && scene + 1 > story.To && Rank(scene, shot) == OnTopic;
+
+    /// <summary>
+    /// Si se respeta el plano que eligió el director para una escena. En una historia, solo lo de su
+    /// fuente. En el resto también lo de la misma temporada, y el videojuego o el detrás de
+    /// escena (no muestran a un personaje equivocado): el director leyó la frase. Público para tests.
+    /// </summary>
+    public bool Accepts(int scene, CatalogShot shot)
+    {
+        var rank = Rank(scene, shot);
+        if (IsStory(scene)) return rank == OnTopic;
+        return rank < Off || TopicOf(scene) is not null && shot.Chars.Count == 0 && _catalog.SourceOf(shot) is { } s && Family(s.Kind) != "anime";
+    }
+
     /// <summary>Misma temporada que las fuentes del tema, y las dos animación o las dos no (juego, detrás de escena).</summary>
     private bool SameOrigin(VideoTopic topic, CatalogSource? source) =>
         source is not null && (topic.Sources.Count == 0 || _catalog.Sources.Any(s => topic.Sources.Contains(s.Id, StringComparer.OrdinalIgnoreCase)
@@ -127,7 +148,7 @@ public sealed class ShotFocus
         var score = -100.0 * rank + ShotDirector.Relevance(_plan.Scenes[scene].Narration, shot);
         if (previous?.Source != shot.Source) return score;
         var ahead = shot.Start - previous.Start;
-        return score + 0.6 - (IsStory(scene) ? Math.Min(8, (ahead >= 0 ? ahead : -2 * ahead) / 8) : 0);
+        return score + 0.6 + (IsStory(scene) ? Math.Min(2, shot.Length) : 0) - (IsStory(scene) ? Math.Min(8, (ahead >= 0 ? ahead : -2 * ahead) / 8) : 0);
     }
 
     /// <summary>Planos que una tanda de escenas (0..n-1) no tiene que ver en el catálogo del director.</summary>

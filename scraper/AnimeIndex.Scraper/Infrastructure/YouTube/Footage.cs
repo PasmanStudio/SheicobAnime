@@ -239,7 +239,12 @@ public sealed class FootageLibrary(IReadOnlyList<FootagePool> pools)
     {
         foreach (var (pool, seg) in Stills)
             if (seg.Id is not null && seg.Id.Equals(id, StringComparison.OrdinalIgnoreCase))
-                return Take(pool, seg, seg.Length >= duration * 0.6);
+            {
+                // Vuelve (la historia que ahora se comenta): la parte que no se vio, u otro encuadre.
+                var (again, seen) = (_shown.ContainsKey(seg.Moment), _shown.GetValueOrDefault(seg.Moment).Seen);
+                var offset = again && seg.Length - seen >= Math.Max(1, duration * 0.6) ? seen : 0;
+                return Take(pool, seg, seg.Length - offset >= duration * 0.6) with { Offset = offset, Again = again };
+            }
         return null;
     }
 

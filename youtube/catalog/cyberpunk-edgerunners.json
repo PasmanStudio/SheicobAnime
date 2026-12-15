@@ -263,22 +263,6 @@
       "channel": "Cyberpunk 2077",
       "notes": "Es el VIDEOJUEGO Cyberpunk 2077 (gráficos 3D realistas), no el anime: ningún personaje del elenco aparece, dejá chars vacío salvo que sea Adam Smasher. V es el o la protagonista (mercenario/a); Johnny Silverhand es el hombre de pelo largo, barba, anteojos y brazo de metal plateado. Empezá cada desc con «Videojuego:».",
       "url": "https://www.youtube.com/watch?v=InrHVskqJsE"
-    },
-    {
-      "id": "game-postcards",
-      "youTube": "jNC6MEA4rQk",
-      "kind": "game",
-      "channel": "Cyberpunk 2077",
-      "notes": "Es el VIDEOJUEGO Cyberpunk 2077 (gráficos 3D realistas), no el anime: ningún personaje del elenco aparece, dejá chars vacío salvo que sea Adam Smasher. V es el o la protagonista (mercenario/a); Johnny Silverhand es el hombre de pelo largo, barba, anteojos y brazo de metal plateado. Empezá cada desc con «Videojuego:».",
-      "url": "https://www.youtube.com/watch?v=jNC6MEA4rQk"
-    },
-    {
-      "id": "game-pondsmith",
-      "youTube": "xYxt7cwDk4E",
-      "kind": "making",
-      "channel": "Cyberpunk 2077",
-      "notes": "Detrás de escena con personas reales del equipo (no personajes): dejá chars vacío. Si un rótulo en pantalla dice quién habla, empezá la desc con ese nombre y su cargo (por ejemplo «Bartosz Sztybor, productor, habla a cámara»); con rótulo el plano igual es usable: true. Si se ven dibujos, bocetos o la oficina, describilo. Es Mike Pondsmith, creador del juego de rol Cyberpunk, entre imágenes del videojuego.",
-      "url": "https://www.youtube.com/watch?v=xYxt7cwDk4E"
     }
   ],
   "characters": [

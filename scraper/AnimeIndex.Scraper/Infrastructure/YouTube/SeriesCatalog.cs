@@ -174,6 +174,8 @@ public sealed class SeriesCatalog
                 d = d with { Usable = false };
             // Letras grandes encima (título, créditos, lema del tráiler), que no sean marca de agua ni subtítulos.
             if (d.Subs is not ("bottom" or "top") && LettersOnScreen(d.Text) > 11) d = d with { Usable = false };
+            // En el tráiler de un juego o un detrás de escena, el texto es publicidad o preguntas, no subtítulos.
+            if (SourceOf(shot)?.Kind is "game" or "making" && LettersOnScreen(d.Text) > 9) d = d with { Usable = false };
             // Desnudez: YouTube restringe el video por edad o le saca la monetización.
             shot.Usable = d.Usable && !Regex.IsMatch(d.Desc, @"\b(desnud\w*|topless|genital\w*)\b", RegexOptions.IgnoreCase);
             shot.Subs = d.Subs?.Trim().ToLowerInvariant() is "bottom" or "top" ? d.Subs.Trim().ToLowerInvariant() : null;

@@ -104,14 +104,14 @@ public sealed class PopPlanner(GeminiClient gemini, ILogger<PopPlanner> logger)
             Elegí los CARTELES: imágenes que aparecen de golpe encima del video justo cuando la voz nombra algo que existe y se puede mostrar.
             - "logo: Netflix": una plataforma, un estudio, una empresa.
             - "poster: Kill la Kill": OTRO anime que se nombra (no la serie del video, que ya se ve de fondo).
-            - "photo: Fortnite": un videojuego, una banda, un disco, una persona: su imagen de Wikipedia. Poné el título del artículo en inglés.
+            - "photo: Fortnite": un videojuego, una banda, un disco, una persona: su imagen de Wikipedia. Poné el título exacto del artículo en inglés: «Overwatch (video game)» si hay otros.
             - "score: 100% | reseñas positivas | Rotten Tomatoes": una nota o porcentaje de un sitio.
             - "award: Anime del Año | Crunchyroll Anime Awards 2023": un premio ganado.
             - "count: 20.000.000 | copias vendidas | Cyberpunk 2077": una cifra grande, con el producto al final.
             REGLAS
             1. "at": de 1 a 4 palabras copiadas TAL CUAL de esa escena, donde se nombra.
             2. Los datos, EXACTAMENTE los de la frase: no agregues cifras, años ni premios que no diga.
-            3. Si la frase enumera cosas (tres juegos, dos animes), un cartel por cada una, cada uno con su "at".
+            3. Si la frase enumera cosas (tres juegos, dos animes), un cartel por CADA una, sin saltear ninguna, cada uno con su "at".
             4. Cada logo, póster o foto una sola vez en todo el video, la primera vez que importa. Entre 10 y 18 carteles en un video de 10 minutos.
             5. NADA en las escenas que cuentan una historia o una emoción, ni en las primeras 3 escenas.
 

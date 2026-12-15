@@ -304,14 +304,18 @@ if (args.Contains("--youtube"))
             Log.Information("Catálogo {Series}: {Usable} planos usables de {Shots}", catalog.Series,
                 catalog.Usable.Count(), catalog.Shots.Count);
             Directory.CreateDirectory(outDir);
-            if (plan.Catalog is null || args.Contains("--redirect"))
+            // --redirect-scenes 128-148: vuelve a elegir solo esas escenas (una llamada cada 40).
+            (int, int)? redirect = YtArg(args, "--redirect-scenes")?.Split('-') is [var first, var last]
+                ? (int.Parse(first, System.Globalization.CultureInfo.InvariantCulture), int.Parse(last, System.Globalization.CultureInfo.InvariantCulture)) : null;
+            if (plan.Catalog is null || redirect is not null || args.Contains("--redirect"))
             {
                 if (!ytAi.IsConfigured)
                     throw new InvalidOperationException("El director necesita la key de Gemini (Ai__ApiKey)");
                 var outcome = await sp.GetRequiredService<AnimeIndex.Scraper.Infrastructure.YouTube.ShotDirector>()
-                    .DirectAsync(plan, catalog, ytCts.Token);
+                    .DirectAsync(plan, catalog, ytCts.Token, plan.Catalog is null ? null : redirect);
                 // Carteles (logos, notas, premios, portadas) encima del metraje, cuando se los nombra.
-                await sp.GetRequiredService<AnimeIndex.Scraper.Infrastructure.YouTube.PopPlanner>()
+                if (redirect is null)
+                    await sp.GetRequiredService<AnimeIndex.Scraper.Infrastructure.YouTube.PopPlanner>()
                     .PlanAsync(plan, catalog.Series, ytCts.Token);
                 // director.md lo reescribe el render (con el tiempo de cada toma); las
                 // correcciones de la validación quedan aparte.

@@ -37,26 +37,37 @@ public sealed class ShotDirector(GeminiClient gemini, ILogger<ShotDirector> logg
     /// <summary>Escenas entre un dato en pantalla y el siguiente.</summary>
     public const int MinScenesBetweenCards = 4;
 
+    /// <summary>Palabras que dura como mínimo cada toma mientras se cuenta una historia.</summary>
+    public const int StoryWordsPerShot = 8;
+
+    /// <summary>Escenas entre un plano de la historia y su vuelta.</summary>
+    public const int MinScenesBeforeReturn = 3;
+
     /// <summary>Intentos por tramo cuando la respuesta no es JSON válido.</summary>
     public const int MaxAttempts = 3;
 
-    public async Task<DirectorOutcome> DirectAsync(VideoPlan plan, SeriesCatalog catalog, CancellationToken ct)
+    /// <param name="only">Vuelve a dirigir solo estas escenas (1..n, inclusive) y deja las demás como están.</param>
+    public async Task<DirectorOutcome> DirectAsync(VideoPlan plan, SeriesCatalog catalog, CancellationToken ct, (int From, int To)? only = null)
     {
-        var proposal = new Dictionary<int, List<DirectorShot>>();
+        var proposal = only is null ? [] : Current(plan).Where(p => p.Key < only.Value.From || p.Key > only.Value.To).ToDictionary();
         // Se dirige de cero; lo que no es un plano (pósters, tarjetas) queda como pista.
         foreach (var scene in plan.Scenes)
-            scene.Shots = scene.Shots?.Where(s => ShotReference.Parse(s.Show).Kind != ShotKind.Plano).ToList();
+            if (only is not { } o || plan.Scenes.IndexOf(scene) + 1 >= o.From && plan.Scenes.IndexOf(scene) + 1 <= o.To)
+                scene.Shots = scene.Shots?.Where(s => ShotReference.Parse(s.Show).Kind != ShotKind.Plano).ToList();
         if (plan.Topics is not { Count: > 0 }) plan.Topics = await TopicsAsync(plan, catalog, ct);
-        var reserved = await ReserveAsync(plan, catalog, ct);
+        var reserved = only is null ? await ReserveAsync(plan, catalog, ct) : [];
         var focus = new ShotFocus(plan, catalog, reserved);
-        var used = new List<string>();
-        var presented = new List<string>();
-        for (var from = 0; from < plan.Scenes.Count; from += ScenesPerCall)
+        var used = proposal.Values.SelectMany(v => v).Where(s => s.Show.StartsWith("plano:", StringComparison.OrdinalIgnoreCase)).Select(s => PlanoId(s.Show)).ToList();
+        var presented = proposal.Values.SelectMany(v => v).Select(s => ShotReference.Parse(s.Show)).Where(r => r.Kind == ShotKind.Character).SelectMany(r => r.Names).ToList();
+        var end = Math.Min(only?.To ?? plan.Scenes.Count, plan.Scenes.Count);
+        for (var from = (only?.From ?? 1) - 1; from < end; from += ScenesPerCall)
         {
-            var to = Math.Min(plan.Scenes.Count, from + ScenesPerCall);
+            var to = Math.Min(end, from + ScenesPerCall);
             // Cada tramo ve solo los planos libres: ni los ya usados ni los reservados para otras escenas.
             var elsewhere = reserved.Where(r => r.Key <= from || r.Key > to).SelectMany(r => r.Value);
-            var hidden = used.Concat(elsewhere).Concat(focus.HiddenFor(from, to)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            // Lo de una historia ya contada se vuelve a ofrecer: ahora se la comenta.
+            var gone = used.Where(id => catalog.Find(id) is not { } s || !Enumerable.Range(from, to - from).Any(i => focus.CanReturn(i, s)));
+            var hidden = gone.Concat(elsewhere).Concat(focus.HiddenFor(from, to)).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var prompt = Prompt(plan, catalog, catalog.ToPromptText(hidden), from, to, presented, reserved);
             // Los modelos chicos a veces cortan o rompen el JSON: se reintenta el tramo; si
             // vuelve a fallar, sus escenas quedan sin propuesta (Apply las cubre con un hueco).
@@ -286,12 +297,14 @@ public sealed class ShotDirector(GeminiClient gemini, ILogger<ShotDirector> logg
                - "character: Nombre" — el retrato oficial. Solo la primera vez que se presenta a un personaje, o si
                  ningún plano lo muestra.
                - "poster: Título" — el póster de una serie o temporada cuando se la nombra.
-               - "card: Título | subtítulo" — un DATO duro: fecha, cifra, premio, nombre de un tema musical. Sale
+               - "card: Título | subtítulo" — en español, un DATO duro: fecha, cifra, premio, nombre de un tema musical. Sale
                  animado encima de un plano. Como mucho uno cada 8 escenas. Nunca una frase suelta ni una muletilla.
                - "gap: lo que habría que ver" — solo si NINGÚN plano tiene relación con la frase. Igual agregá "alt" con
                  los 3 planos más cercanos por tono o tema: se usa uno de esos.
-            4. Respetá el TEMA de cada tramo: aunque un plano de otra temporada tenga un tono parecido, no va.
-            5. Ningún plano se repite en todo el video. Los ids tienen que existir en el catálogo.
+            4. Respetá el TEMA de cada tramo, pero si una frase nombra el videojuego, mostrá el videojuego, y si nombra a
+               alguien del equipo, el detrás de escena: aunque un plano de otra temporada tenga un tono parecido, no va.
+            5. Ningún plano se repite en todo el video (si uno de una historia ya contada sigue en el catálogo, podés
+               volver a él cuando la frase recuerda ESE momento u objeto). Los ids tienen que existir en el catálogo.
 
             """);
         if (presented.Count > 0) sb.Append("Personajes ya presentados con su retrato: ").Append(string.Join(", ", presented.Distinct())).Append("\n");
@@ -426,21 +439,31 @@ public sealed class ShotDirector(GeminiClient gemini, ILogger<ShotDirector> logg
         var issues = new List<DirectorIssue>();
         var usedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var usedMoments = new HashSet<int>();
+        var returned = new HashSet<int>();
+        var shownAt = new Dictionary<int, int>(); // momento → escena donde salió
         var presented = new List<string>();
-        int planos = 0, gaps = 0, total = 0;
+        int planos = 0, gaps = 0, total = 0, at = 0; // at: escena que se está armando (0..n-1)
+
+        // Vuelve una sola vez y no enseguida: dos veces seguidas se lee como un error.
+        bool MayReturn(CatalogShot s, int scene) => focus.CanReturn(scene, s) && !returned.Contains(s.Moment)
+            && scene - shownAt.GetValueOrDefault(s.Moment, -100) >= MinScenesBeforeReturn;
 
         bool TryTake(CatalogShot shot)
         {
-            if (usedIds.Contains(shot.Id) || usedMoments.Contains(shot.Moment)) return false;
+            if (usedIds.Contains(shot.Id) || usedMoments.Contains(shot.Moment))
+            {
+                if (!MayReturn(shot, at) || !returned.Add(shot.Moment)) return false;
+            }
             usedIds.Add(shot.Id);
             usedMoments.Add(shot.Moment);
             last = shot;
+            shownAt[shot.Moment] = at;
             return true;
         }
 
         // Libre para una escena: sin usar y no reservado para otra.
-        bool Free(CatalogShot s, int scene) => s.Desc is not null && s.Usable != false && !usedIds.Contains(s.Id)
-            && !usedMoments.Contains(s.Moment) && (!owner.TryGetValue(s.Id, out var n) || n == scene);
+        bool Free(CatalogShot s, int scene) => s.Desc is not null && s.Usable != false
+            && (!usedIds.Contains(s.Id) && !usedMoments.Contains(s.Moment) || MayReturn(s, scene - 1)) && (!owner.TryGetValue(s.Id, out var n) || n == scene);
 
         // El mejor plano libre para una escena (0..n-1). Con tema alcanza con que sea del tema;
         // sin tema tiene que tener que ver con la frase (minScore).
@@ -453,6 +476,7 @@ public sealed class ShotDirector(GeminiClient gemini, ILogger<ShotDirector> logg
         {
             var scene = plan.Scenes[i];
             var words = ShotTiming.Tokens(scene.Narration);
+            at = i;
             var result = new List<VideoShotSpec>();
             var fromWord = 0;
             foreach (var proposed in proposal.GetValueOrDefault(i + 1) ?? [])
@@ -460,15 +484,21 @@ public sealed class ShotDirector(GeminiClient gemini, ILogger<ShotDirector> logg
                 var p = proposed;
                 void Drop(string why) => issues.Add(new DirectorIssue(i + 1, p.At, p.Show, why));
 
-                var at = p.At;
+                var anchor = p.At;
                 // Después de la primera, cada toma tiene que empezar DESPUÉS de la anterior.
                 var word = FindWords(words, ShotTiming.Tokens(p.At), result.Count == 0 ? 0 : fromWord + 1);
                 if (word is null)
                 {
                     if (result.Count > 0) { Drop("«at» no está en la narración después de la toma anterior: descartada"); continue; }
-                    at = FirstWords(scene.Narration);
-                    issues.Add(new DirectorIssue(i + 1, p.At, p.Show, $"«at» no está en la narración: arranca con la escena («{at}»)"));
+                    anchor = FirstWords(scene.Narration);
+                    issues.Add(new DirectorIssue(i + 1, p.At, p.Show, $"«at» no está en la narración: arranca con la escena («{anchor}»)"));
                     word = 0;
+                }
+                // Una historia respira: menos de 8 palabras (2,5 s) no alcanzan para ver lo que pasa.
+                if (focus.IsStory(i) && result.Count > 0 && (word.Value - fromWord < StoryWordsPerShot || words.Count - word.Value < StoryWordsPerShot))
+                {
+                    Drop("la historia va con planos más largos: descartada");
+                    continue;
                 }
 
                 VideoShotSpec? spec = null;
@@ -479,10 +509,10 @@ public sealed class ShotDirector(GeminiClient gemini, ILogger<ShotDirector> logg
                 var gap = show.StartsWith("gap:", StringComparison.OrdinalIgnoreCase);
                 // Un dato cada tanto: con tarjetas seguidas el video vuelve a ser de texto.
                 var card = show.StartsWith("card:", StringComparison.OrdinalIgnoreCase) && i - lastCard < MinScenesBetweenCards;
-                if ((wanted is not null && (catalog.Find(wanted) is not { } w || !Free(w, i + 1) || focus.Rank(i, w) > ShotFocus.SameCharacters)) || gap || card)
+                if ((wanted is not null && (catalog.Find(wanted) is not { } w || !Free(w, i + 1) || !focus.Accepts(i, w))) || gap || card)
                 {
                     var number = i;
-                    var other = (p.Alternatives ?? []).Select(catalog.Find).FirstOrDefault(s => s is not null && Free(s, number + 1) && focus.Rank(number, s) <= ShotFocus.SameCharacters)
+                    var other = (p.Alternatives ?? []).Select(catalog.Find).FirstOrDefault(s => s is not null && Free(s, number + 1) && focus.Accepts(number, s))
                         ?? Best(number, 2);
                     if (other is not null)
                     {
@@ -497,18 +527,18 @@ public sealed class ShotDirector(GeminiClient gemini, ILogger<ShotDirector> logg
                     if (shot is null) { Drop($"el plano «{id}» no existe en el catálogo"); continue; }
                     if (shot.Desc is null || shot.Usable == false) { Drop($"el plano «{id}» no es usable"); continue; }
                     if (!TryTake(shot)) { Drop($"el plano «{id}» ya se usó (o el mismo momento en otra fuente)"); continue; }
-                    spec = new VideoShotSpec { At = at, Show = $"plano: {shot.Id}" };
+                    spec = new VideoShotSpec { At = anchor, Show = $"plano: {shot.Id}" };
                     planos++;
                 }
                 else if (show.StartsWith("gap:", StringComparison.OrdinalIgnoreCase))
                 {
-                    spec = Gap(at, show[4..].Trim(), p.Card);
+                    spec = Gap(anchor, show[4..].Trim(), p.Card);
                 }
                 else
                 {
                     var r = ShotReference.Parse(show);
                     if (r.Kind == ShotKind.Scene)
-                        spec = Gap(at, r.Value, p.Card);
+                        spec = Gap(anchor, r.Value, p.Card);
                     else if (r.Kind == ShotKind.Character && r.Names.Count > 0
                              && r.Names.All(n => presented.Any(x => VideoRenderService.SameCharacter(x, n))))
                     {
@@ -519,16 +549,16 @@ public sealed class ShotDirector(GeminiClient gemini, ILogger<ShotDirector> logg
                             .OrderByDescending(s => focus.Score(number, s, last)).FirstOrDefault(s => focus.Rank(number, s) < ShotFocus.Off);
                         if (appears is not null && TryTake(appears))
                         {
-                            spec = new VideoShotSpec { At = at, Show = $"plano: {appears.Id}" };
+                            spec = new VideoShotSpec { At = anchor, Show = $"plano: {appears.Id}" };
                             planos++;
                             issues.Add(new DirectorIssue(i + 1, p.At, p.Show, $"{name} ya presentado: va el plano {appears.Id} donde aparece"));
                         }
-                        else spec = new VideoShotSpec { At = at, Show = show };
+                        else spec = new VideoShotSpec { At = anchor, Show = show };
                     }
                     else
                     {
                         if (r.Kind == ShotKind.Character) presented.AddRange(r.Names);
-                        spec = new VideoShotSpec { At = at, Show = show };
+                        spec = new VideoShotSpec { At = anchor, Show = show };
                     }
                 }
                 if (spec.Show.StartsWith("card:", StringComparison.OrdinalIgnoreCase)) lastCard = i;
@@ -561,11 +591,14 @@ public sealed class ShotDirector(GeminiClient gemini, ILogger<ShotDirector> logg
     /// </summary>
     public static DirectorOutcome Revalidate(VideoPlan plan, SeriesCatalog catalog)
     {
-        var current = plan.Scenes.Select((s, i) => (Number: i + 1, Shots: (s.Shots ?? [])
+        return Apply(plan, Current(plan), catalog);
+    }
+
+    /// <summary>Las tomas que ya trae el plan, como si las propusiera el director.</summary>
+    private static Dictionary<int, List<DirectorShot>> Current(VideoPlan plan) =>
+        plan.Scenes.Select((s, i) => (Number: i + 1, Shots: (s.Shots ?? [])
                 .Select(x => new DirectorShot(x.At, x.Show == "keyart" && x.Gap is not null ? "gap: " + x.Gap : x.Show)).ToList()))
             .ToDictionary(x => x.Number, x => x.Shots);
-        return Apply(plan, current, catalog);
-    }
 
     private static VideoShotSpec Gap(string at, string what, string? card)
     {
