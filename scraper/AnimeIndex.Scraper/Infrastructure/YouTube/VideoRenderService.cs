@@ -634,7 +634,7 @@ public sealed partial class VideoRenderService(
         if (musicBed is not null && opt.MusicVolume > 0)
         {
             await RunAsync(opt.FfmpegPath, ["-y", "-stream_loop", "-1", "-i", musicBed, "-t", duration.ToString("0.###", inv),
-                "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", "music_fit.wav"], dir, ct);
+                "-af", VideoMusic.LevelFilter, "-ar", "48000", "-ac", "2", "-c:a", "pcm_s16le", "music_fit.wav"], dir, ct);
             music = AudioMix.Fit(PcmAudio.Read(Path.Combine(dir, "music_fit.wav")), frames);
         }
         // Música a volumen constante (ratio 1 = sin ducking).

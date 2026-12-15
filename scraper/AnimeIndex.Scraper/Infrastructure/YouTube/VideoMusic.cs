@@ -20,6 +20,12 @@ public static class VideoMusic
     /// Era 0,12: las ediciones que sirvieron de referencia la llevan a −7/−9 dB (15-dic-2026).</summary>
     public const double DefaultVolume = 0.2;
 
+    /// <summary>
+    /// Empareja los temas entre sí: uno venía 20 dB más bajo que los otros y el final del video
+    /// quedaba casi sin música (15-dic-2026). La ventana es de 15 s: no se oye bombear.
+    /// </summary>
+    public const string LevelFilter = "dynaudnorm=f=500:g=31:p=0.6:m=25:r=0.12";
+
     /// <summary>Fundido cruzado entre tracks.</summary>
     public const double CrossfadeSeconds = 3;
 

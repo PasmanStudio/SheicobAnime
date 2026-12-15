@@ -944,7 +944,7 @@ def sfx(shots, fps, seconds, path, pops=()):
             add(pop, t + 0.80, 0.12)
             continue
         add(rise, t - 0.06, 0.060)
-        add(pop, t + 0.13, 0.17)
+        add(pop, t + 0.13, 0.25)
         if p["kind"] in ("score", "count"):
             for k in range(9):  # la cifra sube
                 add(click, t + 0.16 + 0.068 * k, 0.030)
