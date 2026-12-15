@@ -400,8 +400,10 @@ public sealed partial class VideoRenderService(
             if (lastWasPlano) lastPick = pick;
             if (catalog is not null)
             {
+                // Por escena, no por posición: cambiar una toma no obliga a montar de nuevo todo lo que sigue.
+                int Seed() => shot.Scene * 97 + timeline.Count(x => x.Scene == shot.Scene) * 7 + 3;
                 var spec = shot.Slot >= 0 && shot.Slot < intro.Specs[shot.Scene].Count ? intro.Specs[shot.Scene][shot.Slot] : null;
-                var entry = await EditShotAsync(shot, frameCount, timeline.Count, source, pick, portrait ?? frames[shot.Scene], spec, catalog, keyArt,
+                var entry = await EditShotAsync(shot, frameCount, Seed(), source, pick, portrait ?? frames[shot.Scene], spec, catalog, keyArt,
                     plan.Scenes[shot.Scene].Narration, cutouts, dir, ct);
                 timeline.Add(entry);
                 // Un plano corto no se congela: cuando se acaba, sigue el siguiente de la misma escena.
@@ -410,11 +412,17 @@ public sealed partial class VideoRenderService(
                     var lasts = Math.Max(MinPieceFrames, (int)(pick.Length / (focus!.IsStory(shot.Scene) ? 0.65 : 0.8) * Fps));
                     footage.Seen(pick, Math.Min(pick.Length, entry.Frames / (double)Fps));
                     var rest = entry.Frames - lasts;
-                    if (rest < MinPieceFrames) break;
-                    var more = PickRelated(footage, catalog, focus, shot with { Duration = rest / (double)Fps }, pick, out _);
+                    var story = focus.IsStory(shot.Scene);
+                    if (rest < (story ? Math.Max(StoryHoldFrames, (int)(entry.Frames * 0.45)) : MinPieceFrames)) break;
+                    // En una historia, lo que sigue es lo que pasa enseguida en el video o el mismo
+                    // momento más de cerca: otro plano cualquiera se adelanta a lo que se cuenta.
+                    var more = story
+                        ? footage.PickFollowing(pick, rest / (double)Fps, window: 4, allowed: id => catalog.Find(id) is { } c && focus.Rank(shot.Scene, c) == ShotFocus.OnTopic)
+                          ?? pick with { Offset = 0, Again = !pick.Again }
+                        : PickRelated(footage, catalog, focus, shot with { Duration = rest / (double)Fps }, pick, out _);
                     if (more is null) break;
                     entry.Frames = lasts;
-                    entry = await EditShotAsync(shot, rest, timeline.Count, ShotSource.TrailerClip, more, "", null, catalog, keyArt,
+                    entry = await EditShotAsync(shot, rest, Seed(), ShotSource.TrailerClip, more, "", null, catalog, keyArt,
                         plan.Scenes[shot.Scene].Narration, cutouts, dir, ct);
                     timeline.Add(entry);
                     lastPick = pick = more;
@@ -834,6 +842,9 @@ public sealed partial class VideoRenderService(
     /// <summary>Pedazo más corto que se llega a ver cuando una toma encadena dos planos (0,73 s).</summary>
     private const int MinPieceFrames = 22;
 
+    /// <summary>Lo que se sostiene el último cuadro de un plano corto (con la cámara en movimiento) antes de cortar, en una historia.</summary>
+    private const int StoryHoldFrames = 40;
+
     /// <summary>El plano sin usar que más tiene que ver con la frase (relleno, o fondo de un dato).</summary>
     /// <remarks>
     /// Nunca se va de tema (<see cref="ShotFocus"/>): el plano siguiente del mismo video, otro de
@@ -857,10 +868,10 @@ public sealed partial class VideoRenderService(
     }
 
     /// <summary>Una toma ya resuelta → su entrada en la línea de tiempo del editor.</summary>
-    private async Task<EditShot> EditShotAsync(VideoShot shot, int frameCount, int index, ShotSource source, FootagePick? pick, string image,
+    private async Task<EditShot> EditShotAsync(VideoShot shot, int frameCount, int seed, ShotSource source, FootagePick? pick, string image,
         ShotReference? spec, SeriesCatalog catalog, IReadOnlyList<string> keyArt, string narration, CutoutCache cutouts, string dir, CancellationToken ct)
     {
-        var item = new EditShot { Frames = frameCount, Scene = shot.Scene, Seed = index * 7 + 3, Past = EditTimeline.TalksAboutThePast(narration) };
+        var item = new EditShot { Frames = frameCount, Scene = shot.Scene, Seed = seed, Past = EditTimeline.TalksAboutThePast(narration) };
         if (spec is { Kind: ShotKind.Card, Value.Length: > 0 }) item.Card = new EditCard(spec.Value, spec.Detail);
         if (source is ShotSource.TrailerClip or ShotSource.TrailerStill && pick is not null)
         {
