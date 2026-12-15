@@ -13,7 +13,7 @@ namespace AnimeIndex.Scraper.Infrastructure.Instagram;
 ///   • Reel de noticias (slideshow/tráiler: cover + puntos clave + CTA, con
 ///     música por IA y share_to_feed) — la noticia MÁS RELEVANTE del pool lo
 ///     gana. El formato de cada corrida lo decide AnimeNews__RunFormat (lo
-///     setea el cron: desde sep-2026 las 7 corridas del día son reel — el feed
+///     setea el cron: desde sep-2026 todas las corridas del día son reel — el feed
 ///     medía 2 % del alcance y 1 seguidor en 4 meses); sin ese env var rige el
 ///     dedup original de máx. un reel por 24 h. La noticia del
 ///     reel NO publica además el carrusel: sería la misma noticia dos veces en
@@ -112,7 +112,16 @@ public class AnimeNewsPublisherService(
         }
 
         var ordered = await OrderForVideoRunAsync(items, ct);
-        var attempts = Math.Min(ordered.Count, Math.Max(1, newsSettings.MaxVideoAttempts));        logger.LogInformation(
+        if (ordered.Count == 0)
+        {
+            logger.LogWarning(
+                "AnimeNews: CORRIDA SIN PUBLICACIÓN — las {Pool} candidatas eran ajenas al anime", items.Count);
+            return;
+        }
+
+        usedVideos = await LoadUsedVideosAsync(ct);
+        var attempts = Math.Min(ordered.Count, Math.Max(1, newsSettings.MaxVideoAttempts));
+        logger.LogInformation(
             "AnimeNews: corrida con video obligatorio — hasta {Attempts} de {Pool} candidatas",
             attempts, items.Count);
 
@@ -173,11 +182,29 @@ public class AnimeNewsPublisherService(
     /// La más relevante (IA/heurística) primero; después las que anuncian
     /// material audiovisual, que son las que más chances tienen de traer video;
     /// el resto, por score heurístico y a igual score de la más nueva a la más vieja.
+    /// Las ajenas al anime no entran: quedan "skipped". Antes la regla "solo
+    /// anime" valía para la ELEGIDA pero no para los reintentos, y por ahí se
+    /// colaron Iron Man (3 veces), Fortnite o Sonic: en dic-2026 eran el 29 % de
+    /// los reels. Puede devolver una lista vacía.
     /// </summary>
     private async Task<IReadOnlyList<AnimeNewsItem>> OrderForVideoRunAsync(
         IReadOnlyList<AnimeNewsItem> items, CancellationToken ct)
     {
-        var best = items.Count > 1 ? await PickMostRelevantAsync(items, ct) : items[0];
+        var (best, offTopic) = await PickMostRelevantAsync(items, ct);
+        if (offTopic.Count > 0)
+        {
+            foreach (var item in offTopic)
+            {
+                item.IgPostStatus = "skipped";
+                item.ErrorMessage = "Ajena al anime";
+                logger.LogInformation("AnimeNews: descartada por ajena al anime → [{Source}] \"{Title}\"",
+                    item.SourceKey, Truncate(item.Title, 80));
+            }
+            await db.SaveChangesAsync(ct);
+            items = items.Except(offTopic).ToList();
+        }
+        if (items.Count == 0) return [];
+
         logger.LogInformation("AnimeNews: noticia del día para el reel → \"{Title}\"", Truncate(best.Title, 80));
         return OrderFallbacks(items, best, i => i.Title, i => i.Summary, i => i.PublishedAt);
     }
@@ -319,7 +346,7 @@ public class AnimeNewsPublisherService(
         if (!reelAvailable)
             return items.Take(newsSettings.MaxPerRun).ToList();
 
-        var best = await PickMostRelevantAsync(items, ct);
+        var (best, _) = await PickMostRelevantAsync(items, ct);
         logger.LogInformation("AnimeNews: noticia del día para el reel → \"{Title}\"", Truncate(best.Title, 80));
 
         return items
@@ -329,10 +356,16 @@ public class AnimeNewsPublisherService(
             .ToList();
     }
 
-    /// <summary>Gemini elige la noticia más relevante del pool; fallback heurístico por keywords.</summary>
-    private async Task<AnimeNewsItem> PickMostRelevantAsync(
+    /// <summary>
+    /// Gemini elige la noticia más relevante del pool y, en la misma llamada,
+    /// marca las ajenas al anime. Fallback heurístico por keywords para las dos
+    /// cosas. Si TODO el pool es ajeno, Best es igual la de mayor score.
+    /// </summary>
+    private async Task<(AnimeNewsItem Best, IReadOnlyList<AnimeNewsItem> OffTopic)> PickMostRelevantAsync(
         IReadOnlyList<AnimeNewsItem> items, CancellationToken ct)
     {
+        int? chosen = null;
+        IReadOnlySet<int> flagged = new HashSet<int>();
         if (!string.IsNullOrWhiteSpace(aiSettings.ApiKey))
         {
             try
@@ -340,18 +373,17 @@ public class AnimeNewsPublisherService(
                 var list = string.Join("\n", items.Select((n, i) =>
                     $"{i}: {n.Title}" + (string.IsNullOrWhiteSpace(n.Summary) ? "" : $" — {Truncate(n.Summary!, 120)}")));
                 var examples = await BuildPastPerformanceExamplesAsync(ct);
-                // Las prioridades salen de lo MEDIDO, no de la intuición. En
-                // sep-2026 los picos eran cruces (Free Fire × anime, Star Wars) y
-                // este prompt los puso primeros. El corte de oct-nov-2026 (docs/
-                // instagram-playbook.md §12) los dio vuelta: los tres virales más
-                // grandes fueron VIDEOS MUSICALES — el MV del ending de Pan
-                // Dorobo con Kyary Pamyu Pamyu (240k views), el videoclip de
-                // Cyberpunk Edgerunners 2 (93k) y el de Rascal Does Not Dream
-                // (43k) —, mientras los cruces de ese período no levantaron
-                // (Edgerunners × Overwatch, Street Fighter × Precure). Y "nicho =
-                // techo bajo" tampoco se sostuvo: Date A Live (17k), Tensura (7k)
-                // o Returner's Magic (8k) le ganaron a "El anime de ONE PIECE
-                // regresará en 2027" (17 views) y a Pokémon o JoJo (<30).
+                // Las prioridades salen de lo MEDIDO (docs/instagram-playbook.md
+                // §12 y §13), no de la intuición. En nov-2026 la música pasó al
+                // primer lugar por tres virales (Kyary Pamyu Pamyu 240k views,
+                // Cyberpunk Edgerunners 2 93k, Rascal Does Not Dream 43k). El
+                // corte de dic-2026 mostró que eran la excepción: los videos
+                // musicales hicieron 396 de mediana contra 940 de los anuncios
+                // de anime, y después del cambio ninguno de 12 pasó las 3.000.
+                // Los tres virales tenían artista u obra conocida: esa es la
+                // condición que quedó. "Nicho = techo bajo" sigue sin
+                // sostenerse: Date A Live (17k) o Tensura (7k) le ganaron a "El
+                // anime de ONE PIECE regresará en 2027" (17 views).
                 var response = await gemini.GenerateAsync(
                     "Sos el editor jefe de un medio de anime en español para LATAM. De la lista, elegí LA noticia " +
                     "con más potencial de EXPLOTAR en un reel de Instagram (no la más correcta editorialmente). " +
@@ -360,13 +392,13 @@ public class AnimeNewsPublisherService(
                     "LEGO, Star Trek, GTA o cualquier cosa que solo MENCIONE una marca grande NO sirve — " +
                     "descartala aunque sea lo único del pool con una marca conocida. " +
                     "Después de ese filtro, priorizá en este orden: " +
-                    "1) MÚSICA con video oficial: video musical / videoclip / MV del opening o ending, tema " +
-                    "musical con video, opening o ending sin créditos, artista conocido cantando para un anime. " +
-                    "Es lo que más explotó en esta cuenta, por lejos: la gente lo mira entero y lo comparte. " +
-                    "2) ANUNCIOS CON FECHA O MATERIAL de obras con fandom: fecha de estreno confirmada, nueva " +
+                    "1) ANUNCIOS CON FECHA O MATERIAL de obras con fandom: fecha de estreno confirmada, nueva " +
                     "temporada, película, spinoff, tráiler nuevo. Vale para obras medianas con fans fieles (Date A " +
                     "Live, Tensura, Los diarios de la boticaria, Fate, Rascal Does Not Dream) tanto como para las " +
                     "gigantes: ser One Piece o Pokémon NO alcanza si la noticia no trae fecha ni material. " +
+                    "2) MÚSICA con video oficial (video musical, opening o ending), SOLO si el artista es muy " +
+                    "conocido fuera de Japón (Ado, YOASOBI, Kyary Pamyu Pamyu) o la obra es muy popular. El video " +
+                    "musical de un artista poco conocido para una obra poco conocida tiene techo bajo. " +
                     "3) CRUCES: una obra de anime que SE UNE a una audiencia masiva de afuera (Free Fire, Fortnite, " +
                     "Star Wars, música pop global). El cruce es que la obra de anime se una a eso, no que la marca " +
                     "exista. " +
@@ -380,12 +412,14 @@ public class AnimeNewsPublisherService(
                     "A igual peso, preferí la que tenga material audiovisual oficial (tráiler, teaser, PV, " +
                     "opening/ending, video musical, corto): el reel incrusta ese video y sin video no se publica. " +
                     examples +
-                    "Respondé SOLO un JSON: {\"index\": <número de la lista>}",
+                    "Además, en \"fuera_de_tema\" listá los números de TODAS las noticias que no son de anime " +
+                    "ni manga: videojuegos originales, cine o series occidentales, tecnología, promociones de " +
+                    "empresas. NO son fuera de tema: anime basado en un juego, live-action o teatro de un manga, " +
+                    "música de un anime, seiyuus, ni juegos basados en un anime. Ante la duda, no la listes. " +
+                    "Respondé SOLO un JSON: {\"index\": <número de la lista>, \"fuera_de_tema\": [<números>]}",
                     list, useWebSearch: false, ct);
 
-                using var doc = System.Text.Json.JsonDocument.Parse(response);
-                var idx = doc.RootElement.GetProperty("index").GetInt32();
-                if (idx >= 0 && idx < items.Count) return items[idx];
+                (chosen, flagged) = ParseSelection(response, items.Count);
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
@@ -393,9 +427,68 @@ public class AnimeNewsPublisherService(
             }
         }
 
+        var offTopic = items
+            .Where((n, i) => IsOffTopic(n.Title, n.Summary, flaggedByAi: flagged.Contains(i)))
+            .ToList();
+        if (chosen is { } c && !offTopic.Contains(items[c])) return (items[c], offTopic);
+
         // Heurística: mayor score gana; empate → la más nueva (orden de entrada)
-        return items.OrderByDescending(n => HeuristicNewsScore($"{n.Title} {n.Summary}")).First();
+        var pool = offTopic.Count < items.Count ? items.Except(offTopic) : items;
+        return (pool.OrderByDescending(n => HeuristicNewsScore($"{n.Title} {n.Summary}")).First(), offTopic);
     }
+
+    /// <summary>
+    /// Lee la respuesta del selector. Los índices fuera de rango se ignoran y
+    /// "fuera_de_tema" es opcional: si el modelo no lo manda, la elección sirve
+    /// igual. Público estático para tests.
+    /// </summary>
+    public static (int? Index, IReadOnlySet<int> OffTopic) ParseSelection(string response, int count)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(response);
+        // Con todo el pool ajeno el modelo puede mandar "index": null: la lista
+        // de descartadas sirve igual.
+        var idx = -1;
+        if (doc.RootElement.TryGetProperty("index", out var chosen)
+            && chosen.ValueKind == System.Text.Json.JsonValueKind.Number
+            && !chosen.TryGetInt32(out idx))
+            idx = -1;
+        var off = new HashSet<int>();
+        if (doc.RootElement.TryGetProperty("fuera_de_tema", out var list)
+            && list.ValueKind == System.Text.Json.JsonValueKind.Array)
+            foreach (var e in list.EnumerateArray())
+                if (e.ValueKind == System.Text.Json.JsonValueKind.Number
+                    && e.TryGetInt32(out var i) && i >= 0 && i < count)
+                    off.Add(i);
+        return (idx >= 0 && idx < count ? idx : null, off);
+    }
+
+    /// <summary>
+    /// ¿La noticia es ajena al anime? Un titular que nombra anime, manga o una
+    /// franquicia conocida nunca se descarta, aunque la IA la marque. Sin la IA
+    /// (503, sin cuota) decide una regla corta y conservadora: es de videojuegos
+    /// y ni el titular ni el cuerpo mencionan el mundo del anime.
+    /// Público estático para tests.
+    /// </summary>
+    public static bool IsOffTopic(string title, string? summary, bool flaggedByAi)
+    {
+        var t = TrailerDownloadService.Normalize(title);
+        if (NamesAnime(t)) return false;
+        if (flaggedByAi) return true;
+        return VideogameWords.Any(t.Contains)
+               && !NamesAnime(TrailerDownloadService.Normalize(summary ?? string.Empty));
+    }
+
+    // Más estricto que MentionsAnimeWorld: sin los verbos de cruce, porque
+    // "Fortnite anuncia una colaboración con Marvel" no tiene nada de anime.
+    private static bool NamesAnime(string normalizedText) =>
+        AnimeWorldWords.Any(normalizedText.Contains) || BigFranchises.Any(normalizedText.Contains);
+
+    // Sin "steam": matchea "Nobita's Steam-Powered Time Machine" (Doraemon).
+    private static readonly string[] VideogameWords =
+    [
+        "videojuego", "gameplay", "playstation", "ps5", "xbox", "nintendo", "switch 2",
+        "fortnite", "call of duty", "elden ring", "consolas", "juego de pc",
+    ];
 
     /// <summary>
     /// Score de relevancia por keywords cuando no hay IA. Importa más de lo que
@@ -428,28 +521,20 @@ public class AnimeNewsPublisherService(
         // franquicia", no "esa franquicia existe".
         //
         // Suma una sola vez (Any, no Count): con Count, "Free Fire anuncia una
-        // colaboración con…" juntaba 16 por dos palabras de la lista y le ganaba
-        // a un video musical, que en oct-nov-2026 fue lo que más rindió (§12).
+        // colaboración con…" juntaba 16 por dos palabras de la lista.
         var score = MentionsAnimeWorld(t) && CrossoverWords.Any(t.Contains) ? 8 : 0;
 
-        // VIDEOS MUSICALES: el peso más alto de la tabla. Los tres virales más
-        // grandes de la cuenta (oct-nov-2026) fueron MV o videoclips — el ending
-        // de Pan Dorobo con Kyary Pamyu Pamyu (240k views), Cyberpunk
-        // Edgerunners 2 (93k) y Rascal Does Not Dream (43k) — con 15-30 s de
-        // watch time: se miran enteros. Vale 12 para ganarle a un cruce (8) con
-        // anuncio y franquicia encima.
+        // MÚSICA (video musical, opening, ending) y cortos: suma como UN anuncio
+        // más. Entre nov y dic-2026 valía 12, el peso más alto de la tabla, por
+        // tres virales; medido después, rindió menos de la mitad que un anuncio
+        // de anime (§13). Distinguir a un artista conocido es tarea de la IA:
+        // esta heurística no puede.
         //
-        // Con el mismo gate que los cruces, pero ampliado: "Kyary Pamyu Pamyu
-        // comparte el video musical del ending de Pan Dorobo" no dice anime ni
-        // nombra una franquicia de la lista — lo que la ancla al anime es el
-        // "ending". Sin gate, un videoclip de pop o de GTA se llevaría el peso
-        // más alto de la tabla (el mismo agujero que "Marvel's Wolverine").
-        var musicIsAnime = MentionsAnimeWorld(t) || OpeningEndingWords.Any(t.Contains);
-        if (musicIsAnime && MusicVideoWords.Any(t.Contains)) score += 12;
-        // Opening/ending sin créditos o corto: también video oficial que el reel
-        // incrusta entero, pero rindió menos parejo que el MV (Bleach Mirrors
-        // High 4.342, Firefly Wedding 2.655; el MV de Returner's Magic, 1).
-        else if (OpeningEndingWords.Any(t.Contains)) score += 4;
+        // El gate sigue: sin él, un videoclip de pop o de GTA sumaría puntos. "Kyary
+        // Pamyu Pamyu comparte el video musical del ending de Pan Dorobo" no
+        // dice anime; lo que la ancla es el "ending".
+        var hasOpeningEnding = OpeningEndingWords.Any(t.Contains);
+        if (hasOpeningEnding || (MentionsAnimeWorld(t) && MusicVideoWords.Any(t.Contains))) score += 3;
 
         // Reseñas y análisis: techo de audiencia bajísimo y, en el feed de
         // Crunchyroll, casi siempre de videojuegos. Penalización explícita para
@@ -545,7 +630,7 @@ public class AnimeNewsPublisherService(
         "made in abyss", "edgerunners", "apothecary", "boticaria", "fate/",
     ];
 
-    // Video musical oficial: lo que más explotó en oct-nov-2026 (§12). Texto
+    // Video musical oficial. Texto
     // normalizado, así que "vídeo musical" ya llega como "video musical".
     private static readonly string[] MusicVideoWords =
         ["video musical", "videoclip", "video clip", "music video", "tema musical"];
@@ -818,6 +903,21 @@ public class AnimeNewsPublisherService(
     {
         var found = 0;
 
+        // Mismo tráiler que un reel reciente: es la misma noticia contada por
+        // otra fuente. Si TODO lo embebido ya salió no se busca otro video: la
+        // búsqueda traería uno viejo o de otra cosa.
+        var freshUrls = embeddedVideoUrls.Where(u => !IsUsedVideo(u)).ToList();
+        var freshTweet = articleTweetUrl is not null && IsUsedVideo(articleTweetUrl) ? null : articleTweetUrl;
+        var hadEmbedded = embeddedVideoUrls.Count > 0 || articleTweetUrl is not null;
+        if (hadEmbedded && freshUrls.Count == 0 && freshTweet is null)
+        {
+            logger.LogInformation("AnimeNews: \"{Title}\" repite el video de un reel reciente — se descarta",
+                Truncate(item.Title, 60));
+            return new VideoAcquisition(null, null, 0);
+        }
+        embeddedVideoUrls = freshUrls;
+        articleTweetUrl = freshTweet;
+
         // ── 1. Embebidos del artículo ─────────────────────────────────────
         var embedded = new List<TrailerCandidate>();
         foreach (var url in embeddedVideoUrls)
@@ -851,6 +951,8 @@ public class AnimeNewsPublisherService(
 
         // ── 2. Búsqueda en YouTube ────────────────────────────────────────
         var plan = igSettings.TrailerSearchEnabled ? await FindNewsVideoAsync(item, ct) : NewsVideoPlan.None;
+        if (plan.Candidates.Any(c => IsUsedVideo(c.Url)))
+            plan = plan with { Candidates = plan.Candidates.Where(c => !IsUsedVideo(c.Url)).ToList() };
         if (plan.Candidates.Count > 0)
         {
             found += plan.Candidates.Count;
@@ -866,7 +968,7 @@ public class AnimeNewsPublisherService(
         if (plan.WantsVideo && igSettings.TweetVideoFallback)
         {
             var tweet = await FindTweetVideoAsync(item, ct);
-            if (tweet is not null)
+            if (tweet is not null && !IsUsedVideo(tweet.Url))
             {
                 found++;
                 var got = await DownloadFirstAsync([tweet], ct);
@@ -888,6 +990,44 @@ public class AnimeNewsPublisherService(
                 plan.Kind, plan.Query, found, Truncate(item.Title, 60));
 
         return new VideoAcquisition(null, null, found);
+    }
+
+    /// <summary>Videos de los reels recientes, en formato <see cref="VideoKey"/>.</summary>
+    private HashSet<string> usedVideos = [];
+
+    private const int UsedVideoWindowDays = 45;
+
+    private bool IsUsedVideo(string url) => usedVideos.Contains(VideoKey(url));
+
+    private async Task<HashSet<string>> LoadUsedVideosAsync(CancellationToken ct)
+    {
+        try
+        {
+            var since = DateTime.UtcNow.AddDays(-UsedVideoWindowDays);
+            return (await db.AnimeNewsItems
+                    .Where(n => n.IgReelSourceVideo != null && n.IgPostedAt >= since)
+                    .Select(n => n.IgReelSourceVideo!)
+                    .ToListAsync(ct))
+                .ToHashSet();
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning(ex, "AnimeNews: no se pudieron leer los videos ya usados — puede repetirse un tráiler");
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// Identidad de un video sin importar cómo venga escrita la URL (watch,
+    /// youtu.be, embed, shorts; x.com o twitter.com). Público estático para tests.
+    /// </summary>
+    public static string VideoKey(string url)
+    {
+        var yt = System.Text.RegularExpressions.Regex.Match(
+            url, @"(?:[?&]v=|youtu\.be/|/embed/|/shorts/|/live/)([A-Za-z0-9_-]{11})(?![A-Za-z0-9_-])");
+        if (yt.Success) return $"yt:{yt.Groups[1].Value}";
+        var post = System.Text.RegularExpressions.Regex.Match(url, @"/status(?:es)?/(\d+)");
+        return post.Success ? $"x:{post.Groups[1].Value}" : url.Trim();
     }
 
     /// <summary>
@@ -961,6 +1101,7 @@ public class AnimeNewsPublisherService(
             // su caption sale sin ninguna línea de música: acreditar un track que
             // nadie escucha no tiene sentido.
             string? musicCredit = null;
+            string? sourceVideo = null;
 
             if (video is { Candidate: { } candidate, ClipPath: { } clipPath })
             {
@@ -983,6 +1124,7 @@ public class AnimeNewsPublisherService(
                     render = await videoService.GenerateTrailerReelAsync(
                         clipPath, hook, overlay, infoSlides, candidate.DurationSeconds,
                         candidate.SubtitlesPath, ct);
+                    sourceVideo = VideoKey(candidate.Url);
                     logger.LogInformation("AnimeNews: reel con TRÁILER para \"{Title}\" ({Url}{Subs})",
                         Truncate(item.Title, 60), candidate.Url,
                         candidate.SubtitlesPath is null ? "" : ", subs es quemados");
@@ -1071,6 +1213,8 @@ public class AnimeNewsPublisherService(
             // sin ella solo se puede mirar watch time absoluto, que está acotado
             // por la duración. Es el dato que faltaba para calcular retención.
             item.IgReelDurationSeconds = render.DurationSeconds;
+            item.IgReelSourceVideo = sourceVideo;
+            if (sourceVideo is not null) usedVideos.Add(sourceVideo);
 
             logger.LogInformation("AnimeNews: published REEL for [{Source}] {Title} → {MediaId}",
                 item.SourceKey, Truncate(item.Title, 60), mediaId);

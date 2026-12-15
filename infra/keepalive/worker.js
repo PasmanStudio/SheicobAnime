@@ -11,7 +11,17 @@
  * el arranque, y el siguiente la encuentra viva. El keep-alive viejo en GitHub
  * Actions hacía un `curl` único y contaba como "fallido" exactamente esos
  * despertares (2 de los últimos 22 runs terminaron en `curl: (22) ... 503`).
+ *
+ * Segundo trabajo (dic-2026): disparar las corridas de noticias de Instagram a
+ * su hora. Ver `dispatchNews`.
  */
+
+// Tiene que ser IDÉNTICO al cron de wrangler.jsonc: Cloudflare manda en
+// `event.cron` la expresión que disparó, y así se distingue del keep-alive.
+const NEWS_CRON = "0 15,17,19,23 * * *";
+
+const NEWS_DISPATCH_URL =
+  "https://api.github.com/repos/PasmanStudio/SheicobAnime/actions/workflows/news-cron.yml/dispatches";
 
 const ATTEMPT_TIMEOUTS_MS = [10_000, 25_000, 25_000];
 const BACKOFF_MS = [1_000, 3_000];
@@ -85,9 +95,62 @@ async function run(env) {
   return { ok: health.ok, health, warmed };
 }
 
+/**
+ * Dispara `news-cron.yml` por workflow_dispatch.
+ *
+ * El cron de GitHub Actions se fue atrasando hasta pasar las 10 horas: en
+ * dic-2026 los horarios de 10 a 20 h de Argentina corrían entre la 1 y las 9. Un
+ * workflow_dispatch, en cambio, arranca en segundos.
+ *
+ * Sin GITHUB_DISPATCH_TOKEN no hace nada: el cron de GitHub sigue como respaldo
+ * (ver el job `gate` de news-cron.yml).
+ *
+ * Solo se reintenta ante 429 o 503, que son rechazos. Un timeout, 500, 502 o 504
+ * NO se reintenta: GitHub pudo haber aceptado el pedido y saldrían dos
+ * publicaciones.
+ */
+async function dispatchNews(env) {
+  if (!env.GITHUB_DISPATCH_TOKEN) {
+    console.warn(JSON.stringify({ event: "news_dispatch_skipped", reason: "sin GITHUB_DISPATCH_TOKEN" }));
+    return false;
+  }
+
+  let status = 0;
+  let error;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const res = await fetch(NEWS_DISPATCH_URL, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${env.GITHUB_DISPATCH_TOKEN}`,
+          Accept: "application/vnd.github+json",
+          "Content-Type": "application/json",
+          "User-Agent": "SheicobAnime-NewsTrigger/1.0",
+          "X-GitHub-Api-Version": "2022-11-28",
+        },
+        body: JSON.stringify({ ref: "main", inputs: { format: "reel", origin: "cloudflare" } }),
+        signal: AbortSignal.timeout(15_000),
+      });
+      status = res.status;
+      if (res.ok) {
+        console.log(JSON.stringify({ event: "news_dispatch", status, attempt }));
+        return true;
+      }
+      if (status !== 503 && status !== 429) break;
+    } catch (err) {
+      error = String(err && err.message);
+      break;
+    }
+    if (attempt < 3) await new Promise((r) => setTimeout(r, 5_000));
+  }
+  // 401/403 = token vencido o sin permiso de Actions.
+  console.error(JSON.stringify({ event: "news_dispatch_failed", status, error }));
+  return false;
+}
+
 export default {
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(run(env));
+    ctx.waitUntil(event.cron === NEWS_CRON ? dispatchNews(env) : run(env));
   },
 
   // Invocación manual, para probar sin esperar al cron.

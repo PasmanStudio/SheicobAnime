@@ -1021,33 +1021,32 @@ public class NewsRelevanceTests
     }
 
     [Fact]
-    public void HeuristicNewsScore_PutsMusicVideosOnTop_RealPeaksOfNov2026()
+    public void HeuristicNewsScore_MusicIsOneMoreAnnouncement_RealCasesDec2026()
     {
-        // Casos REALES del corte oct-nov-2026 (playbook §12): el MV de Kyary hizo
-        // 240k views; el cruce Edgerunners × Overwatch, 13; "El anime de ONE
-        // PIECE regresará en 2027", 17. La heurística tiene que ordenarlos igual.
+        // Firefly Wedding hizo 40.976 views; el MV de MEminor, 547. Con el peso
+        // anterior (12) la heurística los ordenaba al revés.
+        var anuncio = AnimeNewsPublisherService.HeuristicNewsScore(
+            "Firefly Wedding presenta a Kotaro Ogawa en un nuevo tráiler y confirma su estreno");
         var mv = AnimeNewsPublisherService.HeuristicNewsScore(
-            "Kyary Pamyu Pamyu comparte el video musical del ending de Pan Dorobo");
-        var cruce = AnimeNewsPublisherService.HeuristicNewsScore(
-            "Cyberpunk: Edgerunners tendrá una colaboración con Overwatch");
-        var franquicia = AnimeNewsPublisherService.HeuristicNewsScore(
+            "MEminor lanza video musical del ending de Please Excuse My Younger Brother");
+        var sinMaterial = AnimeNewsPublisherService.HeuristicNewsScore(
             "El anime de ONE PIECE regresará en 2027");
 
-        Assert.True(mv > cruce, $"video musical ({mv}) vs cruce ({cruce})");
-        Assert.True(mv > franquicia, $"video musical ({mv}) vs franquicia sin material ({franquicia})");
+        Assert.True(anuncio > mv, $"anuncio con tráiler ({anuncio}) vs video musical ({mv})");
+        Assert.True(mv > sinMaterial, $"video musical ({mv}) vs franquicia sin material ({sinMaterial})");
     }
 
     [Fact]
     public void HeuristicNewsScore_CrossoverCountsOnce()
     {
         // Con Count, dos palabras de la lista ("free fire" + "colaboracion con")
-        // sumaban 16 y un cruce le ganaba a cualquier video musical.
+        // sumaban 16 en vez de 8.
+        var unaPalabra = AnimeNewsPublisherService.HeuristicNewsScore(
+            "Anuncia una colaboración con Attack on Titan");
         var dosPalabras = AnimeNewsPublisherService.HeuristicNewsScore(
             "Free Fire anuncia una colaboración con Attack on Titan");
-        var mv = AnimeNewsPublisherService.HeuristicNewsScore(
-            "Rascal Does Not Dream of a Dear Friend estrena videoclip de Kaede");
 
-        Assert.True(mv >= dosPalabras, $"videoclip ({mv}) vs cruce con dos palabras ({dosPalabras})");
+        Assert.Equal(unaPalabra, dosPalabras);
     }
 
     [Fact]
@@ -1085,6 +1084,67 @@ public class NewsRelevanceTests
         Assert.NotNull(q);
         Assert.Equal(NewsVideoKind.ThemeSong, q.Value.Kind);
     }
+
+    // Titulares REALES de reels publicados en dic-2026.
+    [Theory]
+    [InlineData("Marvel's Iron Man estrena tráiler con gameplay", "El estudio mostró el combate.", false, true)]
+    [InlineData("Fortnite Infinite: así funcionan las invasiones en partida", null, false, true)]
+    [InlineData("La promoción de Xfinity fija 45 dólares al mes", null, true, true)]
+    [InlineData("Kingdom Hearts IV muestra Haunted Mansion, Zootopia y a Vincent", null, true, true)]
+    [InlineData("Fortnite anuncia una colaboración con Marvel", null, true, true)]
+    [InlineData("Free Fire anuncia una colaboración con Attack on Titan", null, true, false)]
+    // Sin la IA, lo que no es claramente un juego queda adentro.
+    [InlineData("La promoción de Xfinity fija 45 dólares al mes", null, false, false)]
+    // "Steam" acá no es la tienda: es una película de Doraemon.
+    [InlineData("Doraemon the Movie: Nobita's Steam-Powered Time Machine estrena tráiler", null, false, false)]
+    // Un titular de anime no se descarta aunque la IA se equivoque.
+    [InlineData("Attack on Titan 3 abre sus reservas digitales en Nintendo Switch 2", null, true, false)]
+    [InlineData("El anime de Murciélago fija su estreno para el 9 de enero", null, true, false)]
+    // Anime basado en un juego: el cuerpo lo aclara.
+    [InlineData("Suikoden estrena tráiler y confirma a su elenco de PlayStation", "El anime llega en enero.", false, false)]
+    public void IsOffTopic_RealTitles(string title, string? summary, bool flaggedByAi, bool expected) =>
+        Assert.Equal(expected, AnimeNewsPublisherService.IsOffTopic(title, summary, flaggedByAi));
+
+    [Fact]
+    public void ParseSelection_ReadsChoiceAndOffTopic()
+    {
+        var (index, off) = AnimeNewsPublisherService.ParseSelection(
+            "{\"index\": 2, \"fuera_de_tema\": [0, 3, 99, -1, \"1\"]}", count: 4);
+
+        Assert.Equal(2, index);
+        Assert.Equal([0, 3], off.Order());
+    }
+
+    [Theory]
+    [InlineData("{\"index\": null, \"fuera_de_tema\": [0, 1]}")]
+    [InlineData("{\"fuera_de_tema\": [0, 1]}")]
+    public void ParseSelection_KeepsOffTopicWithoutIndex(string response)
+    {
+        var (index, off) = AnimeNewsPublisherService.ParseSelection(response, count: 2);
+
+        Assert.Null(index);
+        Assert.Equal([0, 1], off.Order());
+    }
+
+    [Fact]
+    public void ParseSelection_ToleratesMissingListAndBadIndex()
+    {
+        var (index, off) = AnimeNewsPublisherService.ParseSelection("{\"index\": 7}", count: 4);
+
+        Assert.Null(index);
+        Assert.Empty(off);
+    }
+
+    [Theory]
+    [InlineData("https://www.youtube.com/watch?v=CJSnuR0ZxyU", "yt:CJSnuR0ZxyU")]
+    [InlineData("https://www.youtube.com/watch?app=desktop&v=CJSnuR0ZxyU&t=3s", "yt:CJSnuR0ZxyU")]
+    [InlineData("https://youtu.be/CJSnuR0ZxyU?si=abc", "yt:CJSnuR0ZxyU")]
+    [InlineData("https://www.youtube.com/embed/CJSnuR0ZxyU", "yt:CJSnuR0ZxyU")]
+    [InlineData("https://www.youtube.com/shorts/CJSnuR0ZxyU", "yt:CJSnuR0ZxyU")]
+    [InlineData("https://x.com/anime/status/1234567890", "x:1234567890")]
+    [InlineData("https://twitter.com/i/status/1234567890?s=20", "x:1234567890")]
+    public void VideoKey_SameVideoSameKey(string url, string expected) =>
+        Assert.Equal(expected, AnimeNewsPublisherService.VideoKey(url));
 
     private sealed record PoolItem(string Title, DateTime At);
 

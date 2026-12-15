@@ -3,7 +3,7 @@ namespace AnimeIndex.Scraper.Infrastructure;
 public class AnimeNewsSettings
 {
     /// <summary>
-    /// Maximum news items to post per run. Con el cron curado (7 corridas/día) cada corrida
+    /// Maximum news items to post per run. Con el cron curado (4 corridas/día) cada corrida
     /// publica solo la más relevante del pool → mantener en 1 (subirlo vuelve a spamear).
     /// </summary>
     public int MaxPerRun { get; set; } = 1;

@@ -1,7 +1,12 @@
 name: News — Anime RSS → Instagram
 
-# 7 corridas curadas por día, TODAS reel. Cada corrida publica 1 sola pieza y
-# elige la noticia MÁS relevante del pool acumulado. ~15-20 llamadas Gemini/día
+# El título dice quién disparó la corrida: el job `gate` lo usa para saber si
+# Cloudflare está cumpliendo los horarios.
+run-name: "News — ${{ inputs.origin || github.event_name }}"
+
+# 4 corridas curadas por día, TODAS reel (eran 7 hasta dic-2026: casi la mitad
+# terminaba sin publicar por falta de video, y sobraban notas flojas). Cada
+# corrida publica 1 sola pieza y elige la noticia MÁS relevante del pool acumulado. ~15-20 llamadas Gemini/día
 # (dentro del free tier). Horarios pensados para el pico de Argentina (UTC-3).
 #
 # Por qué no quedan corridas de carrusel (sep-2026): el export de insights de
@@ -16,15 +21,17 @@ name: News — Anime RSS → Instagram
 # No Hangfire — uses the standalone --news mode that exits after one post.
 
 on:
+  # RESPALDO. El disparador principal es el worker infra/keepalive, que llama a
+  # workflow_dispatch a la hora exacta: en dic-2026 estos crones llegaban más de
+  # 10 h tarde y los reels salían de madrugada. Estas corridas solo publican si
+  # Cloudflare no disparó nada en las últimas 24 h (ver job `gate`).
   schedule:
-    # Horarios Argentina (UTC-3) → UTC. GHA cron solo corre en UTC. 7 reels/día.
-    - cron: '0 13 * * *'   # 10:00 ART
+    # Horarios Argentina (UTC-3) → UTC. GHA cron solo corre en UTC.
+    # Los mismos 4 que NEWS_CRON en infra/keepalive/worker.js.
     - cron: '0 15 * * *'   # 12:00 ART
-    - cron: '0 16 * * *'   # 13:00 ART  ← era carrusel; franja 13-15, la mejor medida
-    - cron: '0 17 * * *'   # 14:00 ART  ← el mejor slot (mediana 795)
-    - cron: '0 18 * * *'   # 15:00 ART  ← era carrusel
-    - cron: '0 21 * * *'   # 18:00 ART
-    - cron: '0 23 * * *'   # 20:00 ART
+    - cron: '0 17 * * *'   # 14:00 ART  ← el mejor medido (mediana 1.157)
+    - cron: '0 19 * * *'   # 16:00 ART  ← segundo (904)
+    - cron: '0 23 * * *'   # 20:00 ART  ← tercero (793)
   workflow_dispatch:   # allow manual trigger from Actions tab
     inputs:
       format:
@@ -36,14 +43,58 @@ on:
         # runner — subirlos como artifact los publicaría (repo público).
         options: [auto, reel, post, probe]
         default: auto
+      origin:
+        description: 'Quién dispara (lo completa el worker de Cloudflare; a mano, dejar "manual")'
+        type: string
+        default: manual
 
 env:
   DOTNET_NOLOGO: true
   DOTNET_CLI_TELEMETRY_OPTOUT: true
 
+permissions:
+  contents: read
+
 jobs:
+  gate:
+    name: ¿Le toca publicar a esta corrida?
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != "schedule" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Si la consulta falla se publica igual: mejor una de más que ninguna.
+          SINCE=$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          N=$(gh api -X GET "repos/$REPO/actions/workflows/news-cron.yml/runs" \
+                -f event=workflow_dispatch -f "created=>=$SINCE" -F per_page=100 \
+                --jq '[.workflow_runs[] | select(.display_title | endswith("cloudflare"))] | length' || echo 0)
+          echo "Corridas disparadas por Cloudflare en las últimas 24 h: $N"
+          if [ "$N" -gt 0 ] 2>/dev/null; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Cloudflare no disparó corridas en 24 h — publica el cron de respaldo. Revisar el secret NEWS_DISPATCH_TOKEN"
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
   news:
     name: Post anime news
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    # De a una: dos corridas a la vez podrían publicar la misma nota pendiente.
+    concurrency:
+      group: news-publish
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     # Safety cap. Subió de 12 a 20 el 10-sep-2026, cuando el tráiler pasó a ir
     # entero (hasta 90 s): renderizar un reel de 93,5 s midió 260-296 s de ffmpeg
@@ -59,9 +110,12 @@ jobs:
       # un carrusel a mano, y "auto" mantiene el dedup original de máx. 1 reel
       # por 24 h.
       - name: Resolver formato de la corrida
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+          INPUT_FORMAT: ${{ inputs.format || 'auto' }}
         run: |
-          case "${{ github.event.schedule }}" in
-            "") FORMAT="${{ inputs.format || 'auto' }}" ;;
+          case "$SCHEDULE" in
+            "") FORMAT="$INPUT_FORMAT" ;;
             *) FORMAT=reel ;;
           esac
           echo "NEWS_FORMAT=$FORMAT" >> "$GITHUB_ENV"
