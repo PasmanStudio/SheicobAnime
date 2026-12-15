@@ -31,6 +31,10 @@ on:
       runners:
         description: 'Runners en paralelo para la voz'
         default: '8'
+      voice_only:
+        description: 'Solo la voz de plan_file, cifrada para el render local (youtube/voice/render-local.asc)'
+        type: boolean
+        default: false
       upload:
         description: 'Subir el video al canal de YouTube'
         type: boolean
@@ -87,6 +91,7 @@ jobs:
         id: request
         env:
           IN_TOPIC: ${{ inputs.topic }}
+          IN_VOICE_ONLY: ${{ inputs.voice_only }}
           IN_ANIME: ${{ inputs.anime }}
           IN_MINUTES: ${{ inputs.minutes }}
           IN_RUNNERS: ${{ inputs.runners }}
@@ -97,7 +102,8 @@ jobs:
           python3 - <<'PY'
           import json, os
           req = {}
-          if not os.environ.get("IN_TOPIC") and os.path.exists("youtube/request.json"):
+          voice_only = os.environ.get("IN_VOICE_ONLY") == "true"
+          if not os.environ.get("IN_TOPIC") and not voice_only and os.path.exists("youtube/request.json"):
               req = json.load(open("youtube/request.json", encoding="utf-8"))
           val = lambda k, env, d="": os.environ.get(env) or str(req.get(k, d) or d)
           out = {
@@ -255,18 +261,26 @@ jobs:
           tar -C "$RUNNER_TEMP/out" -cf voice.tar .
           gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 0 \
             --symmetric --cipher-algo AES256 -o voice.tar.gpg voice.tar <<< "$VOICE_REF_PASSPHRASE"
+          # Con voice_only, además para el render local: la clave privada no está en el repo.
+          if [ "${{ inputs.voice_only }}" = "true" ]; then
+            gpg --batch --quiet --trust-model always --recipient-file youtube/voice/render-local.asc \
+              --encrypt -o voice.local.gpg voice.tar
+          fi
           rm -rf voice.tar "$RUNNER_TEMP/voice"
 
       - uses: actions/upload-artifact@v4
         with:
           name: voice-${{ matrix.shard }}
-          path: voice.tar.gpg
+          path: |
+            voice.tar.gpg
+            voice.local.gpg
           retention-days: 3
 
   # Audio de control: cada término extranjero del guion dicho por la voz, para
   # revisar la pronunciación. Corre en paralelo con la voz; no frena el video.
   terms:
     needs: plan
+    if: ${{ !inputs.voice_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -325,6 +339,7 @@ jobs:
 
   render:
     needs: [plan, voice]
+    if: ${{ !inputs.voice_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
