@@ -104,7 +104,7 @@ public sealed class PopPlanner(GeminiClient gemini, ILogger<PopPlanner> logger)
             Elegí los CARTELES: imágenes que aparecen de golpe encima del video justo cuando la voz nombra algo que existe y se puede mostrar.
             - "logo: Netflix": una plataforma, un estudio, una empresa.
             - "poster: Kill la Kill": OTRO anime que se nombra (no la serie del video, que ya se ve de fondo).
-            - "photo: Fortnite": un videojuego, una banda, un disco, una persona: su imagen de Wikipedia. Poné el título exacto del artículo en inglés: «Overwatch (video game)» si hay otros.
+            - "photo: Fortnite": un videojuego, una banda, un disco, una persona: su imagen de Wikipedia. Poné el título exacto del artículo en inglés: «Overwatch (2023 video game)» si hay otros.
             - "score: 100% | reseñas positivas | Rotten Tomatoes": una nota o porcentaje de un sitio.
             - "award: Anime del Año | Crunchyroll Anime Awards 2023": un premio ganado.
             - "count: 20.000.000 | copias vendidas | Cyberpunk 2077": una cifra grande, con el producto al final.

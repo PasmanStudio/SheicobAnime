@@ -455,7 +455,7 @@ public sealed partial class VideoRenderService(
             EditTimeline.ChooseCuts(timeline, plan.Scenes.Select(s => s.Narration).ToList(), Fps);
             footage.Now = spokenEnd;
             var pops = await EditPopsAsync(plan, popTimes, spans, catalog!, keyArt, dir, ct);
-            pops.Add(EndingPop(plan, timeline, (int)Math.Round(spokenEnd * Fps), (int)Math.Round(elapsed * Fps)));
+            pops.Add(EndingPop(plan, await mentions.LogoAsync("Sheicob Anime", dir, ct), (int)Math.Round(spokenEnd * Fps), (int)Math.Round(elapsed * Fps)));
             Ending(timeline, footage, catalog!, plan, (int)Math.Round(elapsed * Fps));
             shotFiles.Add(await RunEditorAsync(timeline, pops, words, elapsed, plan, opt, dir, ct));
         }
@@ -997,14 +997,14 @@ public sealed partial class VideoRenderService(
     }
 
     /// <summary>Textos de la pantalla final: si el video cierra con una pregunta, invita a contestarla.</summary>
-    private static EditPop EndingPop(VideoPlan plan, List<EditShot> timeline, int from, int to)
+    private static EditPop EndingPop(VideoPlan plan, string? logo, int from, int to)
     {
         var asks = plan.Scenes[^1].Narration.Contains('?');
         return new EditPop
         {
             Kind = "end", Start = from, Frames = to - from, Title = asks ? "¿Tú qué crees?" : "Gracias por ver",
             Detail = asks ? "Te leo en los comentarios" : "Nos vemos en el próximo video",
-            Logo = Path.Combine(AppContext.BaseDirectory, "Resources", "sheicob-logo.png"),
+            Logo = logo,
         };
     }
 

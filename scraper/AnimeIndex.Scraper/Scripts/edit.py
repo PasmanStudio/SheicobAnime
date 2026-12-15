@@ -501,6 +501,11 @@ def premultiplied(img):
     return a[:, :, [2, 1, 0, 3]]
 
 
+def transparent(path):
+    img = Image.open(path).convert("RGBA")
+    return img.getchannel("A").resize((64, 64)).getextrema()[0] < 128
+
+
 def trimmed(path):
     img = Image.open(path).convert("RGBA")
     box = img.getchannel("A").point(lambda a: 255 if a > 12 else 0).getbbox()
@@ -606,8 +611,10 @@ class Pop:
         self.cx = W / 2 if of == 1 else W * (0.5 + (k - (of - 1) / 2) * min(0.36, 0.80 / of))
         if pop["kind"] == "image":
             mw, mh = {1: (980, 640), 2: (640, 600), 3: (540, 560)}.get(of, (430, 520))
-            if pop.get("logo"):
-                img = logo_card(pop["logo"], min(760, mw), int(min(760, mw) * 0.56))
+            # La imagen de un juego en Wikipedia a veces es su logo, con fondo transparente.
+            logo = pop.get("logo") or (pop["image"] if transparent(pop["image"]) else None)
+            if logo:
+                img = logo_card(logo, min(760, mw), int(min(760, mw) * 0.56))
             else:
                 img = rounded(fit(Image.open(pop["image"]).convert("RGB"), mw, mh), 16, 7)
             self.sprite, self.shadow = self.ready(img)
@@ -658,7 +665,7 @@ class EndCard:
     def __init__(self, pop):
         self.n, self.first = pop["frames"], pop["first"]
         self.title = Words([(pop["title"].upper(), 112, YELLOW, 10, BOLD), (pop["detail"], 50, WHITE, 6, SEMI)], 500, 270, stagger=3, start=8)
-        self.logo = premultiplied(fit(trimmed(pop["logo"]), 560, 300))
+        self.logo = premultiplied(fit(trimmed(pop["logo"]), 560, 300)) if pop.get("logo") else None
         self.label = sprite("SIGUE VIENDO", 50, YELLOW, 6)
 
     def draw(self, img, i, _, sharp=None):
@@ -675,7 +682,7 @@ class EndCard:
             paste(img, self.label, x + w / 2 + dx, y - 52)
         self.title.draw(img, f, self.n + 99)
         t = (f - 20) / 10
-        if t > 0:
+        if t > 0 and self.logo is not None:
             pulse = 1 + 0.018 * math.sin(f / 9)
             paste(img, self.logo, 500, 610, (0.5 + 0.5 * ease_out(t) + 0.10 * math.sin(min(1, t) * math.pi)) * pulse, min(1, t * 2))
         left = self.n - 1 - f
