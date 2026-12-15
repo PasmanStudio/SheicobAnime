@@ -84,6 +84,11 @@ nombra, con su sonido. `logo: Netflix`, `poster: Kill la Kill`, `photo: Fortnite
 `score: 100% | reseñas positivas | Rotten Tomatoes`, `award: Anime del Año | Crunchyroll Anime Awards 2023`,
 `count: 20.000.000 | copias vendidas | Cyberpunk 2077`. Nunca durante una historia.
 
+Y las **miniaturas** (`thumbnail.posters`, hasta 3 para el "Test & Compare" de Studio): cara grande de un
+plano real, 2 o 3 palabras enormes, cinta roja y una foto "prueba" con círculo. El encuadre es automático;
+`"mv-watson-101@0.47x1.2"` lo corrige (dónde está la cara a lo ancho y cuánto se acerca). `--thumbnail-only`
+rehace solo las miniaturas.
+
 ```powershell
 dotnet run --project scraper/AnimeIndex.Scraper -c Release -- --youtube --plan <dir>\plan.json `
   --catalog C:\S\SheicobAnime\youtube-output\catalog\cyberpunk-edgerunners --director-only

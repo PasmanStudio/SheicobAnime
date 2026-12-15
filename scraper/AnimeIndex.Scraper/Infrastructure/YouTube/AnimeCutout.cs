@@ -107,6 +107,26 @@ public sealed class AnimeCutout : IDisposable
     }
 
     /// <summary>
+    /// Dónde está el personaje a lo ancho (0..1): el centro de su mitad de arriba, que es la
+    /// cabeza. 0,5 si no se distingue del fondo.
+    /// </summary>
+    public static float FocusX(AnimeCutout cutout, SKBitmap source)
+    {
+        var small = new SKImageInfo(320, Math.Max(1, 320 * source.Height / source.Width));
+        using var resized = source.Resize(small, new SKSamplingOptions(SKFilterMode.Linear));
+        var (cut, coverage) = cutout.Cut(resized);
+        using (cut)
+        {
+            if (coverage is < 0.05 or > 0.95) return 0.5f;
+            double sum = 0, weight = 0;
+            for (var y = 0; y < cut.Height * 0.6; y++)
+                for (var x = 0; x < cut.Width; x++)
+                    if (cut.GetPixel(x, y).Alpha is > 127 and var alpha) { sum += x * (double)alpha; weight += alpha; }
+            return weight > 0 ? (float)(sum / weight / cut.Width) : 0.5f;
+        }
+    }
+
+    /// <summary>
     /// Fundido hacia los bordes de la imagen original (8 % a los costados y arriba,
     /// 22 % abajo): los retratos de AniList y de la wiki son recortes de capturas, y
     /// lo que el modelo deja pegado al personaje (un asiento, un hombro cortado) se

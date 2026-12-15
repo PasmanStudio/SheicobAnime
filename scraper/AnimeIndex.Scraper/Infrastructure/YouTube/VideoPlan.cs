@@ -203,6 +203,29 @@ public sealed class VideoThumbnail
     public string? Text { get; set; }
     public string? Alternative { get; set; }
     public List<string> Characters { get; set; } = [];
+
+    /// <summary>
+    /// Estilo afiche (<see cref="ThumbnailPoster"/>), con planos del catálogo. Vacío = la
+    /// miniatura de retratos recortados.
+    /// </summary>
+    public List<VideoPoster>? Posters { get; set; }
+}
+
+/// <summary>Una miniatura estilo afiche: los textos y los ids de los planos que muestra.</summary>
+public sealed class VideoPoster
+{
+    /// <summary>
+    /// 1 plano = la cara a la derecha; 2 = enfrentados. El encuadre es automático; se corrige a
+    /// mano con "id@0.42" (dónde está la cara a lo ancho) o "id@0.42x1.2" (y acercado).
+    /// </summary>
+    public List<string> Shots { get; set; } = [];
+    public string? Kicker { get; set; }
+    public string? Text { get; set; }
+    public string? Ribbon { get; set; }
+    /// <summary>Plano de la foto chica marcada con un círculo.</summary>
+    public string? Inset { get; set; }
+    /// <summary>Color del fondo: red | purple | blue.</summary>
+    public string? Color { get; set; }
 }
 
 /// <summary>Una toma anclada: qué se ve y desde qué palabras de la narración.</summary>

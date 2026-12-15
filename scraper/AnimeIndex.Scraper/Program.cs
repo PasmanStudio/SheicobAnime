@@ -185,6 +185,7 @@ if (args.Contains("--youtube"))
         ytBuilder.Services.AddScoped<AnimeIndex.Scraper.Infrastructure.YouTube.VideoRenderService>();
         ytBuilder.Services.AddScoped<AnimeIndex.Scraper.Infrastructure.YouTube.ShotDirector>();
         ytBuilder.Services.AddScoped<AnimeIndex.Scraper.Infrastructure.YouTube.PopPlanner>();
+        ytBuilder.Services.AddScoped<AnimeIndex.Scraper.Infrastructure.YouTube.PosterPlanner>();
 
         await using var ytScope = ytBuilder.Build().Services.CreateAsyncScope();
         var sp = ytScope.ServiceProvider;
@@ -335,6 +336,13 @@ if (args.Contains("--youtube"))
             }
         }
 
+        // Miniaturas estilo afiche: qué planos y qué textos (una llamada; queda en el plan).
+        if (catalog is not null && ytAi.IsConfigured && plan.Thumbnail?.Posters is not { Count: > 0 })
+        {
+            await sp.GetRequiredService<AnimeIndex.Scraper.Infrastructure.YouTube.PosterPlanner>().PlanAsync(plan, catalog, ytCts.Token);
+            await File.WriteAllTextAsync(Path.Combine(outDir, "plan.json"), plan.ToJson());
+        }
+
         // --director-only: el plan con las tomas del director y director.md, sin render.
         if (args.Contains("--director-only"))
         {
@@ -346,7 +354,7 @@ if (args.Contains("--youtube"))
         if (args.Contains("--thumbnail-only"))
         {
             await sp.GetRequiredService<AnimeIndex.Scraper.Infrastructure.YouTube.VideoRenderService>()
-                .RenderThumbnailsAsync(plan, found, outDir, ytCts.Token);
+                .RenderThumbnailsAsync(plan, found, catalog, outDir, ytCts.Token);
             return;
         }
 

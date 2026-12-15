@@ -172,6 +172,40 @@ public class YouTubeFocusTests
     }
 
     [Fact]
+    public void Posters_KeepOnlyShotsThatExist_AndReadTheManualFraming()
+    {
+        var posters = PosterPlanner.Parse("""
+            {"posters":[{"shots":["nada"],"text":"x"},{"shots":["mv-watson-001@0.42x1.2","nada"],"kicker":"¿Por qué","text":"la *perdió*?","inset":"nada"}]}
+            """, Catalog());
+        var poster = Assert.Single(posters);
+        Assert.Equal(["mv-watson-001@0.42x1.2"], poster.Shots);
+        Assert.Null(poster.Inset);
+        Assert.Equal(("mv-watson-001", 0.42f, 1.2f), ThumbnailPlanner.ParseShot(poster.Shots[0]));
+        Assert.Equal(("mv-watson-001", null, 1f), ThumbnailPlanner.ParseShot("mv-watson-001"));
+
+        // El encuadre sigue a la cara sin salirse de la imagen.
+        Assert.Equal(0, ThumbnailPoster.FocusSource(1920, 1080, 640, 720, 0.05f).Left);
+        Assert.Equal(1920, ThumbnailPoster.FocusSource(1920, 1080, 640, 720, 0.98f).Right, 1f);
+    }
+
+    [Fact]
+    public void Poster_TextIsReadableInTheFeedAndClearOfTheDuration()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"poster-{Guid.NewGuid():N}.jpg");
+        try
+        {
+            using var frame = new SkiaSharp.SKBitmap(1920, 1080);
+            foreach (var images in new[] { 1, 2 })
+            {
+                var report = ThumbnailPoster.Render(new PosterSpec(Enumerable.Repeat(new ThumbnailImage(frame), images).ToList(),
+                    "¿Por qué King", "la *perdió*?", "lo que la serie no muestra", new ThumbnailImage(frame)), path);
+                Assert.True(report.Ok, string.Join("; ", report.Warnings));
+            }
+        }
+        finally { File.Delete(path); }
+    }
+
+    [Fact]
     public void Music_ChangesWhereTheStoryStartsAndEnds()
     {
         var plan = Plan();

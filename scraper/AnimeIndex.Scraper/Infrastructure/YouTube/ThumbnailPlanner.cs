@@ -44,6 +44,16 @@ public static class ThumbnailPlanner
             .Take(2).Select(g => g.Key).ToList();
     }
 
+    /// <summary>"mv-watson-101@0.42x1.2" → plano, foco a lo ancho (null = automático) y acercamiento. Público para tests.</summary>
+    public static (string Id, float? Focus, float Zoom) ParseShot(string reference)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(reference.Trim(), @"^([^@]+)@(\d(?:\.\d+)?)(?:x(\d(?:\.\d+)?))?$");
+        if (!m.Success) return (reference.Trim(), null, 1);
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        return (m.Groups[1].Value, Math.Clamp(float.Parse(m.Groups[2].Value, inv), 0, 1),
+            m.Groups[3].Success ? Math.Clamp(float.Parse(m.Groups[3].Value, inv), 1, 3) : 1);
+    }
+
     /// <summary>Hasta 4 palabras; null si no queda nada. Público para tests.</summary>
     public static string? Clean(string? text)
     {

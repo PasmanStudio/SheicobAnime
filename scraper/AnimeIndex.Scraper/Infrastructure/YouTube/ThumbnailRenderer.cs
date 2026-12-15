@@ -40,6 +40,9 @@ public static class ThumbnailRenderer
     public static readonly SKColor Highlight = new(0xFF, 0xD6, 0x0A);
     public static readonly SKColor Glow = new(0x14, 0xB1, 0xE7);
 
+    /// <summary>Anton, la letra de las miniaturas.</summary>
+    internal static SKTypeface Face => Display.Value;
+
     private static readonly Lazy<SKTypeface> Display = new(() =>
     {
         using var s = typeof(ThumbnailRenderer).Assembly.GetManifestResourceStream("AnimeIndex.Scraper.Resources.Anton-Regular.ttf");

@@ -485,7 +485,7 @@ public sealed partial class VideoRenderService(
 
         var duration = TimeSpan.FromSeconds(elapsed);
         await File.WriteAllTextAsync(Path.Combine(dir, "youtube.txt"), Metadata(plan, duration, credits), ct);
-        await RenderThumbnailsAsync(plan, keyArt, dir, ct);
+        await RenderThumbnailsAsync(plan, keyArt, catalog, dir, ct);
         logger.LogInformation("Video listo: {Path} ({Duration:mm\\:ss})", final, duration);
         return final;
     }
@@ -524,12 +524,59 @@ public sealed partial class VideoRenderService(
         }
     }
 
+    /// <summary>
+    /// Miniaturas estilo afiche (<see cref="ThumbnailPoster"/>) con planos del catálogo:
+    /// thumbnail.jpg, thumbnail_b.jpg, thumbnail_c.jpg. False si el plan no trae ninguna válida.
+    /// </summary>
+    private async Task<bool> RenderPostersAsync(VideoPlan plan, SeriesCatalog catalog, string dir, CancellationToken ct)
+    {
+        var report = new StringBuilder();
+        var opened = new Dictionary<string, ThumbnailImage>();
+        AnimeCutout? cutout = null;
+        try
+        {
+            cutout = await AnimeCutout.LoadAsync(httpFactory.CreateClient("youtube-research"), null, ct);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or Microsoft.ML.OnnxRuntime.OnnxRuntimeException)
+        {
+            logger.LogWarning("Sin recorte para encuadrar la miniatura: {Msg}", ex.Message);
+        }
+        ThumbnailImage? Open(string? reference)
+        {
+            if (reference is null) return null;
+            var (id, focus, zoom) = ThumbnailPlanner.ParseShot(reference);
+            if ( catalog.Find(id) is not { } shot || !File.Exists(catalog.PathOf(shot.Still))) return null;
+            if (opened.TryGetValue(reference, out var ready)) return ready;
+            if (SkiaSharp.SKBitmap.Decode(catalog.PathOf(shot.Still)) is not { } bitmap) return null;
+            return opened[reference] = new ThumbnailImage(bitmap, focus ?? (cutout is null ? 0.5f : AnimeCutout.FocusX(cutout, bitmap)), zoom);
+        }
+        var made = 0;
+        using (cutout)
+        {
+            foreach (var p in (plan.Thumbnail?.Posters ?? []).Take(3))
+            {
+                var images = p.Shots.Select(Open).OfType<ThumbnailImage>().Take(2).ToList();
+                if (images.Count == 0) { report.AppendLine($"sin planos válidos: {string.Join(", ", p.Shots)}"); continue; }
+                SkiaSharp.SKColor? color = p.Color switch { "purple" => new(0x5A, 0x12, 0x9C), "blue" => new(0x10, 0x3C, 0xA8), _ => null };
+                var file = made switch { 0 => "thumbnail.jpg", 1 => "thumbnail_b.jpg", _ => "thumbnail_c.jpg" };
+                var result = ThumbnailPoster.Render(new PosterSpec(images, p.Kicker, p.Text, p.Ribbon, Open(p.Inset), color), Path.Combine(dir, file));
+                report.AppendLine($"{file}: «{p.Kicker} {p.Text}» · mayúscula en el feed {result.FeedCapHeight:F1}px{(result.Ok ? "" : " · " + string.Join("; ", result.Warnings))}");
+                made++;
+            }
+        }
+        foreach (var i in opened.Values) i.Image.Dispose();
+        if (made == 0) return false;
+        await File.WriteAllTextAsync(Path.Combine(dir, "thumbnail_report.txt"), report.ToString(), ct);
+        logger.LogInformation("Miniaturas estilo afiche: {N}\n{Report}", made, report.ToString().TrimEnd());
+        return true;
+    }
+
     /// <summary>Solo las miniaturas (modo --thumbnail-only: para iterar el diseño sin renderizar el video).</summary>
-    public async Task RenderThumbnailsAsync(VideoPlan plan, VideoResearch? research, string outputDir, CancellationToken ct)
+    public async Task RenderThumbnailsAsync(VideoPlan plan, VideoResearch? research, SeriesCatalog? catalog, string outputDir, CancellationToken ct)
     {
         Directory.CreateDirectory(outputDir);
         var dir = Path.GetFullPath(outputDir);
-        await RenderThumbnailsAsync(plan, await DownloadKeyArtAsync(research, dir, ct), dir, ct);
+        await RenderThumbnailsAsync(plan, await DownloadKeyArtAsync(research, dir, ct), catalog, dir, ct);
     }
 
     /// <summary>
@@ -538,8 +585,9 @@ public sealed partial class VideoRenderService(
     /// Deja thumbnail_report.txt con los chequeos. Si algo falla, queda una miniatura
     /// sin personajes en vez de cortar el render.
     /// </summary>
-    private async Task RenderThumbnailsAsync(VideoPlan plan, IReadOnlyList<string> keyArt, string dir, CancellationToken ct)
+    private async Task RenderThumbnailsAsync(VideoPlan plan, IReadOnlyList<string> keyArt, SeriesCatalog? catalog, string dir, CancellationToken ct)
     {
+        if (catalog is not null && await RenderPostersAsync(plan, catalog, dir, ct)) return;
         var variants = ThumbnailPlanner.Variants(plan);
         var report = new StringBuilder();
         using var background = keyArt.Select(p => SkiaSharp.SKBitmap.Decode(p)).FirstOrDefault(b => b is not null);
