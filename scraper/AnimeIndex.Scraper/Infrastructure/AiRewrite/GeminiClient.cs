@@ -235,12 +235,40 @@ public class GeminiClient(
         return best;
     }
 
+    /// <summary>
+    /// Una llamada con imágenes (JPEG/PNG inline, base64) y respuesta JSON, sin
+    /// grounding. La usa el catálogo de planos del video largo (Gemini Vision sobre
+    /// hojas de contacto). Ante 429 o bloqueo, el mismo respaldo que el texto (Gemma
+    /// también lee imágenes).
+    /// </summary>
+    public async Task<GeminiResult> GenerateWithImagesAsync(
+        string systemInstruction, string userPrompt, IReadOnlyList<GeminiImage> images, CancellationToken ct = default)
+    {
+        try
+        {
+            return new GeminiResult(
+                await GenerateWithModelAsync(settings.Model, systemInstruction, userPrompt, false, ct, images),
+                settings.Model, false);
+        }
+        catch (Exception ex) when (ex is GeminiQuotaException or GeminiBlockedException
+                                   && !string.IsNullOrWhiteSpace(settings.FallbackModel)
+                                   && !string.Equals(settings.FallbackModel, settings.Model, StringComparison.OrdinalIgnoreCase))
+        {
+            var fallback = _resolvedFallback ?? settings.FallbackModel;
+            logger.LogWarning("Gemini {Model} no pudo responder (con imágenes) — fallback a {Fallback}. Causa: {Causa}",
+                settings.Model, fallback, ex.Message);
+            return new GeminiResult(
+                await GenerateWithModelAsync(fallback, systemInstruction, userPrompt, false, ct, images), fallback, false);
+        }
+    }
+
     private async Task<string> GenerateWithModelAsync(
         string model,
         string systemInstruction,
         string userPrompt,
         bool useWebSearch,
-        CancellationToken ct)
+        CancellationToken ct,
+        IReadOnlyList<GeminiImage>? images = null)
     {
         // Los Gemma no soportan system_instruction, tools (grounding) ni JSON
         // mode nativo — se adapta el payload: instrucción fusionada al prompt
@@ -256,9 +284,13 @@ public class GeminiClient(
             generationConfig["responseMimeType"] = "application/json";
 
         var userText = isGemma ? $"{systemInstruction}\n\n---\n\n{userPrompt}" : userPrompt;
+        var parts = new List<object>();
+        foreach (var image in images ?? [])
+            parts.Add(new { inline_data = new { mime_type = image.MimeType, data = Convert.ToBase64String(image.Data) } });
+        parts.Add(new { text = userText });
         var payload = new Dictionary<string, object?>
         {
-            ["contents"]         = new[] { new { role = "user", parts = new[] { new { text = userText } } } },
+            ["contents"]         = new[] { new { role = "user", parts } },
             ["generationConfig"] = generationConfig,
         };
         if (!isGemma)
@@ -443,3 +475,6 @@ public class GeminiClient(
 /// los logs no afirmen el modelo configurado cuando contestó otro.
 /// </summary>
 public sealed record GeminiResult(string Text, string Model, bool Grounded);
+
+/// <summary>Imagen que viaja inline en el pedido (image/jpeg o image/png).</summary>
+public sealed record GeminiImage(string MimeType, byte[] Data);

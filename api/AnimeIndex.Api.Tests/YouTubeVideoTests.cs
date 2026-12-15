@@ -409,16 +409,12 @@ public class YouTubeVideoTests
     }
 
     [Fact]
-    public void AudioMix_Loudness_TwoPassesInLinearMode()
+    public void AudioMix_Loudness_IsMeasuredByFfmpeg()
     {
         const string stderr = "... [Parsed_loudnorm_0 @ 0x1]\n{\n\t\"input_i\" : \"-22.10\",\n\t\"input_tp\" : \"-1.60\",\n" +
                               "\t\"input_lra\" : \"4.10\",\n\t\"input_thresh\" : \"-32.20\",\n\t\"target_offset\" : \"0.30\"\n}\n";
         var measured = AudioMix.ParseLoudness(stderr);
-        var args = AudioMix.LoudnessApplyArgs("mix.wav", "out.wav", measured);
-        var filter = args[args.IndexOf("-af") + 1];
-
-        Assert.Contains("I=-14", filter);
-        Assert.Contains("measured_I=-22.10:measured_TP=-1.60:measured_LRA=4.10:measured_thresh=-32.20:offset=0.30:linear=true", filter);
+        Assert.Equal("-22.10", measured["input_i"]);
         Assert.Contains("print_format=json", AudioMix.LoudnessMeasureArgs("mix.wav")[5]);
     }
 

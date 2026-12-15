@@ -1,5 +1,6 @@
 using Microsoft.ML.OnnxRuntime;
 using Microsoft.ML.OnnxRuntime.Tensors;
+using Microsoft.Extensions.Logging;
 using SkiaSharp;
 
 namespace AnimeIndex.Scraper.Infrastructure.YouTube;
@@ -106,6 +107,26 @@ public sealed class AnimeCutout : IDisposable
     }
 
     /// <summary>
+    /// Dónde está el personaje a lo ancho (0..1): el centro de su mitad de arriba, que es la
+    /// cabeza. 0,5 si no se distingue del fondo.
+    /// </summary>
+    public static float FocusX(AnimeCutout cutout, SKBitmap source)
+    {
+        var small = new SKImageInfo(320, Math.Max(1, 320 * source.Height / source.Width));
+        using var resized = source.Resize(small, new SKSamplingOptions(SKFilterMode.Linear));
+        var (cut, coverage) = cutout.Cut(resized);
+        using (cut)
+        {
+            if (coverage is < 0.05 or > 0.95) return 0.5f;
+            double sum = 0, weight = 0;
+            for (var y = 0; y < cut.Height * 0.6; y++)
+                for (var x = 0; x < cut.Width; x++)
+                    if (cut.GetPixel(x, y).Alpha is > 127 and var alpha) { sum += x * (double)alpha; weight += alpha; }
+            return weight > 0 ? (float)(sum / weight / cut.Width) : 0.5f;
+        }
+    }
+
+    /// <summary>
     /// Fundido hacia los bordes de la imagen original (8 % a los costados y arriba,
     /// 22 % abajo): los retratos de AniList y de la wiki son recortes de capturas, y
     /// lo que el modelo deja pegado al personaje (un asiento, un hombro cortado) se
@@ -129,4 +150,47 @@ public sealed class AnimeCutout : IDisposable
     }
 
     public void Dispose() => _session.Dispose();
+}
+
+/// <summary>
+/// Retrato → PNG con el personaje recortado, para flotar sobre un fondo. Carga el
+/// modelo recién cuando hace falta y guarda cada recorte. Si el modelo no está o el
+/// recorte sale mal, devuelve el retrato entero: el editor lo enmarca.
+/// </summary>
+public sealed class CutoutCache(IHttpClientFactory httpFactory, Microsoft.Extensions.Logging.ILogger logger, string folder) : IDisposable
+{
+    private AnimeCutout? _cutout;
+    private bool _failed;
+
+    public async Task<string> GetAsync(string image, CancellationToken ct)
+    {
+        var output = Path.Combine(folder, "cut_" + Path.GetFileNameWithoutExtension(image) + ".png");
+        if (File.Exists(output)) return output;
+        if (_failed) return image;
+        try
+        {
+            _cutout ??= await AnimeCutout.LoadAsync(httpFactory.CreateClient("youtube-research"), null, ct);
+            using var source = SKBitmap.Decode(image);
+            if (source is null) return image;
+            var (cut, coverage) = _cutout.Cut(source);
+            using (cut)
+            {
+                if (coverage is < 0.12 or > 0.92) return image;
+                Directory.CreateDirectory(folder);
+                using var data = cut.Encode(SKEncodedImageFormat.Png, 100);
+                await using var file = File.Create(output);
+                data.SaveTo(file);
+            }
+            return output;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException or OnnxRuntimeException
+                                       or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            _failed = true;
+            logger.LogWarning("Recorte de personajes no disponible ({Msg}): retratos enmarcados", ex.Message);
+            return image;
+        }
+    }
+
+    public void Dispose() => _cutout?.Dispose();
 }

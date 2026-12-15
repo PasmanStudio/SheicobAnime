@@ -28,7 +28,12 @@ public sealed partial class MentionImageService(IHttpClientFactory httpFactory, 
 
     public Task<string?> PosterAsync(string name, string dir, CancellationToken ct) =>
         CachedAsync("poster", name, dir, ct, async () =>
-            await AniListPosterAsync(name, ct) ?? await WikipediaImageAsync(name, logo: false, ct));
+            await AniListPosterAsync(SeasonTitle(name), ct) ?? await WikipediaImageAsync(name, logo: false, ct));
+
+    /// <summary>"X Temporada 2", "X (Season 2)", "X dos" → "X 2", como titula AniList. Público para tests.</summary>
+    public static string SeasonTitle(string name) =>
+        Regex.Replace(name.Trim(), @"[\s:,-]*\(?(?:temporada\s*|season\s*|\bT)(\d+)\)?$", m => m.Groups[1].Value == "1" ? "" : " " + m.Groups[1].Value,
+            RegexOptions.IgnoreCase);
 
     public async Task<string?> LogoAsync(string name, string dir, CancellationToken ct)
     {
@@ -130,6 +135,37 @@ public sealed partial class MentionImageService(IHttpClientFactory httpFactory, 
         }
     }
 
+    /// <summary>
+    /// Elenco de una serie con su retrato oficial (AniList, hasta 25 por rol y
+    /// popularidad), bajado a mentions/ con la misma caché que <see cref="CharacterAsync"/>.
+    /// Sirve de referencia para encontrar en el metraje a un personaje: un plano es
+    /// suyo si se parece más a él que a cualquier otro del elenco.
+    /// </summary>
+    public async Task<List<(string Name, string Path)>> SeriesCastAsync(string series, string dir, CancellationToken ct)
+    {
+        var cast = new List<(string, string)>();
+        try
+        {
+            using var doc = await AniListAsync(
+                "query ($s: String) { Media(search: $s, type: ANIME) { characters(perPage: 25, sort: [ROLE, FAVOURITES_DESC]) { nodes { name { full } image { large } } } } }",
+                series, ct);
+            if (doc is null || doc.RootElement.GetProperty("data").GetProperty("Media").ValueKind != JsonValueKind.Object) return cast;
+            foreach (var n in doc.RootElement.GetProperty("data").GetProperty("Media").GetProperty("characters").GetProperty("nodes").EnumerateArray())
+            {
+                var name = n.GetProperty("name").GetProperty("full").GetString() ?? "";
+                var url = n.GetProperty("image").GetProperty("large").GetString();
+                if (name.Length == 0 || url is null || url.Contains("default.jpg", StringComparison.Ordinal)) continue;
+                if (await CachedAsync("character", name, dir, ct, () => Task.FromResult<string?>(url)) is { } path)
+                    cast.Add((name, path));
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or TaskCanceledException or KeyNotFoundException or InvalidOperationException && !ct.IsCancellationRequested)
+        {
+            logger.LogWarning("Elenco de '{Series}' no disponible: {Msg}", series, ex.Message);
+        }
+        return cast;
+    }
+
     private async Task<bool> AniListExactSeriesAsync(string name, CancellationToken ct)
     {
         using var doc = await AniListAsync(
@@ -169,7 +205,7 @@ public sealed partial class MentionImageService(IHttpClientFactory httpFactory, 
     /// <summary>¿El artículo (después de redirecciones) es de ese nombre? "CD Projekt" → "CD Projekt Red" sí; "Militech" → "Cyberpunk 2077" no. Público para tests.</summary>
     public static bool TitleIsName(string name, string title)
     {
-        var wanted = ShotTiming.Tokens(name);
+        var wanted = ShotTiming.Tokens(Regex.Replace(name, @"\s*\(.*\)$", "")); // "Overwatch (video game)"
         var got = ShotTiming.Tokens(Regex.Replace(title, @"\s*\(.*\)$", ""));
         return wanted.Count > 0 && wanted.All(got.Contains) && got.Count - wanted.Count <= 1;
     }
@@ -333,6 +369,15 @@ public sealed partial class MentionImageService(IHttpClientFactory httpFactory, 
         using (var parse = await WikiJsonAsync(api + "action=parse&prop=wikitext&section=0&redirects=1&page=" + Uri.EscapeDataString(title), ct))
         {
             var wikitext = parse.RootElement.GetProperty("parse").GetProperty("wikitext").GetString() ?? "";
+            // "Steam" a secas es el vapor de agua: la empresa está en otro artículo. Sin logo
+            // y sin ficha de empresa, nunca la foto de lo que tenga el mismo nombre.
+            if (logo && InfoboxImage(wikitext, "logo") is null && InfoboxKind(wikitext) != "company")
+            {
+                if (name.Contains('(', StringComparison.Ordinal)) return null;
+                foreach (var what in new[] { "service", "company", "studio", "website" })
+                    if (await WikipediaImageAsync($"{name} ({what})", logo, ct) is { } found) return found;
+                return null;
+            }
             file = InfoboxImage(wikitext, logo ? "logo" : "image") ?? (logo ? null : InfoboxImage(wikitext, "cover"));
         }
         if (file is null)

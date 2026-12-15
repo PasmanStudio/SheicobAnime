@@ -26,6 +26,16 @@ public sealed class VideoPlan
     public List<FootageSource>? Footage { get; set; }
 
     /// <summary>
+    /// Serie del catálogo de planos con el que el <see cref="ShotDirector"/> eligió las
+    /// tomas ("plano: …"). Con esto, un --plan no vuelve a llamar al director: usa los
+    /// planos ya elegidos (el render necesita el mismo catálogo, --catalog).
+    /// </summary>
+    public string? Catalog { get; set; }
+
+    /// <summary>De qué habla cada tramo y con qué material se muestra (ver <see cref="ShotFocus"/>).</summary>
+    public List<VideoTopic>? Topics { get; set; }
+
+    /// <summary>
     /// Tono de la música de fondo: epic | dark | upbeat | chill | emotional (los
     /// moods de la biblioteca de los reels). Lo elige Gemini; null → "dark", que
     /// le queda bien a las teorías.
@@ -170,6 +180,12 @@ public sealed class VideoScene
     public List<VideoShotSpec>? Shots { get; set; }
 
     /// <summary>
+    /// Carteles que aparecen ENCIMA del metraje cuando la voz los nombra (el logo de la
+    /// plataforma, la nota de la crítica, un premio, las portadas). Ver <see cref="PopPlanner"/>.
+    /// </summary>
+    public List<PopSpec>? Pops { get; set; }
+
+    /// <summary>
     /// Ids de <see cref="VideoPlan.Footage"/> de donde sale el metraje de esta
     /// escena. Opcional: sin esto se elige por lo que dice la narración. Sirve para
     /// corregir a mano ("no habrá segunda temporada" habla de la primera).
@@ -187,6 +203,29 @@ public sealed class VideoThumbnail
     public string? Text { get; set; }
     public string? Alternative { get; set; }
     public List<string> Characters { get; set; } = [];
+
+    /// <summary>
+    /// Estilo afiche (<see cref="ThumbnailPoster"/>), con planos del catálogo. Vacío = la
+    /// miniatura de retratos recortados.
+    /// </summary>
+    public List<VideoPoster>? Posters { get; set; }
+}
+
+/// <summary>Una miniatura estilo afiche: los textos y los ids de los planos que muestra.</summary>
+public sealed class VideoPoster
+{
+    /// <summary>
+    /// 1 plano = la cara a la derecha; 2 = enfrentados. El encuadre es automático; se corrige a
+    /// mano con "id@0.42" (dónde está la cara a lo ancho) o "id@0.42x1.2" (y acercado).
+    /// </summary>
+    public List<string> Shots { get; set; } = [];
+    public string? Kicker { get; set; }
+    public string? Text { get; set; }
+    public string? Ribbon { get; set; }
+    /// <summary>Plano de la foto chica marcada con un círculo.</summary>
+    public string? Inset { get; set; }
+    /// <summary>Color del fondo: red | purple | blue.</summary>
+    public string? Color { get; set; }
 }
 
 /// <summary>Una toma anclada: qué se ve y desde qué palabras de la narración.</summary>
@@ -202,4 +241,10 @@ public sealed class VideoShotSpec
     /// "scene: a city skyline at night with neon lights", "ai: ...", "keyart".
     /// </summary>
     public string Show { get; set; } = "";
+
+    /// <summary>
+    /// Lo que habría que ver y el catálogo no tiene (lo declara el <see cref="ShotDirector"/>).
+    /// La toma va con la tarjeta de <see cref="Show"/>; el hueco queda en director.md.
+    /// </summary>
+    public string? Gap { get; set; }
 }

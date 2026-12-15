@@ -16,8 +16,15 @@ namespace AnimeIndex.Scraper.Infrastructure.YouTube;
 /// </summary>
 public static class VideoMusic
 {
-    /// <summary>Volumen de la música respecto del original (0,12 ≈ −18 dB). 0 = sin música.</summary>
-    public const double DefaultVolume = 0.12;
+    /// <summary>Volumen de la música respecto de la voz (0,2 ≈ −14 dB). 0 = sin música.
+    /// Era 0,12: las ediciones que sirvieron de referencia la llevan a −7/−9 dB (15-dic-2026).</summary>
+    public const double DefaultVolume = 0.2;
+
+    /// <summary>
+    /// Empareja los temas entre sí: uno venía 20 dB más bajo que los otros y el final del video
+    /// quedaba casi sin música (15-dic-2026). La ventana es de 15 s: no se oye bombear.
+    /// </summary>
+    public const string LevelFilter = "dynaudnorm=f=500:g=31:p=0.6:m=25:r=0.12";
 
     /// <summary>Fundido cruzado entre tracks.</summary>
     public const double CrossfadeSeconds = 3;
@@ -42,11 +49,16 @@ public static class VideoMusic
     }
 
     /// <summary>Une los tracks (cada uno desde su StartSeconds) con fundido cruzado. Público para tests.</summary>
-    public static List<string> MusicBedArgs(IReadOnlyList<(string Path, int StartSeconds)> tracks, string output)
+    public static List<string> MusicBedArgs(IReadOnlyList<(string Path, int StartSeconds)> tracks, string output,
+        IReadOnlyList<double>? lengths = null)
     {
         var args = new List<string> { "-y" };
-        foreach (var (path, start) in tracks)
+        for (var i = 0; i < tracks.Count; i++)
         {
+            var (path, start) = tracks[i];
+            // Con largo fijo (un tema por tramo del guion): en loop y cortado ahí, más lo que se come el fundido.
+            if (lengths is not null)
+                args.AddRange(["-stream_loop", "-1", "-t", (lengths[i] + (i + 1 < tracks.Count ? CrossfadeSeconds : 0)).ToString("0.###", CultureInfo.InvariantCulture)]);
             if (start > 0) args.AddRange(["-ss", start.ToString(CultureInfo.InvariantCulture)]);
             args.AddRange(["-i", path]);
         }

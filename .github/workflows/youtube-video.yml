@@ -31,6 +31,10 @@ on:
       runners:
         description: 'Runners en paralelo para la voz'
         default: '8'
+      voice_only:
+        description: 'Solo la voz de plan_file, cifrada para el render local (youtube/voice/render-local.asc)'
+        type: boolean
+        default: false
       upload:
         description: 'Subir el video al canal de YouTube'
         type: boolean
@@ -69,6 +73,7 @@ jobs:
       upload: ${{ steps.request.outputs.upload }}
       privacy: ${{ steps.request.outputs.privacy }}
       playlist: ${{ steps.request.outputs.playlist }}
+      catalog: ${{ steps.request.outputs.catalog }}
     steps:
       - uses: actions/checkout@v4
 
@@ -86,6 +91,7 @@ jobs:
         id: request
         env:
           IN_TOPIC: ${{ inputs.topic }}
+          IN_VOICE_ONLY: ${{ inputs.voice_only }}
           IN_ANIME: ${{ inputs.anime }}
           IN_MINUTES: ${{ inputs.minutes }}
           IN_RUNNERS: ${{ inputs.runners }}
@@ -96,7 +102,8 @@ jobs:
           python3 - <<'PY'
           import json, os
           req = {}
-          if not os.environ.get("IN_TOPIC") and os.path.exists("youtube/request.json"):
+          voice_only = os.environ.get("IN_VOICE_ONLY") == "true"
+          if not os.environ.get("IN_TOPIC") and not voice_only and os.path.exists("youtube/request.json"):
               req = json.load(open("youtube/request.json", encoding="utf-8"))
           val = lambda k, env, d="": os.environ.get(env) or str(req.get(k, d) or d)
           out = {
@@ -106,6 +113,8 @@ jobs:
               "RUNNERS": val("runners", "IN_RUNNERS", "3"),
               "IG_MEDIA": str(req.get("igMediaId", "")),
               "CLIP": str(req.get("clip", "")),
+              # Catálogo de planos de la serie (slug): el director elige las tomas con él.
+              "CATALOG": str(req.get("catalog", "")),
           }
           with open(os.environ["GITHUB_ENV"], "a") as e, open(os.environ["GITHUB_OUTPUT"], "a") as o:
               for k, v in out.items():
@@ -138,6 +147,22 @@ jobs:
           mkdir -p "$RUNNER_TEMP/plan"
           dotnet run --project scraper/AnimeIndex.Scraper -c Release -- --ig-comments "$IG_MEDIA" "$RUNNER_TEMP/plan/comments.json"
 
+      # Catálogo de planos (youtube/catalog/README.md): videos, fotogramas y
+      # catalog.json de la serie, armados en local y subidos CIFRADOS como asset del
+      # release "youtube-catalog" (el repo es público; la clave es la de la voz).
+      - name: Catálogo de planos
+        if: env.CATALOG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VOICE_REF_PASSPHRASE: ${{ secrets.VOICE_REF_PASSPHRASE }}
+        run: |
+          case "$CATALOG" in *[!a-z0-9-]*) echo "catalog inválido: $CATALOG"; exit 1;; esac
+          mkdir -p "$RUNNER_TEMP/catalog"
+          gh release download youtube-catalog --repo "$GITHUB_REPOSITORY" --pattern "$CATALOG.tar.gpg" -D "$RUNNER_TEMP" --clobber
+          gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 0 -d "$RUNNER_TEMP/$CATALOG.tar.gpg" <<< "$VOICE_REF_PASSPHRASE" | tar -x -C "$RUNNER_TEMP/catalog"
+          rm "$RUNNER_TEMP/$CATALOG.tar.gpg"
+          echo "CATALOG_DIR=$RUNNER_TEMP/catalog" >> "$GITHUB_ENV"
+
       - name: Guion con Gemini
         if: env.TOPIC != ''
         env:
@@ -146,6 +171,8 @@ jobs:
           extra=()
           while IFS= read -r url; do [ -n "$url" ] && extra+=(--source "$url"); done < "$RUNNER_TEMP/sources.txt"
           [ -f "$RUNNER_TEMP/plan/comments.json" ] && extra+=(--comments "$RUNNER_TEMP/plan/comments.json")
+          # Con catálogo, el director elige el plano de cada frase (queda en plan.json).
+          [ -n "${CATALOG_DIR:-}" ] && extra+=(--catalog "$CATALOG_DIR")
           dotnet run --project scraper/AnimeIndex.Scraper -c Release -- --youtube --plan-only \
             --topic "$TOPIC" --anime "$ANIME" --minutes "$MINUTES" --out "$RUNNER_TEMP/plan" \
             --voice-ref "$RUNNER_TEMP/voice/ref_largo.wav" --voice-ref-text "$RUNNER_TEMP/voice/ref_largo.txt" \
@@ -234,18 +261,26 @@ jobs:
           tar -C "$RUNNER_TEMP/out" -cf voice.tar .
           gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 0 \
             --symmetric --cipher-algo AES256 -o voice.tar.gpg voice.tar <<< "$VOICE_REF_PASSPHRASE"
+          # Con voice_only, además para el render local: la clave privada no está en el repo.
+          if [ "${{ inputs.voice_only }}" = "true" ]; then
+            gpg --batch --quiet --trust-model always --recipient-file youtube/voice/render-local.asc \
+              --encrypt -o voice.local.gpg voice.tar
+          fi
           rm -rf voice.tar "$RUNNER_TEMP/voice"
 
       - uses: actions/upload-artifact@v4
         with:
           name: voice-${{ matrix.shard }}
-          path: voice.tar.gpg
+          path: |
+            voice.tar.gpg
+            voice.local.gpg
           retention-days: 3
 
   # Audio de control: cada término extranjero del guion dicho por la voz, para
   # revisar la pronunciación. Corre en paralelo con la voz; no frena el video.
   terms:
     needs: plan
+    if: ${{ !inputs.voice_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -304,8 +339,12 @@ jobs:
 
   render:
     needs: [plan, voice]
+    if: ${{ !inputs.voice_only }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # El montaje (Scripts/edit.py) procesa cada cuadro en CPU: ~1 h para 10 min de video.
+    timeout-minutes: 150
+    env:
+      CATALOG: ${{ needs.plan.outputs.catalog }}
     steps:
       - uses: actions/checkout@v4
 
@@ -334,7 +373,7 @@ jobs:
           # torch >= 2.6: torch.load con weights_only por defecto (el modelo de voz es .bin pickle).
           python -m pip install --quiet "torch>=2.6" torchvision --index-url https://download.pytorch.org/whl/cpu
           # transformers fijo en la versión probada en el render 46052409761.
-          python -m pip install --quiet open_clip_torch pillow "transformers==4.57.6" numpy
+          python -m pip install --quiet open_clip_torch pillow "transformers==4.57.6" numpy opencv-python-headless
 
       - name: Caché de modelos (CLIP, wav2vec2)
         uses: actions/cache@v4
@@ -408,6 +447,22 @@ jobs:
             -d youtube/voice/ref.tar.gpg <<< "$VOICE_REF_PASSPHRASE" | tar -x -C "$RUNNER_TEMP/voice"
           ls "$out"
 
+      # Catálogo de planos (youtube/catalog/README.md): videos, fotogramas y
+      # catalog.json de la serie, armados en local y subidos CIFRADOS como asset del
+      # release "youtube-catalog" (el repo es público; la clave es la de la voz).
+      - name: Catálogo de planos
+        if: env.CATALOG != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VOICE_REF_PASSPHRASE: ${{ secrets.VOICE_REF_PASSPHRASE }}
+        run: |
+          case "$CATALOG" in *[!a-z0-9-]*) echo "catalog inválido: $CATALOG"; exit 1;; esac
+          mkdir -p "$RUNNER_TEMP/catalog"
+          gh release download youtube-catalog --repo "$GITHUB_REPOSITORY" --pattern "$CATALOG.tar.gpg" -D "$RUNNER_TEMP" --clobber
+          gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 0 -d "$RUNNER_TEMP/$CATALOG.tar.gpg" <<< "$VOICE_REF_PASSPHRASE" | tar -x -C "$RUNNER_TEMP/catalog"
+          rm "$RUNNER_TEMP/$CATALOG.tar.gpg"
+          echo "CATALOG_DIR=$RUNNER_TEMP/catalog" >> "$GITHUB_ENV"
+
       - name: Render
         env:
           ANIME: ${{ needs.plan.outputs.anime }}
@@ -415,6 +470,7 @@ jobs:
         run: |
           extra=()
           [ -n "$CLIP" ] && extra+=(--clip "$CLIP")
+          [ -n "${CATALOG_DIR:-}" ] && extra+=(--catalog "$CATALOG_DIR")
           dotnet run --project scraper/AnimeIndex.Scraper -c Release -- --youtube \
             --plan "$RUNNER_TEMP/video/plan.json" --anime "$ANIME" \
             --voice-ref "$RUNNER_TEMP/voice/ref_largo.wav" --voice-ref-text "$RUNNER_TEMP/voice/ref_largo.txt" \

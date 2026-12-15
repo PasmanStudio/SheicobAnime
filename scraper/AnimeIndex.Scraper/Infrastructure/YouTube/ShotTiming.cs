@@ -23,6 +23,8 @@ public enum ShotKind
     Ai,
     /// <summary>Arte oficial de la serie del video.</summary>
     KeyArt,
+    /// <summary>Un plano del catálogo de la serie, por id ("plano: s1-trailer-012"). Lo elige el <see cref="ShotDirector"/>.</summary>
+    Plano,
 }
 
 /// <summary>
@@ -34,6 +36,13 @@ public sealed partial record ShotReference(ShotKind Kind, string Value, string? 
 {
     public IReadOnlyList<string> Names =>
         Value.Split('+', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    /// <summary>
+    /// Personaje o persona que ya se presentó y la voz vuelve a nombrar: va con un
+    /// plano de los videos oficiales DONDE APARECE, o con su imagen otra vez. Nunca
+    /// con un plano cualquiera (ver <see cref="IntroductionLedger"/>).
+    /// </summary>
+    public bool Again { get; init; }
 
     /// <summary>
     /// "poster: X" / "logo: A + B" / "card: título | subtítulo | poster: X" /
@@ -49,12 +58,13 @@ public sealed partial record ShotReference(ShotKind Kind, string Value, string? 
         var rest = s[m.Length..].Trim();
         switch (m.Groups[1].Value.ToLowerInvariant())
         {
-            case "poster": return new(ShotKind.Poster, rest);
-            case "logo": return new(ShotKind.Logo, rest);
-            case "character": return new(ShotKind.Character, rest);
-            case "photo": return new(ShotKind.Photo, rest);
+            case "poster": return new(ShotKind.Poster, MentionImageService.SeasonTitle(CleanNames(rest)));
+            case "logo": return new(ShotKind.Logo, CleanNames(rest));
+            case "character": return new(ShotKind.Character, CleanNames(rest));
+            case "photo": return new(ShotKind.Photo, CleanNames(rest));
             case "ai": return new(ShotKind.Ai, rest);
             case "keyart": return new(ShotKind.KeyArt, rest);
+            case "plano": return new(ShotKind.Plano, rest);
             case "card":
                 var parts = rest.Split('|', StringSplitOptions.TrimEntries);
                 var image = parts.Skip(1).FirstOrDefault(p => Prefix().IsMatch(p));
@@ -64,7 +74,26 @@ public sealed partial record ShotReference(ShotKind Kind, string Value, string? 
         }
     }
 
-    [GeneratedRegex(@"^(poster|logo|card|character|photo|scene|ai|keyart)\s*:", RegexOptions.IgnoreCase)]
+    /// <summary>
+    /// Gemini a veces repite el prefijo dentro de la lista y el mismo nombre dos veces
+    /// ("character: Weak Kingsley + character: Avida Yang + Avida Yang"): sin limpiar,
+    /// se buscaba un personaje llamado «character: Avida Yang» y la toma quedaba sin
+    /// imagen. Quita los prefijos de cada nombre y los repetidos, en el orden en que llegan.
+    /// </summary>
+    private static string CleanNames(string value)
+    {
+        var names = new List<string>();
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var raw in value.Split('+', StringSplitOptions.TrimEntries))
+        {
+            var name = raw;
+            while (Prefix().Match(name) is { Success: true } p) name = name[p.Length..].Trim();
+            if (name.Length > 0 && seen.Add(string.Join(' ', ShotTiming.Tokens(name)))) names.Add(name);
+        }
+        return string.Join(" + ", names);
+    }
+
+    [GeneratedRegex(@"^(poster|logo|card|character|photo|scene|ai|keyart|plano)\s*:", RegexOptions.IgnoreCase)]
     private static partial Regex Prefix();
 }
 
@@ -182,13 +211,17 @@ public static partial class ShotTiming
     /// se completa con relleno (Slot = -1). Cubre todo sin huecos. Público para tests.
     /// </summary>
     public static List<VideoShot> PlanAnchoredShots(IReadOnlyList<double> sceneSpans,
-        IReadOnlyList<IReadOnlyList<double?>> anchors, double fillerSeconds = 3.5)
+        IReadOnlyList<IReadOnlyList<double?>> anchors, double fillerSeconds = 3.5,
+        double maxHold = MaxHoldSeconds, double minShot = MinShotSeconds, Func<int, (double Filler, double MaxHold, double MinShot)?>? pace = null)
     {
+        var (defaultFiller, defaultHold, defaultMin) = (fillerSeconds, maxHold, minShot);
         var shots = new List<VideoShot>();
         var sceneStart = 0.0;
         for (var s = 0; s < sceneSpans.Count; s++)
         {
             var span = sceneSpans[s];
+            // Una escena puede tener su propio ritmo (una historia respira más que un dato).
+            (fillerSeconds, maxHold, minShot) = pace?.Invoke(s) ?? (defaultFiller, defaultHold, defaultMin);
             // (slot, inicio relativo), en orden y crecientes.
             var starts = new List<(int Slot, double At)>();
             var list = s < anchors.Count ? anchors[s] : [];
@@ -207,7 +240,7 @@ public static partial class ShotTiming
             for (var i = 0; i < starts.Count; i++)
             {
                 var end = i + 1 < starts.Count ? starts[i + 1].At : span;
-                if (end - starts[i].At >= MinShotSeconds || starts.Count == 1) continue;
+                if (end - starts[i].At >= minShot || starts.Count == 1) continue;
                 if (i == 0) starts[1] = (starts[1].Slot, 0);
                 starts.RemoveAt(i);
                 i = -1;
@@ -218,9 +251,9 @@ public static partial class ShotTiming
                 var a = starts[i].At;
                 var b = i + 1 < starts.Count ? starts[i + 1].At : span;
                 var d = b - a;
-                if (d <= MaxHoldSeconds || starts[i].Slot < 0)
+                if (d <= maxHold || starts[i].Slot < 0)
                 {
-                    if (starts[i].Slot < 0 && d > MaxHoldSeconds) AddFiller(shots, s, sceneStart + a, d, fillerSeconds);
+                    if (starts[i].Slot < 0 && d > maxHold) AddFiller(shots, s, sceneStart + a, d, fillerSeconds);
                     else shots.Add(new VideoShot(s, starts[i].Slot, sceneStart + a, d));
                     continue;
                 }
