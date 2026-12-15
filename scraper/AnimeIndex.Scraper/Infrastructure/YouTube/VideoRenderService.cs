@@ -462,7 +462,7 @@ public sealed partial class VideoRenderService(
         var final = Path.Combine(dir, "video.mp4");
         var (musicBed, credits) = await PrepareMusicAsync(plan, opt, dir, ct);
         var audio = await MixAudioAsync(musicBed, opt, elapsed, dir, ct);
-        await RunAsync(opt.FfmpegPath, FinalMuxArgs(audio, elapsed, animated: timeline.Count > 0), dir, ct);
+        await RunAsync(opt.FfmpegPath, FinalMuxArgs(audio, elapsed, animated: timeline.Count > 0), dir, ct, TimeSpan.FromHours(1));
         await CheckAudioGapsAsync(opt, final, dir, ct);
 
         var duration = TimeSpan.FromSeconds(elapsed);
