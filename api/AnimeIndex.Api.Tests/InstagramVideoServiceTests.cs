@@ -1387,6 +1387,49 @@ public class TrailerSearchTests
     }
 
     [Theory]
+    [InlineData("Code Geass: Star Chaser Aspal anuncia un estreno en cuatro partes y nuevas incorporaciones", "Code Geass: Star Chaser Aspal")]
+    [InlineData("El anime Love Live! Hasu no Sora confirma su fecha de estreno", "Love Live! Hasu no Sora")]
+    [InlineData("La película de Made in Abyss confirma la producción de su segunda parte", "Made in Abyss")]
+    [InlineData("Película live-action de MASHLE: MAGIC AND MUSCLES revela tráiler", "MASHLE: MAGIC AND MUSCLES")]
+    [InlineData("Las villanas toman el control: El anime Dual Shadow Precure revela su tráiler", "Dual Shadow Precure")]
+    [InlineData("[México] Firefly Wedding ya tiene fecha de estreno", "Firefly Wedding")]
+    [InlineData("La temporada 2 live-action de One Piece recibe múltiples nominaciones", "One Piece")]
+    [InlineData("MASHLE: MAGIC AND MUSCLES Temporada 3 estrena un tráiler", "MASHLE: MAGIC AND MUSCLES Temporada 3")]
+    public void WorkNameFromTitle_KeepsTheNameAsWritten(string title, string expected)
+        => Assert.Equal(expected, AnimeNewsPublisherService.WorkNameFromTitle(title));
+
+    [Theory]
+    [InlineData("Anuncian la adaptación al anime de Ultimate Exorcist Kiyoshi")]
+    [InlineData("Por qué Maomao se cierra a Jinshi")]
+    public void WorkNameFromTitle_NullWhenTheHeadlineDoesNotStartWithTheWork(string title)
+        => Assert.Null(AnimeNewsPublisherService.WorkNameFromTitle(title));
+
+    [Theory]
+    // Caso real 16-dic-2026: otra entrega de la franquicia. Y la traducción a romaji.
+    [InlineData("Code Geass: Star Chaser Aspal anuncia un estreno en cuatro partes", "Code Geass: Rozé of the Recapture", "Code Geass: Star Chaser Aspal")]
+    [InlineData("The Dangers in My Heart ya tiene fecha para su temporada 3", "Boku no Kokoro no Yabai Yatsu", "The Dangers in My Heart")]
+    public void HeadlineVideoSearch_RestoresTheWorkTheAiReplaced(string title, string aiWork, string expected)
+    {
+        var search = AnimeNewsPublisherService.HeadlineVideoSearch(title, aiWork, NewsVideoKind.Trailer);
+
+        Assert.Equal((expected, $"{expected} tráiler oficial español latino"), search);
+    }
+
+    [Theory]
+    [InlineData("Code Geass: Star Chaser Aspal revela nuevo tráiler", "Code Geass: Star Chaser Aspal", NewsVideoKind.Trailer)]
+    [InlineData("Murciélago llega en enero", "MURCIELAGO", NewsVideoKind.Trailer)]
+    // En los temas la obra es el artista: no tiene por qué estar en el titular.
+    [InlineData("Hirayasumi revela su opening", "Gen Hoshino", NewsVideoKind.ThemeSong)]
+    [InlineData("Frieren estrena tráiler", null, NewsVideoKind.Trailer)]
+    // Lo que va antes del verbo es la empresa, no la obra.
+    [InlineData("Sega estrena el corto de Sonic por su 35.º aniversario", "Sonic the Hedgehog: Memories and Beyond", NewsVideoKind.Short)]
+    // Titular que no empieza por la obra: no hay nombre confiable para imponer.
+    [InlineData("Anuncian la adaptación al anime de Ultimate Exorcist Kiyoshi", "Kyukyoku Taimashi Kiyoshi", NewsVideoKind.Trailer)]
+    public void HeadlineVideoSearch_LeavesTheAiAloneWhenItRespectedTheHeadline(
+        string title, string? aiWork, NewsVideoKind kind)
+        => Assert.Null(AnimeNewsPublisherService.HeadlineVideoSearch(title, aiWork, kind));
+
+    [Theory]
     // Titulares sin video que buscar → null (queda el slideshow)
     [InlineData("Sword Art Online anuncia una nueva novela sobre Kirito y Asuna")]
     [InlineData("Fallece reconocido animador del estudio Ghibli")]

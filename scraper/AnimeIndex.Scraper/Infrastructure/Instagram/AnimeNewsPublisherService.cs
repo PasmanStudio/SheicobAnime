@@ -27,7 +27,7 @@ namespace AnimeIndex.Scraper.Infrastructure.Instagram;
 ///
 /// Errors are caught per-item so a failure on one doesn't block the rest.
 /// </summary>
-public class AnimeNewsPublisherService(
+public partial class AnimeNewsPublisherService(
     AppDbContext db,
     InstagramSettings igSettings,
     AnimeNewsSettings newsSettings,
@@ -1262,8 +1262,10 @@ public class AnimeNewsPublisherService(
                     "\"tema\" si presenta un opening, ending, tema musical o video musical (MV); " +
                     "\"corto\" si presenta un corto animado, video especial o de aniversario. " +
                     "NO corresponde para novelas o manga sin anime confirmado, figuras, eventos, rankings, " +
-                    "fallecimientos ni polémicas. \"obra\": el nombre EXACTO de la obra tal como aparecería " +
-                    "en el título del upload oficial de YouTube, en romaji/inglés (para \"tema\" SIEMPRE el " +
+                    "fallecimientos ni polémicas. \"obra\": el nombre de la obra COPIADO LITERAL del titular, " +
+                    "completo y con su subtítulo. NO lo traduzcas, NO lo pases a romaji y NO lo cambies por " +
+                    "otra entrega de la misma franquicia aunque la conozcas más: si el titular dice " +
+                    "\"Code Geass: Star Chaser Aspal\", la obra es exactamente esa (para \"tema\" SIEMPRE el " +
                     "ARTISTA: el upload oficial de un MV/opening lleva al artista y la canción, no a la " +
                     "serie) — se usa para verificar que el video encontrado sea de ESA obra y no de otra. " +
                     "La query: para \"trailer\", la obra + \"tráiler oficial español latino\" (la audiencia " +
@@ -1312,6 +1314,16 @@ public class AnimeNewsPublisherService(
                         subject = o.GetString();
                     if (doc.RootElement.TryGetProperty("tipo", out var tipo))
                         kind = ParseVideoKind(tipo.GetString());
+
+                    // El prompt lo pide, pero el nombre se verifica igual: buscar
+                    // otra obra termina sin video o, peor, con el tráiler equivocado.
+                    if (HeadlineVideoSearch(item.Title, subject, kind) is { } own)
+                    {
+                        logger.LogInformation(
+                            "AnimeNews: la IA cambió la obra del titular (\"{Subject}\") — se busca \"{Work}\"",
+                            subject, own.Work);
+                        (subject, query) = own;
+                    }
                 }
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
@@ -1596,6 +1608,88 @@ public class AnimeNewsPublisherService(
             ? ($"{obra} tráiler oficial español latino", NewsVideoKind.Trailer)
             : null;
     }
+
+    /// <summary>
+    /// Si la "obra" que devolvió la IA tiene palabras que NO están en el titular,
+    /// devuelve la obra del titular y su query; null si la IA la respetó. Caso
+    /// real 16-dic-2026: "Code Geass: Star Chaser Aspal anuncia…" se buscó como
+    /// "Code Geass: Rozé of the Recapture" y la corrida terminó sin publicar.
+    /// No aplica a temas: ahí la obra es el ARTISTA, que puede no estar en el
+    /// titular. Público estático para tests.
+    /// </summary>
+    public static (string Work, string Query)? HeadlineVideoSearch(
+        string title, string? aiWork, NewsVideoKind kind)
+    {
+        if (kind == NewsVideoKind.ThemeSong || string.IsNullOrWhiteSpace(aiWork)) return null;
+
+        var inTitle = NormalizedWords(title);
+        var fromAi = NormalizedWords(aiWork);
+        if (fromAi.IsSubsetOf(inTitle)) return null;
+
+        if (WorkNameFromTitle(title) is not { } work) return null;
+
+        // "Sega estrena el corto de Sonic…": lo que va antes del verbo es la
+        // empresa y la obra de la IA sale del resto del titular → vale la suya.
+        if (fromAi.Overlaps(inTitle) && !fromAi.Overlaps(NormalizedWords(work))) return null;
+
+        return (work, kind == NewsVideoKind.Short
+            ? $"{work} special movie"
+            : $"{work} tráiler oficial español latino");
+    }
+
+    private static HashSet<string> NormalizedWords(string text) =>
+        TrailerDownloadService.SignificantWords(text)
+            .Select(TrailerDownloadService.Normalize).ToHashSet(StringComparer.Ordinal);
+
+    /// <summary>
+    /// El nombre de la obra tal como está escrito en el titular: lo que va antes
+    /// del verbo de la noticia, sin "El anime de…" ni "[Latinoamérica]". Null si
+    /// el titular no tiene esa forma ("Anuncian la adaptación de…").
+    /// SubjectFromTitle arrastra palabras de la noticia ("Code Geass Star Chaser
+    /// Aspal cuatro partes incorporaciones") y YouTube devuelve 0 resultados.
+    /// Público estático para tests.
+    /// </summary>
+    public static string? WorkNameFromTitle(string title)
+    {
+        var text = RegionTagRegex().Replace(title, string.Empty);
+        var verb = HeadlineVerbRegex().Match(text);
+        if (!verb.Success) return null;
+
+        var name = text[..verb.Index];
+        // "Las villanas toman el control: El anime Dual Shadow Precure revela…"
+        var intro = WorkIntroRegex().Matches(name).LastOrDefault();
+        if (intro is not null) name = name[(intro.Index + intro.Length)..];
+        name = QuoteCharsRegex().Replace(name, string.Empty).Trim(' ', ',', ':', '-', '–', '—');
+
+        var words = TrailerDownloadService.SignificantWords(name).Count;
+        return words is > 0 and <= MaxWorkNameWords ? name : null;
+    }
+
+    // Más largo que esto no es un nombre sino media noticia.
+    private const int MaxWorkNameWords = 12;
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"^\s*(?:\[[^\]]*\]\s*)+")]
+    private static partial System.Text.RegularExpressions.Regex RegionTagRegex();
+
+    [System.Text.RegularExpressions.GeneratedRegex("[\"“”«»]")]
+    private static partial System.Text.RegularExpressions.Regex QuoteCharsRegex();
+
+    // Primer verbo de noticia, con los auxiliares que lo preceden ("ya", "se").
+    [System.Text.RegularExpressions.GeneratedRegex(
+        @"(?<=\S)\s+(?:(?:ya|se|no|también)\s+)*(?:anunci(?:a|an|ó)|estren(?:a|an|ó|ará|arán)|revel(?:a|an|ó)|" +
+        @"confirm(?:a|an|ó)|present(?:a|an|ó)|muestran?|lanz(?:a|an|ó|ará)|compart(?:e|en|ió)|public(?:a|an|ó)|" +
+        @"celebran?|regresan?|vuelven?|llegan?|llegar(?:á|án)|tiene|tienen|tendr(?:á|án)|contar(?:á|án)|" +
+        @"recib(?:e|en|irá)|adelantan?|detallan?|suman?|fijan?|inician?|será|serán|está|están)(?=\s)",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex HeadlineVerbRegex();
+
+    // Lo que presenta a la obra sin ser parte de su nombre.
+    [System.Text.RegularExpressions.GeneratedRegex(
+        @"(?:^\s*|:\s+)(?:(?:el|la|los|las)\s+)?(?:(?:nuev[oa]|primer[oa]?|segunda|tercera|cuarta)\s+)?" +
+        @"(?:anime|película|obra de teatro|temporada(?:\s+\d+)?|parte|serie|adaptación|live[- ]action)(?:\s+(?:live[- ]action|animada|al anime))*" +
+        @"\s+(?:de\s+)?",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase)]
+    private static partial System.Text.RegularExpressions.Regex WorkIntroRegex();
 
     // Listas de detección de HeuristicVideoQuery. Se comparan contra `t`, que
     // sale de Normalize() (minúsculas SIN diacríticos), así que se normalizan
