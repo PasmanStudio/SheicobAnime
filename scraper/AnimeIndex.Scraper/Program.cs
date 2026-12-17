@@ -269,7 +269,9 @@ if (args.Contains("--youtube"))
                     wordsPerMinute: voiceRef is not null ? 200 : 150,
                     comments: comments,
                     // --guide youtube/GUIA_VIDEO.md: reglas aprendidas revisando videos.
-                    guide: TextOrFile(YtArg(args, "--guide")));
+                    guide: TextOrFile(YtArg(args, "--guide")),
+                    // --brief youtube/briefs/<tema>.md: enfoque, datos y lo que discute la gente.
+                    brief: TextOrFile(YtArg(args, "--brief")));
         }
         if (clipUrl is not null)
             found = (found ?? new AnimeIndex.Scraper.Infrastructure.YouTube.VideoResearch(topic ?? anime ?? "", [], null, null))

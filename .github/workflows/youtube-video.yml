@@ -35,6 +35,13 @@ on:
         description: 'Solo la voz de plan_file, cifrada para el render local (youtube/voice/render-local.asc)'
         type: boolean
         default: false
+      brief:
+        description: 'Brief del tema: youtube/briefs/<tema>.md (datos, preguntas y teorías de la gente)'
+        required: false
+      script_only:
+        description: 'Solo el guion (artifact plan), sin voz ni video: para pulirlo'
+        type: boolean
+        default: false
       upload:
         description: 'Subir el video al canal de YouTube'
         type: boolean
@@ -92,6 +99,7 @@ jobs:
         env:
           IN_TOPIC: ${{ inputs.topic }}
           IN_VOICE_ONLY: ${{ inputs.voice_only }}
+          IN_BRIEF: ${{ inputs.brief }}
           IN_ANIME: ${{ inputs.anime }}
           IN_MINUTES: ${{ inputs.minutes }}
           IN_RUNNERS: ${{ inputs.runners }}
@@ -111,6 +119,8 @@ jobs:
               "ANIME": val("anime", "IN_ANIME", "Frieren"),
               "MINUTES": val("minutes", "IN_MINUTES", "10"),
               "RUNNERS": val("runners", "IN_RUNNERS", "3"),
+              # Brief: enfoque, datos verificados y lo que pregunta y discute la gente.
+              "BRIEF": val("brief", "IN_BRIEF"),
               "IG_MEDIA": str(req.get("igMediaId", "")),
               "CLIP": str(req.get("clip", "")),
               # Catálogo de planos de la serie (slug): el director elige las tomas con él.
@@ -171,6 +181,11 @@ jobs:
           extra=()
           while IFS= read -r url; do [ -n "$url" ] && extra+=(--source "$url"); done < "$RUNNER_TEMP/sources.txt"
           [ -f "$RUNNER_TEMP/plan/comments.json" ] && extra+=(--comments "$RUNNER_TEMP/plan/comments.json")
+          if [ -n "$BRIEF" ]; then
+            case "$BRIEF" in youtube/briefs/*.md) ;; *) echo "brief inválido: $BRIEF"; exit 1;; esac
+            [ -f "$BRIEF" ] || { echo "no existe $BRIEF"; exit 1; }
+            extra+=(--brief "$GITHUB_WORKSPACE/$BRIEF")
+          fi
           # Con catálogo, el director elige el plano de cada frase (queda en plan.json).
           [ -n "${CATALOG_DIR:-}" ] && extra+=(--catalog "$CATALOG_DIR")
           dotnet run --project scraper/AnimeIndex.Scraper -c Release -- --youtube --plan-only \
@@ -204,6 +219,7 @@ jobs:
 
   voice:
     needs: plan
+    if: ${{ !inputs.script_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 300
     strategy:
@@ -280,7 +296,7 @@ jobs:
   # revisar la pronunciación. Corre en paralelo con la voz; no frena el video.
   terms:
     needs: plan
-    if: ${{ !inputs.voice_only }}
+    if: ${{ !inputs.voice_only && !inputs.script_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

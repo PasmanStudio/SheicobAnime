@@ -36,7 +36,7 @@ public sealed class VideoScriptService(GeminiClient gemini, ILogger<VideoScriptS
     public async Task<VideoPlan> WriteAsync(
         VideoResearch research, int minutes, bool hasKeyArt, CancellationToken ct,
         string? styleExample = null, int wordsPerMinute = WordsPerMinute,
-        IReadOnlyList<string>? comments = null, string? guide = null)
+        IReadOnlyList<string>? comments = null, string? guide = null, string? brief = null)
     {
         // youtube/GUIA_VIDEO.md: lo aprendido revisando videos (qué mostrar cuando se
         // nombra algo, etc.). Va a las dos llamadas; crece con cada revisión.
@@ -53,6 +53,14 @@ public sealed class VideoScriptService(GeminiClient gemini, ILogger<VideoScriptS
             Usa sus dudas, teorías y opiniones para elegir qué explicar y responde las preguntas
             que se repiten, sin citar usuarios ni copiar comentarios textuales:
             {{string.Join("\n", comments.Take(60).Select(c => "- " + c.Replace('\n', ' ')))}}
+            """;
+        // youtube/briefs/<tema>.md: enfoque, datos verificados y lo que la gente pregunta,
+        // teoriza y discute en foros. Se arma a mano (o con Claude) antes de pedir el guion.
+        var briefBlock = string.IsNullOrWhiteSpace(brief) ? "" : $$"""
+
+            BRIEF DEL VIDEO (manda sobre la estructura general). Sus datos verificados valen como
+            fuente; las teorías de la gente son opiniones, no datos:
+            {{brief.Trim()}}
             """;
         var style = string.IsNullOrWhiteSpace(styleExample) ? "" : $$"""
 
@@ -81,34 +89,57 @@ public sealed class VideoScriptService(GeminiClient gemini, ILogger<VideoScriptS
             (ni una menos: un guion corto da un video corto). Si las fuentes no alcanzan para tanto,
             profundiza en el análisis, el contexto de la serie y lo que comenta el público, sin inventar datos.
 
-            Estructura: un gancho de 2 o 3 frases que haga quedarse a quien mira, el desarrollo
-            en orden lógico (contexto, historia, datos curiosos, por qué importa, y una teoría o
-            análisis propio cuando las fuentes den pie) y un cierre.
-            El CIERRE termina con una idea fuerte sobre el tema o con una pregunta concreta para
-            que la gente comente (por ejemplo "¿crees que X va a pasar?"), y ahí se corta: la
-            última frase del video es esa idea o esa pregunta. PROHIBIDO pedir like, suscripción,
-            campanita o compartir, y nombrar el canal: de eso se encarga la pantalla final de YouTube.
+            PREGUNTA GUÍA: antes de escribir, elige UNA pregunta que el video responde recién al final
+            y ponla en "question". Nace de algo raro o contradictorio de las fuentes, o de lo que la
+            gente discute, nunca de la noticia en sí. Ejemplo: "¿quién escribió la carta, si no es la
+            letra de su madre?". Lo que no ayude a responderla, se corta.
+
+            BLOQUES, en este orden. Cada uno tiene su cantidad de palabras: cúmplela.
+            {{Outline(words)}}
+
+            CÓMO SE CUENTA:
+            - Entre un bloque y el siguiente tiene que caber "pero" o "por eso". Si solo cabe "además", reordena.
+            - Cada bloque termina abriendo la duda que responde el siguiente ("opens").
+            - Un personaje entra con quién es, qué quiere y qué le cuesta. Si no alcanza para eso, no lo nombres.
+            - Las reglas del mundo se explican con lo que le pasó a alguien, no con una lista.
+            - Fechas, premios, estudio y equipo: como mucho tres frases en todo el video.
+            - Mezcla frases largas con otras de tres a seis palabras. Háblale a quien mira ("piénsalo un segundo").
+            - PROHIBIDO el relleno: "tan X como Y" de adorno, "complica el panorama", "deja cicatrices
+              imborrables", "rostros desconocidos", "vale la pena recordar", "una joya", "nos ha volado la
+              cabeza", "¿quién no recuerda...?". Prueba: si la frase sirve igual para otro anime, bórrala
+              o ponle el dato concreto.
+            - Violencia con sobriedad, sin detalle gráfico. Nada sexual.
+
+            LO QUE PIENSA LA GENTE (si el brief o los comentarios lo traen):
+            - Las preguntas que más se repiten se responden en el bloque donde surgen, no en una sección aparte.
+            - Presenta de dos a cuatro teorías de los fans como opciones que compiten. De cada una di qué la
+              apoya y qué la debilita, y al final elige una y explica por qué con pistas que YA salieron.
+            - Atribúyelas en general y sin exagerar: "hay fans que creen", "en foros japoneses se repite".
+              Sin nombres de usuario ni frases copiadas. Solo di "ustedes" si los comentarios son del reel propio.
+            - Una teoría NUNCA se cuenta como hecho: avisa que no está confirmada. Si un dato del brief la
+              desmiente, dilo. Lo que la gente entiende mal, acláralo con respeto.
+            - Lo que el brief marca como "dejar afuera" (spoilers, polémicas) no se menciona ni se insinúa.
+
+            El CIERRE termina con una idea fuerte sobre el tema o con una pregunta concreta que divida
+            opiniones, si puede ser con las opciones a la vista ("¿A, B o alguien que todavía no conocemos?"),
+            y ahí se corta: la última frase del video es esa idea o esa pregunta. PROHIBIDO pedir like,
+            suscripción, campanita o compartir, y nombrar el canal: de eso se encarga la pantalla final.
             {{style}}
             {{audience}}
+            {{briefBlock}}
 
-            Devuelve exactamente este JSON:
+            Devuelve exactamente este JSON, con todas las claves en cada elemento:
             {
+              "question": "la pregunta guía",
               "facts": [ { "fact": "dato verificado", "source": 1 } ],
-              "script": [ { "section": "gancho|contexto|...|cierre", "narration": "texto a leer" } ]
+              "script": [ { "section": "gancho|contexto|...|cierre", "narration": "texto a leer", "opens": "duda que deja abierta" } ]
             }
 
             FUENTES:
             {{sources}}
             """;
 
-        var script = await gemini.GenerateDetailedAsync(scriptSystem + guideBlock, scriptPrompt, useWebSearch: false, ct: ct);
-        var scriptJson = GeminiClient.ExtractJsonObject(script.Text);
-        using (var doc = JsonDocument.Parse(scriptJson))
-        {
-            var narration = doc.RootElement.GetProperty("script").EnumerateArray()
-                .Sum(s => (s.GetProperty("narration").GetString() ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Length);
-            logger.LogInformation("Guion ({Model}): {Words} palabras (objetivo {Target})", script.Model, narration, words);
-        }
+        var scriptJson = await WriteScriptAsync(scriptSystem + guideBlock, scriptPrompt, words, ct);
 
         // ── 2. Storyboard + metadatos ────────────────────────────────────────
         var keyArtRule = hasKeyArt
@@ -210,6 +241,98 @@ public sealed class VideoScriptService(GeminiClient gemini, ILogger<VideoScriptS
             ShotTiming.FindAnchor(s.Narration, new double[ShotTiming.Tokens(s.Narration).Count], sh.At) is null));
         logger.LogInformation("Tomas ancladas: {Shots} ({Lost} con palabras que no están en la narración)", shots, lost);
         return plan;
+    }
+
+    /// <summary>Bloques del guion y qué parte del total de palabras lleva cada uno (suman 100).</summary>
+    private static readonly (string Section, int Percent, string What)[] Blocks =
+    [
+        ("gancho", 7, "la contradicción en las dos primeras frases, con un hecho concreto. Sin saludo ni \"en este video\". Si hay spoilers, avisa de qué"),
+        ("regla", 11, "lo mínimo del mundo para entender qué está en juego"),
+        ("pista", 14, "de dónde nace la pregunta guía"),
+        ("giro", 16, "uno o dos datos que cambian cómo se entiende lo anterior"),
+        ("precio", 19, "qué perdió cada personaje para llegar hasta acá"),
+        ("detalle", 8, "algo que casi nadie notó y que va a servir para la teoría"),
+        ("teorías", 15, "las teorías de la gente, una contra otra, y la del canal"),
+        ("novedad", 6, "la película, temporada o video que motiva el tema"),
+        ("cierre", 4, "una idea fuerte y la pregunta para comentar"),
+    ];
+
+    /// <summary>Los bloques con su cantidad de palabras, para el prompt. Público para tests.</summary>
+    public static string Outline(int words) => string.Join("\n", Blocks.Select((b, i) =>
+        $"{i + 1}. {b.Section} (~{words * b.Percent / 100} palabras): {b.What}."));
+
+    /// <summary>
+    /// Pide el guion y lo controla: JSON con narración en todos los bloques, y al menos
+    /// el 95 % de las palabras. Si falta algo, lo pide de nuevo con el borrador a la vista.
+    /// (16-dic-2026: una corrida vino sin "narration" y tiró el job; la siguiente trajo
+    /// 830 palabras de 1.600 y nadie la frenó.)
+    /// </summary>
+    private async Task<string> WriteScriptAsync(string system, string prompt, int words, CancellationToken ct)
+    {
+        const int attempts = 3;
+        string? best = null;
+        var bestWords = 0;
+        var ask = prompt;
+        for (var i = 1; i <= attempts; i++)
+        {
+            var answer = await gemini.GenerateDetailedAsync(system, ask, useWebSearch: false, ct: ct);
+            string? json = null;
+            int? count = null;
+            try
+            {
+                json = GeminiClient.ExtractJsonObject(answer.Text);
+                count = NarrationWords(json);
+            }
+            catch (Exception ex) when (ex is JsonException or FormatException or InvalidOperationException)
+            {
+                logger.LogWarning("Guion: la respuesta no es JSON válido ({Error})", ex.Message);
+            }
+
+            if (count is null)
+            {
+                logger.LogWarning("Guion ({Model}), intento {I}: falta \"narration\" en algún bloque", answer.Model, i);
+                continue;
+            }
+
+            logger.LogInformation("Guion ({Model}), intento {I}: {Words} palabras (objetivo {Target})",
+                answer.Model, i, count, words);
+            if (count > bestWords) (best, bestWords) = (json, count.Value);
+            if (bestWords >= words * 95 / 100) return best!;
+
+            ask = $$"""
+                {{prompt}}
+
+                BORRADOR ANTERIOR: tiene {{bestWords}} palabras y hacen falta {{words}}. Devuelve el guion
+                COMPLETO otra vez, en el mismo JSON, ampliando los bloques que quedaron por debajo de su
+                cantidad. Amplía con hechos de las fuentes, escenas contadas y teorías del brief:
+                nada de relleno ni de repetir lo ya dicho.
+                {{best}}
+                """;
+        }
+
+        if (best is null)
+            throw new InvalidOperationException($"Gemini no devolvió un guion usable en {attempts} intentos.");
+        logger.LogWarning("El guion quedó corto: {Words} de {Target} palabras", bestWords, words);
+        return best;
+    }
+
+    /// <summary>Palabras de la narración; null si algún bloque vino sin texto. Público para tests.</summary>
+    public static int? NarrationWords(string scriptJson)
+    {
+        using var doc = JsonDocument.Parse(scriptJson);
+        if (!doc.RootElement.TryGetProperty("script", out var script)
+            || script.ValueKind != JsonValueKind.Array || script.GetArrayLength() == 0)
+            return null;
+        var total = 0;
+        foreach (var block in script.EnumerateArray())
+        {
+            if (block.ValueKind != JsonValueKind.Object
+                || !block.TryGetProperty("narration", out var n) || n.ValueKind != JsonValueKind.String
+                || string.IsNullOrWhiteSpace(n.GetString()))
+                return null;
+            total += n.GetString()!.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
+        }
+        return total;
     }
 
     /// <summary>

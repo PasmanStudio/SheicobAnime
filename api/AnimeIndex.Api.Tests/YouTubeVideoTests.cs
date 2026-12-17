@@ -194,6 +194,26 @@ public class YouTubeVideoTests
     public void JapaneseRespeller_FollowsSpanishPhoneticRules(string romaji, string expected) =>
         Assert.Equal(expected, JapaneseRespeller.Respell(romaji));
 
+    [Theory]
+    [InlineData("""{ "script": [ { "section": "gancho", "narration": "Hola a todos" }, { "section": "cierre", "narration": "¿Quién fue?" } ] }""", 5)]
+    [InlineData("""{ "script": [ { "section": "gancho", "narration": "Hola" }, { "section": "cierre" } ] }""", null)] // corrida 49946850918
+    [InlineData("""{ "script": [ { "section": "gancho", "narration": "  " } ] }""", null)]
+    [InlineData("""{ "script": [] }""", null)]
+    [InlineData("""{ "facts": [] }""", null)]
+    public void NarrationWords_CountsOnlyACompleteScript(string json, int? expected) =>
+        Assert.Equal(expected, VideoScriptService.NarrationWords(json));
+
+    [Fact]
+    public void Outline_SharesAllTheWordsBetweenTheBlocks()
+    {
+        var outline = VideoScriptService.Outline(2000);
+
+        var total = System.Text.RegularExpressions.Regex.Matches(outline, @"~(\d+) palabras").Sum(m => int.Parse(m.Groups[1].Value));
+        Assert.Equal(2000, total);
+        Assert.StartsWith("1. gancho", outline);
+        Assert.EndsWith("comentar.", outline);
+    }
+
     [Fact]
     public void PronunciationsFrom_RespellsJapaneseByRulesAndKeepsGeminiForEnglish()
     {
