@@ -24,6 +24,21 @@ MyAnimeList, blogs en inglés y japonés, y reseñas japonesas de la película.
 - Awakening Mystery se estrenó en Japón el 23 de octubre de 2026, dura 71 minutos y es la primera de una serie de películas. No decir trilogía. La segunda está en producción. HIDIVE la saca fuera de Japón en 2027. Sin fecha para Latinoamérica.
 - Hail Hex es un escuadrón liderado por Srajo, otra Silbato Blanco. Lo integran, entre otros, los gemelos Sherumi y Menae, con silbatos que no están en el reglamento.
 
+## Cuidado con estos datos
+- A Riko se le envenena la mano en la cuarta capa. Casi muere, pero NO pierde el brazo: le queda lastimado. La salva Nanachi.
+- Reg sí pierde un brazo en la base de Bondrewd, en la quinta capa, y no lo recupera.
+- Bondrewd es tranquilo y amable, por eso asusta. No es un loco a los gritos.
+- El padre de Riko murió en el Abismo. No decir cuándo ni en qué expedición.
+- Prushka quería irse de aventura con Riko. Contar que se convirtió en su silbato, sin describir cómo.
+- Ozen ya estaba en la segunda capa cuando habla con Riko. La tumba y las flores están en la cuarta.
+
+## Orden de las pistas
+1. En "pista": la carta apareció en un campo de flores, junto a una tumba vacía. Pedir que se recuerde el campo de flores, sin decir por qué.
+2. En "giro": el tiempo, y después la caja: lo que revive ahí adentro tiende a ir hacia abajo.
+3. En "detalle": el nombre de Reg, que ya usaban Faputa y Lyza. Dejar la pregunta abierta.
+4. Recién en "teorías": el recuerdo de Reg despidiéndose de Lyza en ese mismo campo de flores. Es el dato que cierra todo, no adelantarlo.
+5. Última frase antes de la película: que Lyza siga viva, pero ya no sea la misma, y la carta sea un anzuelo.
+
 ## Lo que la gente pregunta
 - ¿Por qué alguien bajaría a un lugar así? (quien no vio la serie)
 - ¿Cómo pasa el tiempo en el Abismo? (la duda más votada)

@@ -78,3 +78,10 @@ comentarios de YouTube, foros, wikis de teorías y blogs, también en japonés.
 La voz dice unas 194 palabras por minuto (medido en el video de Edgerunners 2:
 1.830 palabras, 9:42). Nueve minutos son 1.750 palabras; se apunta a 1.900 o más.
 Se llega con escenas contadas y teorías, nunca con relleno.
+
+## 7. Tranquilo, no solemne
+
+El canal cuenta como un amigo que sabe mucho. «Riko se despide y baja» pesa más que
+«Riko se lanza a un descenso despiadado». La tensión la pone el dato y la pregunta
+que deja, no los adjetivos (Made in Abyss, 17-dic-2026: el borrador decía «herida
+colosal» y «cobro despiadado»; gustó la versión que lo decía simple).

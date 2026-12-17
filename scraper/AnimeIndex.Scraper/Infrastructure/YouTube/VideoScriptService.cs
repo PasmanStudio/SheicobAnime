@@ -97,11 +97,34 @@ public sealed class VideoScriptService(GeminiClient gemini, ILogger<VideoScriptS
             {{Outline(words)}}
 
             CÓMO SE CUENTA:
-            - CUENTA, no resumas. Cada hecho importante ocupa un párrafo: qué pasa, por qué importa y
-              qué duda deja. Así NO: "David pierde a su madre y se vuelve mercenario." Así SÍ: "David
-              tiene una sola persona en el mundo, su madre, y ella trabaja hasta agotarse para pagarle
-              un colegio donde nadie lo quiere. Un día, en la autopista, la pierde. ¿Y qué hace un chico
-              que ya no tiene nada que cuidar? Se pone en la espalda un implante que mataría a cualquiera."
+            - CUENTA, no resumas: qué pasa, por qué importa y qué duda deja.
+            - TONO: un amigo que sabe mucho y lo cuenta tranquilo. La tensión la pone el dato, no el
+              adjetivo. Como mucho un adjetivo fuerte por párrafo, y verbos simples: "dice", "encuentra",
+              "baja", no "revela", "desata", "arrebata", "destroza".
+            - Nada de metáforas solemnes ("una herida colosal", "un cobro despiadado", "devorado por la
+              oscuridad") ni absolutos de adorno ("por completo", "absolutamente", "jamás", "único").
+            - Una idea por frase. Casi ninguna pasa de 20 palabras. Después de una larga, una muy corta.
+            - Las pistas se dejan caer sin explicarlas y se cobran en "teorías". Si una pista ya se
+              interpretó antes, la teoría no sorprende: muestra el hecho, hazlo notar y sigue.
+            - Solo hechos del brief o de las fuentes. Si no recuerdas bien quién, cuándo o qué parte del
+              cuerpo, cuéntalo más general. Una frase sin dato es mejor que un dato inventado.
+
+            EJEMPLO DEL TONO (otra serie: copia cómo suena, no lo que dice):
+            <ejemplo>
+            David tiene una sola persona en el mundo: su madre. Ella trabaja turnos dobles para pagarle un
+            colegio donde nadie lo quiere. Él lo sabe, y por eso aguanta. Hasta que un día, volviendo a casa,
+            hay un tiroteo en la autopista.
+
+            Ella no estaba en ningún bando. Solo pasaba por ahí.
+
+            Y aquí hay un detalle que casi nadie mira. Entre las cosas de su madre, David encuentra un
+            implante militar. ¿Qué hacía una paramédica con algo así? Guárdate esa pregunta, porque la serie
+            tarda en contestarla. Él no pregunta. Se lo pone en la espalda.
+
+            Puedes pensar que es valentía. Yo creo que es otra cosa. Cuando ya no te queda nadie a quien
+            cuidar, el miedo deja de servir para algo.
+            </ejemplo>
+
             - Entre un bloque y el siguiente tiene que caber "pero" o "por eso". Si solo cabe "además", reordena.
             - Cada bloque termina abriendo la duda que responde el siguiente ("opens").
             - Un personaje entra con quién es, qué quiere y qué le cuesta. Si no alcanza para eso, no lo nombres.
@@ -149,7 +172,12 @@ public sealed class VideoScriptService(GeminiClient gemini, ILogger<VideoScriptS
             """;
 
         var scriptJson = await WriteScriptAsync(scriptSystem + guideBlock, scriptPrompt, words, ct);
-        if (briefBlock.Length > 0) scriptJson = await FactCheckAsync(scriptJson, briefBlock, ct);
+        if (briefBlock.Length > 0) 
+        {
+            // Primero el estilo y al final los datos: lo último que se toca tiene que ser verdad.
+            scriptJson = await ReviseAsync("estilo", StyleReview, scriptJson, briefBlock, ct);
+            scriptJson = await ReviseAsync("datos", FactReview, scriptJson, briefBlock + "\n\nFUENTES:\n" + sources, ct);
+        }
         var scriptWords = NarrationWords(scriptJson) ?? 0;
 
         // ── 2. Storyboard + metadatos ────────────────────────────────────────
@@ -392,38 +420,58 @@ public sealed class VideoScriptService(GeminiClient gemini, ILogger<VideoScriptS
         Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
+    private const string StyleReview = """
+        Eres editor de guiones de YouTube. Busca en el GUION, de principio a fin:
+        - frases infladas: adjetivos dramáticos amontonados, metáforas solemnes, absolutos de adorno;
+        - muletillas o fórmulas que aparecen más de una vez (deja la primera, cambia las otras);
+        - un hecho contado dos veces (la segunda queda como una mención de pocas palabras);
+        - frases de más de 25 palabras que se entienden mejor partidas en dos o tres;
+        - pistas explicadas antes del bloque "teorías": deja el hecho y quita la interpretación;
+        - explicaciones sobre quién habla ("la postura del canal", "en este recorrido"): di "yo creo".
+        Son las frases que un narrador cercano y tranquilo no diría así. Corrige entre 15 y 40.
+        """;
+
+    private const string FactReview = """
+        Eres verificador de datos. Contrasta CADA afirmación del GUION sobre la historia o la producción
+        con el BRIEF y las FUENTES (si no coinciden, vale el brief). Busca:
+        - datos que los contradicen, o quién hizo qué al revés;
+        - datos que no aparecen en ninguno de los dos: quítalos o cuéntalo más general;
+        - teorías contadas como hechos;
+        - temas marcados para dejar afuera;
+        - género asignado a quien no lo tiene;
+        - violencia gráfica: cuenta lo mismo con sobriedad.
+        La corrección NUNCA agrega un dato nuevo ni cambia lo que le pasó a un personaje.
+        """;
+
     /// <summary>
-    /// Segunda lectura contra el brief: Gemini cambia datos al contarlos ("Faputa vio cómo
-    /// destruían su aldea", cuando la destruyó ella). Devuelve reemplazos puntuales, no el
-    /// guion entero, para que no lo acorte. Si falla, el guion sigue como estaba.
+    /// Relee el guion con una consigna y devuelve reemplazos puntuales, no el guion entero, para
+    /// que no lo acorte. Si falla, el guion sigue como estaba.
     /// </summary>
-    private async Task<string> FactCheckAsync(string scriptJson, string briefBlock, CancellationToken ct)
+    private async Task<string> ReviseAsync(string name, string task, string scriptJson, string reference, CancellationToken ct)
     {
         try
         {
             var answer = await AskAsync(
-                "Eres verificador de datos. Devuelves JSON y nada más.",
+                task,
                 $$"""
-                Compara el GUION con el BRIEF. Busca solo: datos que contradicen el brief, quién hizo qué,
-                teorías contadas como hechos, temas marcados para dejar afuera, género asignado a quien no
-                lo tiene y violencia gráfica (sangre, mutilaciones, cuerpos destrozados: cuenta lo mismo con
-                sobriedad). No corrijas estilo. Para cada error copia en "wrong" la frase EXACTA del guion
-                (completa, letra por letra) y en "right" la frase corregida, con un largo parecido, en
-                español neutro con tuteo. Si está todo bien, "fixes" va vacío.
-                { "fixes": [ { "wrong": "...", "right": "...", "why": "..." } ] }
-                {{briefBlock}}
+                Para cada corrección copia en "wrong" la frase EXACTA del guion (completa, letra por letra,
+                o varias seguidas del mismo bloque) y en "right" cómo queda, en español neutro con tuteo.
+                No acortes el guion: lo que quitas en una frase inflada lo ocupa una idea concreta que ya esté
+                en el brief. Si no hay nada que corregir, "fixes" va vacío. Devuelve JSON y nada más:
+                { "fixes": [ { "wrong": "...", "right": "...", "why": "en pocas palabras" } ] }
+                {{reference}}
 
                 GUION:
                 {{scriptJson}}
                 """, ct);
             var (text, applied) = ApplyFixes(scriptJson, GeminiClient.ExtractJsonObject(answer.Text));
-            foreach (var why in applied) logger.LogInformation("Dato corregido: {Why}", why);
-            logger.LogInformation("Verificación contra el brief: {N} correcciones", applied.Count);
+            foreach (var fix in applied) logger.LogInformation("Corrección de {Name}: {Fix}", name, fix);
+            logger.LogInformation("Revisión de {Name}: {N} correcciones, {Words} palabras", name, applied.Count, NarrationWords(text));
             return text;
         }
         catch (Exception ex) when (ex is JsonException or HttpRequestException or InvalidOperationException)
         {
-            logger.LogWarning(ex, "La verificación del guion falló: revisarlo a mano");
+            logger.LogWarning(ex, "La revisión de {Name} falló: leer el guion a mano", name);
             return scriptJson;
         }
     }
