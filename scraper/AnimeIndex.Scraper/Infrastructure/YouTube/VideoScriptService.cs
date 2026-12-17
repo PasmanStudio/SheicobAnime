@@ -239,7 +239,7 @@ public sealed class VideoScriptService(GeminiClient gemini, ILogger<VideoScriptS
             {{scriptJson}}
             """;
 
-        var board = await gemini.GenerateDetailedAsync(boardSystem + guideBlock, boardPrompt, useWebSearch: false, ct: ct);
+        var board = await AskAsync(boardSystem + guideBlock, boardPrompt, ct);
         var boardJson = GeminiClient.ExtractJsonObject(board.Text);
         var plan = VideoPlan.Parse(boardJson);
         plan.Sources = research.Sources.Select(s => s.Url).ToList();
@@ -277,6 +277,26 @@ public sealed class VideoScriptService(GeminiClient gemini, ILogger<VideoScriptS
     /// <summary>Los bloques con su cantidad de palabras, para el prompt. Público para tests.</summary>
     public static string Outline(int words) => string.Join("\n", Blocks.Select((b, i) =>
         $"{i + 1}. {b.Section} (~{words * b.Percent / 100} palabras): {b.What}."));
+
+    /// <summary>
+    /// Una llamada a Gemini que aguanta la saturación: el cliente reintenta un 503 a los pocos
+    /// segundos y no alcanza (corrida 49957614318: se perdió la verificación). Acá se espera más.
+    /// </summary>
+    private async Task<GeminiResult> AskAsync(string system, string prompt, CancellationToken ct)
+    {
+        for (var i = 1; ; i++)
+        {
+            try
+            {
+                return await gemini.GenerateDetailedAsync(system, prompt, useWebSearch: false, ct: ct);
+            }
+            catch (InvalidOperationException ex) when (i < 4 && ex.Message.Contains("(503)", StringComparison.Ordinal))
+            {
+                logger.LogWarning("Gemini saturado (503): espero {S} s y reintento", 30 * i);
+                await Task.Delay(TimeSpan.FromSeconds(30 * i), ct);
+            }
+        }
+    }
 
     /// <summary>Qué bloques se escriben juntos en cada llamada (índices de <see cref="Blocks"/>).</summary>
     private static readonly int[][] Parts = [[0, 1], [2, 3], [4, 5], [6, 7, 8]];
@@ -318,7 +338,7 @@ public sealed class VideoScriptService(GeminiClient gemini, ILogger<VideoScriptS
             var retry = "";
             for (var i = 1; i <= 3 && bestWords < target * 90 / 100; i++)
             {
-                var answer = await gemini.GenerateDetailedAsync(system, ask + retry, useWebSearch: false, ct: ct);
+                var answer = await AskAsync(system, ask + retry, ct);
                 string? json = null;
                 int? count = null;
                 try
@@ -381,12 +401,13 @@ public sealed class VideoScriptService(GeminiClient gemini, ILogger<VideoScriptS
     {
         try
         {
-            var answer = await gemini.GenerateDetailedAsync(
+            var answer = await AskAsync(
                 "Eres verificador de datos. Devuelves JSON y nada más.",
                 $$"""
                 Compara el GUION con el BRIEF. Busca solo: datos que contradicen el brief, quién hizo qué,
-                teorías contadas como hechos, temas marcados para dejar afuera y género asignado a quien no
-                lo tiene. No corrijas estilo. Para cada error copia en "wrong" la frase EXACTA del guion
+                teorías contadas como hechos, temas marcados para dejar afuera, género asignado a quien no
+                lo tiene y violencia gráfica (sangre, mutilaciones, cuerpos destrozados: cuenta lo mismo con
+                sobriedad). No corrijas estilo. Para cada error copia en "wrong" la frase EXACTA del guion
                 (completa, letra por letra) y en "right" la frase corregida, con un largo parecido, en
                 español neutro con tuteo. Si está todo bien, "fixes" va vacío.
                 { "fixes": [ { "wrong": "...", "right": "...", "why": "..." } ] }
@@ -394,7 +415,7 @@ public sealed class VideoScriptService(GeminiClient gemini, ILogger<VideoScriptS
 
                 GUION:
                 {{scriptJson}}
-                """, useWebSearch: false, ct: ct);
+                """, ct);
             var (text, applied) = ApplyFixes(scriptJson, GeminiClient.ExtractJsonObject(answer.Text));
             foreach (var why in applied) logger.LogInformation("Dato corregido: {Why}", why);
             logger.LogInformation("Verificación contra el brief: {N} correcciones", applied.Count);

@@ -74,7 +74,7 @@ env:
 jobs:
   plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     outputs:
       shards: ${{ steps.shards.outputs.list }}
       total: ${{ steps.shards.outputs.total }}
