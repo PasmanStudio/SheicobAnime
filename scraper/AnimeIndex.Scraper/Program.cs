@@ -401,7 +401,11 @@ if (args.Contains("--youtube"))
                 : double.TryParse(YtArg(args, "--music-volume"), System.Globalization.NumberStyles.Float,
                     System.Globalization.CultureInfo.InvariantCulture, out var musicVol)
                     ? Math.Clamp(musicVol, 0, 1) : AnimeIndex.Scraper.Infrastructure.YouTube.VideoMusic.DefaultVolume,
-            Catalog: catalog);
+            Catalog: catalog,
+            // --voice-tempo 0.92: velocidad de la voz clonada (atempo, sin cambiar el tono).
+            // Qwen lee a ~204 palabras/min; para explicar con calma, ~185.
+            VoiceTempo: double.TryParse(YtArg(args, "--voice-tempo"), System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out var tempo) ? Math.Clamp(tempo, 0.8, 1.1) : 1.0);
         await sp.GetRequiredService<AnimeIndex.Scraper.Infrastructure.YouTube.VideoRenderService>()
             .RenderAsync(plan, found, options, ytCts.Token);
     }

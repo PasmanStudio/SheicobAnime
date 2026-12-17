@@ -28,7 +28,8 @@ public sealed record VideoRenderOptions(
     bool RequireWordTimes = false,
     double ShotSeconds = 3.5,
     double MusicVolume = VideoMusic.DefaultVolume,
-    SeriesCatalog? Catalog = null)
+    SeriesCatalog? Catalog = null,
+    double VoiceTempo = 1.0)
 {
     public bool UsesClonedVoice => !string.IsNullOrWhiteSpace(CloneRef);
 }
@@ -73,6 +74,28 @@ public sealed partial class VideoRenderService(
     /// <see cref="TrimVoiceArgs"/> (0,10 + 0,15 s con el aire de la voz). Rellenar con
     /// silencio digital hacía que ese aire se cortara y volviera en cada empalme (clicks).
     public const double SceneGapSeconds = 0;
+
+    /// <summary>
+    /// Pausa después de una escena con la voz clonada, según cómo termina: el párrafo de
+    /// Qwen dejaba 0,15-0,30 s entre frases y sonaba acelerado (17-dic-2026: la grabación
+    /// del usuario pausa 0,44 s después del saludo). Después de una pregunta, más: es el
+    /// momento en que el espectador piensa. Público para tests.
+    /// </summary>
+    public static double PauseAfter(string narration)
+    {
+        var t = narration.TrimEnd().TrimEnd('"', '»', '”', ')');
+        if (t.EndsWith('?')) return 0.75;
+        if (t.EndsWith('.') || t.EndsWith('!') || t.EndsWith('…') || t.EndsWith(':')) return 0.35;
+        return 0;
+    }
+
+    /// <summary>
+    /// Filtro de una escena de la voz clonada: velocidad (atempo no cambia el tono) y un
+    /// fundido de 40 ms en cada borde para que la pausa no corte el aire de la voz. Público para tests.
+    /// </summary>
+    public static string ClonedVoiceFilter(double tempo) =>
+        (Math.Abs(tempo - 1) > 0.001 ? $"atempo={tempo.ToString("0.###", CultureInfo.InvariantCulture)}," : "") +
+        "afade=t=in:d=0.04,areverse,afade=t=in:d=0.04,areverse";
 
     /// <summary>Colchón al final del video, después de la última frase.</summary>
     public const double EndTailSeconds = 1.0;
@@ -160,7 +183,7 @@ public sealed partial class VideoRenderService(
             // hacía sonar "cortado" el cambio de escena.
             var voice = Path.Combine(dir, $"voice_{n}.wav");
             await RunAsync(opt.FfmpegPath, continuous
-                ? ["-y", "-i", rawAudio, "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", voice]
+                ? ["-y", "-i", rawAudio, "-af", ClonedVoiceFilter(opt.VoiceTempo), "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", voice]
                 : TrimVoiceArgs(rawAudio, voice), dir, ct);
             var seconds = await ProbeDurationAsync(opt, voice, ct);
             // Qwen no da tiempos; con Edge, si el glosario cambió el texto, su SRT
@@ -168,7 +191,7 @@ public sealed partial class VideoRenderService(
             if (opt.UsesClonedVoice || speech != scene.Narration)
                 await File.WriteAllTextAsync(srt, EstimateSrt(scene.Narration, seconds), ct);
 
-            var gap = i == plan.Scenes.Count - 1 ? EndTailSeconds : SceneGapSeconds;
+            var gap = i == plan.Scenes.Count - 1 ? EndTailSeconds : continuous ? PauseAfter(scene.Narration) : SceneGapSeconds;
             subtitles.Add((await File.ReadAllTextAsync(srt, ct), TimeSpan.FromSeconds(elapsed)));
             voiceParts.Add(voice);
             gaps.Add(gap);
@@ -213,7 +236,7 @@ public sealed partial class VideoRenderService(
         var popTimes = new List<(PopSpec Pop, int Scene, double At)>(); // carteles encima del metraje
         PopPlanner.ClearBehind(plan);
         var shots = anchored
-            ? await PlanAnchoredAsync(plan, voiceParts, spans, words, popTimes, opt, dir, ct)
+            ? await PlanAnchoredAsync(plan, voiceParts, spans, gaps, words, popTimes, opt, dir, ct)
             : PlanShots(spans, opt.ShotSeconds);
         var shotFiles = new List<string>();
         // De qué fuentes sale el metraje de cada escena, y qué ya se presentó: lo
@@ -1141,7 +1164,7 @@ public sealed partial class VideoRenderService(
     /// segundo, palabras, qué se muestra) para revisar la sincronía sin ver el video.
     /// </summary>
     private async Task<List<VideoShot>> PlanAnchoredAsync(VideoPlan plan, IReadOnlyList<string> voiceParts,
-        IReadOnlyList<double> spans, List<(string Word, double Start, double End)> words, List<(PopSpec Pop, int Scene, double At)> pops,
+        IReadOnlyList<double> spans, IReadOnlyList<double> gaps, List<(string Word, double Start, double End)> words, List<(PopSpec Pop, int Scene, double At)> pops,
         VideoRenderOptions opt, string dir, CancellationToken ct)
     {
         // Lo que la voz LEYÓ (con el glosario aplicado), no la narración: es lo que suena.
@@ -1154,7 +1177,7 @@ public sealed partial class VideoRenderService(
         for (var i = 0; i < plan.Scenes.Count; i++)
         {
             var scene = plan.Scenes[i];
-            var seconds = spans[i] - (i == plan.Scenes.Count - 1 ? EndTailSeconds : SceneGapSeconds);
+            var seconds = spans[i] - gaps[i];
             var starts = ShotTiming.WordStarts(scene.Narration, heard.GetValueOrDefault(voiceParts[i]) ?? [], seconds);
             var list = new List<double?>();
             var from = 0;

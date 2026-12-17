@@ -16,28 +16,22 @@
   ],
   "scenes": [
     {
-      "narration": "Riko bajó a un abismo mortal por una carta atribuida a su madre que decía esperarla en el fondo. El problema es que esa nota no tiene la letra de su madre.",
+      "visual": "keyart",
+      "narration": "Muy, pero muy buen día, Sheicobs. Hoy vamos a meternos en una de las preguntas más raras de Made in Abyss: ¿quién escribió la carta que hizo bajar a Riko?",
+      "shots": [
+        {
+          "at": "Muy, pero muy",
+          "show": "keyart"
+        }
+      ]
+    },
+    {
+      "narration": "Riko bajó al Abismo por una carta de su madre. Decía una sola cosa: te espero en el fondo. El problema es que esa letra no era la de su madre.",
       "visual": "keyart",
       "shots": [
         {
-          "at": "Riko bajó a",
+          "at": "Riko bajó al",
           "show": "character: Riko"
-        },
-        {
-          "at": "por una carta",
-          "show": "scene: close up of a mysterious old handwritten letter on a relic tablet"
-        },
-        {
-          "at": "su madre que",
-          "show": "character: Lyza"
-        },
-        {
-          "at": "El problema es",
-          "show": "scene: young girl looking worriedly at an ancient stone note in dim light"
-        },
-        {
-          "at": "letra de su",
-          "show": "scene: close up of crooked ancient symbols carved onto a dark stone surface"
         }
       ]
     },

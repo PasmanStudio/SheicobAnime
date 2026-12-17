@@ -291,13 +291,17 @@ public sealed class VideoScriptService(GeminiClient gemini, ILogger<VideoScriptS
     /// <summary>Bloques del guion y qué parte del total de palabras lleva cada uno (suman 100).</summary>
     private static readonly (string Section, int Percent, string What)[] Blocks =
     [
-        ("gancho", 7, "la contradicción en las dos primeras frases, con un hecho concreto. Sin saludo ni \"en este video\". Si hay spoilers, avisa de qué"),
+        // 17-dic-2026: el usuario quiere abrir saludando a la comunidad, con su tono
+        // (grabación: «Muy, pero muy muy buen día, Sheicobs. En el día de hoy quería que
+        // exploremos la siguiente teoría sobre este anime»). Sin esto arrancaba "de una".
+        ("saludo", 2, "saluda a la comunidad, los Sheicobs, con calidez y energía tranquila, como «Muy, pero muy buen día, Sheicobs» (cambia la fórmula en cada video: no siempre la misma), y en una frase di de qué van a hablar hoy, sin responderlo. Español neutro, sin voseo"),
+        ("gancho", 6, "la contradicción en dos frases cortas, con un hecho concreto. Sin \"en este video\". Si hay spoilers, avisa de qué"),
         ("regla", 11, "lo mínimo del mundo para entender qué está en juego"),
         ("pista", 14, "de dónde nace la pregunta guía"),
         ("giro", 16, "uno o dos datos que cambian cómo se entiende lo anterior"),
         ("precio", 19, "qué perdió cada personaje para llegar hasta acá"),
         ("detalle", 8, "algo que casi nadie notó y que va a servir para la teoría"),
-        ("teorías", 15, "las teorías de la gente, una contra otra, y la del canal"),
+        ("teorías", 14, "las teorías de la gente, una contra otra, y la del canal"),
         ("novedad", 6, "la película, temporada o video que motiva el tema"),
         ("cierre", 4, "una idea fuerte y la pregunta para comentar"),
     ];
@@ -327,7 +331,7 @@ public sealed class VideoScriptService(GeminiClient gemini, ILogger<VideoScriptS
     }
 
     /// <summary>Qué bloques se escriben juntos en cada llamada (índices de <see cref="Blocks"/>).</summary>
-    private static readonly int[][] Parts = [[0, 1], [2, 3], [4, 5], [6, 7, 8]];
+    private static readonly int[][] Parts = [[0, 1, 2], [3, 4], [5, 6], [7, 8, 9]];
 
     /// <summary>
     /// Escribe el guion por tramos, con lo ya escrito a la vista. En una sola llamada Gemini

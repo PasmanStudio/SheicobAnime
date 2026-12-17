@@ -250,7 +250,8 @@ public class YouTubeVideoTests
 
         var total = System.Text.RegularExpressions.Regex.Matches(outline, @"~(\d+) palabras").Sum(m => int.Parse(m.Groups[1].Value));
         Assert.Equal(2000, total);
-        Assert.StartsWith("1. gancho", outline);
+        Assert.StartsWith("1. saludo", outline);
+        Assert.Contains("2. gancho", outline);
         Assert.EndsWith("comentar.", outline);
     }
 
@@ -487,6 +488,22 @@ public class YouTubeVideoTests
         Assert.Contains("start_threshold=-55dB:start_silence=0.15", filter); // final
         Assert.DoesNotContain("d=0.01", filter); // fundidos de 10 ms → click
         Assert.Equal(0, VideoRenderService.SceneGapSeconds);
+    }
+
+    [Theory]
+    [InlineData("¿Quién llamó a Riko?", 0.75)]
+    [InlineData("Ozen le dijo algo muy distinto.", 0.35)]
+    [InlineData("Decía: «te espero en el fondo».", 0.35)]
+    [InlineData("Y entonces", 0)]
+    public void PauseAfter_GivesQuestionsMoreRoomThanSentences(string narration, double pause) =>
+        Assert.Equal(pause, VideoRenderService.PauseAfter(narration));
+
+    [Fact]
+    public void ClonedVoiceFilter_SlowsWithoutTouchingPitchAndFadesBothEdges()
+    {
+        Assert.StartsWith("atempo=0.92,", VideoRenderService.ClonedVoiceFilter(0.92));
+        Assert.DoesNotContain("atempo", VideoRenderService.ClonedVoiceFilter(1.0));
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(VideoRenderService.ClonedVoiceFilter(1.0), "afade=t=in:d=0.04").Count);
     }
 
     // ── Tomas ancladas a la narración ──────────────────────────────────────
