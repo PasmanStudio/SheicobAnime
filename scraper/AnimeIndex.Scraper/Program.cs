@@ -193,7 +193,10 @@ if (args.Contains("--youtube"))
 
         await using var ytScope = ytBuilder.Build().Services.CreateAsyncScope();
         var sp = ytScope.ServiceProvider;
-        using var ytCts = new CancellationTokenSource(TimeSpan.FromMinutes(60));
+        // --timeout <min>: tope de la corrida entera (60 por defecto). Un video de 10 min
+        // con el montaje dinámico se pasa en local: 30 min de montaje más el mux final.
+        var ytTimeout = int.TryParse(YtArg(args, "--timeout"), out var tm) ? Math.Clamp(tm, 10, 360) : 60;
+        using var ytCts = new CancellationTokenSource(TimeSpan.FromMinutes(ytTimeout));
 
         var topic = YtArg(args, "--topic");
         var anime = YtArg(args, "--anime");

@@ -2002,7 +2002,10 @@ public sealed partial class VideoRenderService(
         catch (OperationCanceledException)
         {
             try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
-            throw new InvalidOperationException($"{file} no terminó en {(limit ?? TimeSpan.FromMinutes(10)).TotalMinutes:F0} minutos");
+            // Si lo cortó el tope de la corrida (--timeout), no fue este proceso el que tardó de más.
+            throw new InvalidOperationException(ct.IsCancellationRequested
+                ? $"{file} cortado: se agotó el tope de la corrida (--timeout)"
+                : $"{file} no terminó en {(limit ?? TimeSpan.FromMinutes(10)).TotalMinutes:F0} minutos");
         }
 
         if (process.ExitCode != 0)
