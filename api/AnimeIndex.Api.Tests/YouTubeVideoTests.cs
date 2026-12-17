@@ -204,6 +204,23 @@ public class YouTubeVideoTests
         Assert.Equal(expected, VideoScriptService.NarrationWords(json));
 
     [Fact]
+    public void ApplyFixes_ReplacesOnlyExactSentences()
+    {
+        const string script = """{ "question": "¿Quién?", "script": [ { "section": "precio", "narration": "Faputa vio cómo destruían su aldea. Después siguió." } ] }""";
+        const string fixes = """
+            { "fixes": [
+                { "wrong": "Faputa vio cómo destruían su aldea.", "right": "Faputa destruyó su propia aldea.", "why": "fue ella" },
+                { "wrong": "Una frase que no está en el guion.", "right": "Otra." } ] }
+            """;
+
+        var (fixedScript, applied) = VideoScriptService.ApplyFixes(script, fixes);
+
+        Assert.Contains("Faputa destruyó su propia aldea. Después siguió.", fixedScript);
+        Assert.Contains("¿Quién?", fixedScript); // sin escapar tildes ni signos
+        Assert.Single(applied);
+    }
+
+    [Fact]
     public void Outline_SharesAllTheWordsBetweenTheBlocks()
     {
         var outline = VideoScriptService.Outline(2000);

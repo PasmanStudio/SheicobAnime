@@ -13,14 +13,14 @@ MyAnimeList, blogs en inglés y japonés, y reseñas japonesas de la película.
 - Ozen, maestra de Lyza, encontró todo en la cuarta capa, junto a una tumba vacía en un campo de flores.
 - Ozen le dice a Riko que esa no es la letra de Lyza, que no escribiría así ni en broma. Letras grandes y torcidas, alfabeto antiguo, sobre una reliquia y no sobre papel.
 - Entre las notas hay un dibujo de una figura parecida a Reg. No afirmar que sea él.
-- El tiempo no pasa igual abajo: Ozen creyó estar unas semanas en la quinta capa y arriba habían pasado meses. Por eso Lyza podría seguir viva.
+- El tiempo no pasa igual abajo: Ozen creyó estar unas semanas en la quinta capa y arriba habían pasado meses. O sea: abajo pasa MENOS tiempo que arriba. Para Riko pasaron diez años; para Lyza, quizás mucho menos. Por eso podría seguir viva.
 - Riko nació muerta durante una expedición y volvió a la vida dentro de una caja, una reliquia que protege de la maldición. Lyza y Ozen la subieron y dejaron atrás la reliquia que buscaban. Otras cosas muertas que pasaron por la caja tendían a moverse hacia abajo.
 - Reg recibió su nombre de Riko, por un perro que ella tuvo. Pero Faputa lo conoció antes, en la sexta capa, y ya lo llamaba Reg. En los recuerdos de Reg, Lyza también lo llama así.
 - En uno de esos recuerdos, Reg se despide de Lyza en el campo de flores de la cuarta capa, y ella le explica dónde está la tumba.
 - Maldición al subir: primera capa, mareo; segunda, náuseas y dolor de cabeza; tercera, alucinaciones; cuarta, dolor y sangrado; quinta, pérdida de los sentidos; sexta, pérdida de la humanidad o muerte; séptima, muerte, según lo que se sabe en Orth.
 - Bondrewd envió a Nanachi y a Mitty a la sexta capa. No usar género para Nanachi.
 - Película de 2020: el silbato blanco nace de una persona que se entrega por otra. Prushka, hija adoptiva de Bondrewd, se convierte en el de Riko.
-- Faputa destruye la aldea de Ilblu, en la sexta capa, y se une al grupo.
+- Es la propia Faputa quien destruye la aldea de Ilblu, en la sexta capa, y se une al grupo.
 - Awakening Mystery se estrenó en Japón el 23 de octubre de 2026, dura 71 minutos y es la primera de una serie de películas. No decir trilogía. La segunda está en producción. HIDIVE la saca fuera de Japón en 2027. Sin fecha para Latinoamérica.
 - Hail Hex es un escuadrón liderado por Srajo, otra Silbato Blanco. Lo integran, entre otros, los gemelos Sherumi y Menae, con silbatos que no están en el reglamento.
 

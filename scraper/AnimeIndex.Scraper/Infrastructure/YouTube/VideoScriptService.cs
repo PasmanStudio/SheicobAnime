@@ -85,9 +85,8 @@ public sealed class VideoScriptService(GeminiClient gemini, ILogger<VideoScriptS
             """;
         var scriptPrompt = $$"""
             Tema del video: {{research.Topic}}
-            Duración objetivo: {{minutes}} minutos: la narración debe sumar COMO MÍNIMO {{words}} palabras
-            (ni una menos: un guion corto da un video corto). Si las fuentes no alcanzan para tanto,
-            profundiza en el análisis, el contexto de la serie y lo que comenta el público, sin inventar datos.
+            El video completo dura {{minutes}} minutos ({{words}} palabras) y se escribe POR TRAMOS:
+            abajo de todo dice qué bloques te tocan ahora.
 
             PREGUNTA GUÍA: antes de escribir, elige UNA pregunta que el video responde recién al final
             y ponla en "question". Nace de algo raro o contradictorio de las fuentes, o de lo que la
@@ -98,6 +97,11 @@ public sealed class VideoScriptService(GeminiClient gemini, ILogger<VideoScriptS
             {{Outline(words)}}
 
             CÓMO SE CUENTA:
+            - CUENTA, no resumas. Cada hecho importante ocupa un párrafo: qué pasa, por qué importa y
+              qué duda deja. Así NO: "David pierde a su madre y se vuelve mercenario." Así SÍ: "David
+              tiene una sola persona en el mundo, su madre, y ella trabaja hasta agotarse para pagarle
+              un colegio donde nadie lo quiere. Un día, en la autopista, la pierde. ¿Y qué hace un chico
+              que ya no tiene nada que cuidar? Se pone en la espalda un implante que mataría a cualquiera."
             - Entre un bloque y el siguiente tiene que caber "pero" o "por eso". Si solo cabe "además", reordena.
             - Cada bloque termina abriendo la duda que responde el siguiente ("opens").
             - Un personaje entra con quién es, qué quiere y qué le cuesta. Si no alcanza para eso, no lo nombres.
@@ -132,14 +136,17 @@ public sealed class VideoScriptService(GeminiClient gemini, ILogger<VideoScriptS
             {
               "question": "la pregunta guía",
               "facts": [ { "fact": "dato verificado", "source": 1 } ],
-              "script": [ { "section": "gancho|contexto|...|cierre", "narration": "texto a leer", "opens": "duda que deja abierta" } ]
+              "script": [ { "section": "gancho|contexto|...|cierre", "narration": "texto a leer, con párrafos completos", "opens": "duda que deja abierta" } ]
             }
+            En "script" van SOLO los bloques del tramo que te toca, uno por elemento.
 
             FUENTES:
             {{sources}}
             """;
 
         var scriptJson = await WriteScriptAsync(scriptSystem + guideBlock, scriptPrompt, words, ct);
+        if (briefBlock.Length > 0) scriptJson = await FactCheckAsync(scriptJson, briefBlock, ct);
+        var scriptWords = NarrationWords(scriptJson) ?? 0;
 
         // ── 2. Storyboard + metadatos ────────────────────────────────────────
         var keyArtRule = hasKeyArt
@@ -236,6 +243,12 @@ public sealed class VideoScriptService(GeminiClient gemini, ILogger<VideoScriptS
         plan.CheckTerms = ForeignTermsFrom(boardJson);
         logger.LogInformation("Storyboard ({Model}): {Scenes} escenas, título \"{Title}\"",
             board.Model, plan.Scenes.Count, plan.Title);
+        // El storyboard tiene que copiar la narración entera: si la resume, el video sale corto.
+        var boardWords = plan.Scenes.Sum(s => s.Narration.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length);
+        if (boardWords < scriptWords * 95 / 100)
+            logger.LogWarning("El storyboard recortó la narración: {Board} de {Script} palabras", boardWords, scriptWords);
+        else
+            logger.LogInformation("Narración final: {Words} palabras", boardWords);
         var shots = plan.Scenes.Sum(s => s.Shots?.Count ?? 0);
         var lost = plan.Scenes.Sum(s => (s.Shots ?? []).Count(sh =>
             ShotTiming.FindAnchor(s.Narration, new double[ShotTiming.Tokens(s.Narration).Count], sh.At) is null));
@@ -261,59 +274,156 @@ public sealed class VideoScriptService(GeminiClient gemini, ILogger<VideoScriptS
     public static string Outline(int words) => string.Join("\n", Blocks.Select((b, i) =>
         $"{i + 1}. {b.Section} (~{words * b.Percent / 100} palabras): {b.What}."));
 
+    /// <summary>Qué bloques se escriben juntos en cada llamada (índices de <see cref="Blocks"/>).</summary>
+    private static readonly int[][] Parts = [[0, 1], [2, 3], [4, 5], [6, 7, 8]];
+
     /// <summary>
-    /// Pide el guion y lo controla: JSON con narración en todos los bloques, y al menos
-    /// el 95 % de las palabras. Si falta algo, lo pide de nuevo con el borrador a la vista.
-    /// (16-dic-2026: una corrida vino sin "narration" y tiró el job; la siguiente trajo
-    /// 830 palabras de 1.600 y nadie la frenó.)
+    /// Escribe el guion por tramos, con lo ya escrito a la vista. En una sola llamada Gemini
+    /// devuelve ~650 palabras se le pida lo que se le pida, incluso pidiéndole ampliar el
+    /// borrador (corrida 49956035725, 16-dic-2026: 601, 671 y 680 de 2.000). Un tramo que viene
+    /// sin narración o corto se pide una vez más.
     /// </summary>
     private async Task<string> WriteScriptAsync(string system, string prompt, int words, CancellationToken ct)
     {
-        const int attempts = 3;
-        string? best = null;
-        var bestWords = 0;
-        var ask = prompt;
-        for (var i = 1; i <= attempts; i++)
+        string? question = null;
+        var facts = new List<JsonElement>();
+        var script = new List<JsonElement>();
+
+        for (var p = 0; p < Parts.Length; p++)
         {
-            var answer = await gemini.GenerateDetailedAsync(system, ask, useWebSearch: false, ct: ct);
-            string? json = null;
-            int? count = null;
-            try
-            {
-                json = GeminiClient.ExtractJsonObject(answer.Text);
-                count = NarrationWords(json);
-            }
-            catch (Exception ex) when (ex is JsonException or FormatException or InvalidOperationException)
-            {
-                logger.LogWarning("Guion: la respuesta no es JSON válido ({Error})", ex.Message);
-            }
-
-            if (count is null)
-            {
-                logger.LogWarning("Guion ({Model}), intento {I}: falta \"narration\" en algún bloque", answer.Model, i);
-                continue;
-            }
-
-            logger.LogInformation("Guion ({Model}), intento {I}: {Words} palabras (objetivo {Target})",
-                answer.Model, i, count, words);
-            if (count > bestWords) (best, bestWords) = (json, count.Value);
-            if (bestWords >= words * 95 / 100) return best!;
-
-            ask = $$"""
+            var part = Parts[p];
+            var target = part.Sum(b => words * Blocks[b].Percent / 100);
+            var soFar = script.Count == 0 ? "Todavía nada: este es el primer tramo."
+                : $"Pregunta guía: {question}\n" + string.Join("\n\n", script.Select(b => b.GetProperty("narration").GetString()));
+            var blocks = string.Join("\n", part.Select(b =>
+                $"- {Blocks[b].Section}: {words * Blocks[b].Percent / 100} palabras. {Blocks[b].What}."));
+            var open = p < Parts.Length - 1 ? " No cierres el video: sigue en el próximo tramo." : "";
+            var ask = $$"""
                 {{prompt}}
 
-                BORRADOR ANTERIOR: tiene {{bestWords}} palabras y hacen falta {{words}}. Devuelve el guion
-                COMPLETO otra vez, en el mismo JSON, ampliando los bloques que quedaron por debajo de su
-                cantidad. Amplía con hechos de las fuentes, escenas contadas y teorías del brief:
-                nada de relleno ni de repetir lo ya dicho.
-                {{best}}
+                YA ESCRITO (continúa desde acá; no lo repitas ni lo resumas, y usa sus pistas):
+                {{soFar}}
+
+                TE TOCA AHORA el tramo {{p + 1}} de {{Parts.Length}}, solo estos bloques:
+                {{blocks}}
+                El tramo suma {{target}} palabras como mínimo.{{open}}
                 """;
+
+            string? best = null;
+            var bestWords = 0;
+            var retry = "";
+            for (var i = 1; i <= 2 && bestWords < target * 90 / 100; i++)
+            {
+                var answer = await gemini.GenerateDetailedAsync(system, ask + retry, useWebSearch: false, ct: ct);
+                string? json = null;
+                int? count = null;
+                try
+                {
+                    json = GeminiClient.ExtractJsonObject(answer.Text);
+                    count = NarrationWords(json);
+                }
+                catch (JsonException ex)
+                {
+                    logger.LogWarning("Guion: la respuesta no es JSON válido ({Error})", ex.Message);
+                }
+                logger.LogInformation("Guion ({Model}), tramo {Part}, intento {I}: {Words} palabras (objetivo {Target})",
+                    answer.Model, p + 1, i, count?.ToString() ?? "sin narración", target);
+                if (count > bestWords) (best, bestWords) = (json, count.Value);
+                retry = best is null ? "" : $"""
+
+
+                    Tu intento anterior tuvo {bestWords} palabras y hacen falta {target}. Escríbelo de nuevo más
+                    desarrollado: más escena, más razonamiento en voz alta, más preguntas a quien mira. Sin relleno.
+                    {best}
+                    """;
+            }
+            if (best is null)
+                throw new InvalidOperationException($"Gemini no devolvió un tramo {p + 1} usable.");
+
+            using var doc = JsonDocument.Parse(best);
+            if (question is null && doc.RootElement.TryGetProperty("question", out var q) && q.ValueKind == JsonValueKind.String)
+                question = q.GetString();
+            if (doc.RootElement.TryGetProperty("facts", out var f) && f.ValueKind == JsonValueKind.Array)
+                facts.AddRange(f.EnumerateArray().Select(e => e.Clone()));
+            script.AddRange(doc.RootElement.GetProperty("script").EnumerateArray().Select(e => e.Clone()));
         }
 
-        if (best is null)
-            throw new InvalidOperationException($"Gemini no devolvió un guion usable en {attempts} intentos.");
-        logger.LogWarning("El guion quedó corto: {Words} de {Target} palabras", bestWords, words);
-        return best;
+        var full = JsonSerializer.Serialize(new { question, facts, script }, Readable);
+        var total = NarrationWords(full) ?? 0;
+        if (total < words * 90 / 100)
+            logger.LogWarning("El guion quedó corto: {Words} de {Target} palabras", total, words);
+        else
+            logger.LogInformation("Guion completo: {Words} palabras (objetivo {Target})", total, words);
+        return full;
+    }
+
+    private static readonly JsonSerializerOptions Readable = new()
+    {
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
+    /// <summary>
+    /// Segunda lectura contra el brief: Gemini cambia datos al contarlos ("Faputa vio cómo
+    /// destruían su aldea", cuando la destruyó ella). Devuelve reemplazos puntuales, no el
+    /// guion entero, para que no lo acorte. Si falla, el guion sigue como estaba.
+    /// </summary>
+    private async Task<string> FactCheckAsync(string scriptJson, string briefBlock, CancellationToken ct)
+    {
+        try
+        {
+            var answer = await gemini.GenerateDetailedAsync(
+                "Eres verificador de datos. Devuelves JSON y nada más.",
+                $$"""
+                Compara el GUION con el BRIEF. Busca solo: datos que contradicen el brief, quién hizo qué,
+                teorías contadas como hechos, temas marcados para dejar afuera y género asignado a quien no
+                lo tiene. No corrijas estilo. Para cada error copia en "wrong" la frase EXACTA del guion
+                (completa, letra por letra) y en "right" la frase corregida, con un largo parecido, en
+                español neutro con tuteo. Si está todo bien, "fixes" va vacío.
+                { "fixes": [ { "wrong": "...", "right": "...", "why": "..." } ] }
+                {{briefBlock}}
+
+                GUION:
+                {{scriptJson}}
+                """, useWebSearch: false, ct: ct);
+            var (text, applied) = ApplyFixes(scriptJson, GeminiClient.ExtractJsonObject(answer.Text));
+            foreach (var why in applied) logger.LogInformation("Dato corregido: {Why}", why);
+            logger.LogInformation("Verificación contra el brief: {N} correcciones", applied.Count);
+            return text;
+        }
+        catch (Exception ex) when (ex is JsonException or HttpRequestException or InvalidOperationException)
+        {
+            logger.LogWarning(ex, "La verificación del guion falló: revisarlo a mano");
+            return scriptJson;
+        }
+    }
+
+    /// <summary>Aplica los reemplazos dentro de las narraciones, solo si la frase aparece tal cual. Público para tests.</summary>
+    public static (string Script, List<string> Applied) ApplyFixes(string scriptJson, string fixesJson)
+    {
+        var applied = new List<string>();
+        var root = System.Text.Json.Nodes.JsonNode.Parse(scriptJson)!;
+        using var doc = JsonDocument.Parse(fixesJson);
+        if (root["script"] is not System.Text.Json.Nodes.JsonArray blocks
+            || !doc.RootElement.TryGetProperty("fixes", out var fixes) || fixes.ValueKind != JsonValueKind.Array)
+            return (scriptJson, applied);
+
+        static string S(JsonElement e, string key) =>
+            e.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()!.Trim() : "";
+
+        foreach (var fix in fixes.EnumerateArray().Where(f => f.ValueKind == JsonValueKind.Object))
+        {
+            var (wrong, right) = (S(fix, "wrong"), S(fix, "right"));
+            if (wrong.Length < 10 || right.Length == 0 || wrong == right) continue;
+            foreach (var block in blocks)
+            {
+                var narration = block?["narration"]?.GetValue<string>();
+                if (narration is null || !narration.Contains(wrong, StringComparison.Ordinal)) continue;
+                block!["narration"] = narration.Replace(wrong, right, StringComparison.Ordinal);
+                applied.Add($"«{wrong}» → «{right}» ({S(fix, "why")})");
+                break;
+            }
+        }
+        return (root.ToJsonString(Readable), applied);
     }
 
     /// <summary>Palabras de la narración; null si algún bloque vino sin texto. Público para tests.</summary>
