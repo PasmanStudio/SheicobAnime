@@ -163,7 +163,10 @@ if (args.Contains("--youtube"))
         var ytAi = new AnimeIndex.Scraper.Infrastructure.AiRewrite.AiSettings();
         ytBuilder.Configuration.GetSection("Ai").Bind(ytAi);
         // El guion largo necesita el modelo bueno; flash-lite (el default de las noticias) se queda corto.
-        ytAi.Model = YtArg(args, "--model") ?? "gemini-2.5-flash";
+        // gemini-2.5-flash está dado de baja y Google lo redirige a 3.5-flash-lite (docs, 16-dic-2026):
+        // respondía en 3 s y resumía. 3.8-flash es gratis y razona; 3.6-flash tiene su propia cuota.
+        ytAi.Model = YtArg(args, "--model") ?? "gemini-3.8-flash";
+        ytAi.FallbackModel = "gemini-3.6-flash";
         ytBuilder.Services.AddSingleton(ytAi);
 
         ytBuilder.Services.AddHttpClient("gemini", c => c.Timeout = TimeSpan.FromMinutes(8));

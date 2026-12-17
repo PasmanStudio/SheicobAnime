@@ -38,6 +38,9 @@ on:
       brief:
         description: 'Brief del tema: youtube/briefs/<tema>.md (datos, preguntas y teorías de la gente)'
         required: false
+      model:
+        description: 'Modelo de Gemini para el guion (vacío = el del código)'
+        required: false
       script_only:
         description: 'Solo el guion (artifact plan), sin voz ni video: para pulirlo'
         type: boolean
@@ -177,10 +180,12 @@ jobs:
         if: env.TOPIC != ''
         env:
           Ai__ApiKey: ${{ secrets.GEMINI_API_KEY }}
+          IN_MODEL: ${{ inputs.model }}
         run: |
           extra=()
           while IFS= read -r url; do [ -n "$url" ] && extra+=(--source "$url"); done < "$RUNNER_TEMP/sources.txt"
           [ -f "$RUNNER_TEMP/plan/comments.json" ] && extra+=(--comments "$RUNNER_TEMP/plan/comments.json")
+          [ -n "$IN_MODEL" ] && extra+=(--model "$IN_MODEL")
           if [ -n "$BRIEF" ]; then
             case "$BRIEF" in youtube/briefs/*.md) ;; *) echo "brief inválido: $BRIEF"; exit 1;; esac
             [ -f "$BRIEF" ] || { echo "no existe $BRIEF"; exit 1; }

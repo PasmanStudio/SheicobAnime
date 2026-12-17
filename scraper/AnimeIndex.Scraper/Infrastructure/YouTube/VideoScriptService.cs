@@ -93,7 +93,7 @@ public sealed class VideoScriptService(GeminiClient gemini, ILogger<VideoScriptS
             gente discute, nunca de la noticia en sí. Ejemplo: "¿quién escribió la carta, si no es la
             letra de su madre?". Lo que no ayude a responderla, se corta.
 
-            BLOQUES, en este orden. Cada uno tiene su cantidad de palabras: cúmplela.
+            MAPA DEL VIDEO, para que sepas qué va en cada tramo. Escribe solo los que te tocan:
             {{Outline(words)}}
 
             CÓMO SE CUENTA:
@@ -107,12 +107,15 @@ public sealed class VideoScriptService(GeminiClient gemini, ILogger<VideoScriptS
             - Un personaje entra con quién es, qué quiere y qué le cuesta. Si no alcanza para eso, no lo nombres.
             - Las reglas del mundo se explican con lo que le pasó a alguien, no con una lista.
             - Fechas, premios, estudio y equipo: como mucho tres frases en todo el video.
-            - Mezcla frases largas con otras de tres a seis palabras. Háblale a quien mira ("piénsalo un segundo").
+            - Mezcla frases largas con otras de tres a seis palabras. Háblale a quien mira, con
+              fórmulas siempre distintas: ninguna muletilla ni frase hecha aparece dos veces en el video.
+            - Cada dato se cuenta UNA vez, en el bloque que le toca. Después solo se lo menciona de paso.
             - PROHIBIDO el relleno: "tan X como Y" de adorno, "complica el panorama", "deja cicatrices
               imborrables", "rostros desconocidos", "vale la pena recordar", "una joya", "nos ha volado la
               cabeza", "¿quién no recuerda...?". Prueba: si la frase sirve igual para otro anime, bórrala
               o ponle el dato concreto.
-            - Violencia con sobriedad, sin detalle gráfico. Nada sexual.
+            - Violencia con sobriedad, sin detalle gráfico (nada de sangre ni cuerpos destrozados). Nada sexual.
+            - Si el brief y una fuente no coinciden, vale el brief. La interpretación de un blog no es un dato.
 
             LO QUE PIENSA LA GENTE (si el brief o los comentarios lo traen):
             - Las preguntas que más se repiten se responden en el bloque donde surgen, no en una sección aparte.
@@ -136,9 +139,10 @@ public sealed class VideoScriptService(GeminiClient gemini, ILogger<VideoScriptS
             {
               "question": "la pregunta guía",
               "facts": [ { "fact": "dato verificado", "source": 1 } ],
-              "script": [ { "section": "gancho|contexto|...|cierre", "narration": "texto a leer, con párrafos completos", "opens": "duda que deja abierta" } ]
+              "script": [ { "section": "nombre del bloque", "narration": "texto a leer, con párrafos completos", "opens": "duda que deja abierta" } ]
             }
-            En "script" van SOLO los bloques del tramo que te toca, uno por elemento.
+            En "script" van SOLO los bloques del tramo que te toca, uno por elemento, en orden y con su
+            nombre exacto en "section".
 
             FUENTES:
             {{sources}}
@@ -312,7 +316,7 @@ public sealed class VideoScriptService(GeminiClient gemini, ILogger<VideoScriptS
             string? best = null;
             var bestWords = 0;
             var retry = "";
-            for (var i = 1; i <= 2 && bestWords < target * 90 / 100; i++)
+            for (var i = 1; i <= 3 && bestWords < target * 90 / 100; i++)
             {
                 var answer = await gemini.GenerateDetailedAsync(system, ask + retry, useWebSearch: false, ct: ct);
                 string? json = null;
@@ -321,6 +325,12 @@ public sealed class VideoScriptService(GeminiClient gemini, ILogger<VideoScriptS
                 {
                     json = GeminiClient.ExtractJsonObject(answer.Text);
                     count = NarrationWords(json);
+                    // Corrida 49956803400: el primer tramo trajo otros bloques y el video arrancó sin gancho.
+                    if (count is not null && !HasSections(json, part.Select(b => Blocks[b].Section)))
+                    {
+                        logger.LogWarning("Guion, tramo {Part}: no trajo los bloques pedidos", p + 1);
+                        count = null;
+                    }
                 }
                 catch (JsonException ex)
                 {
@@ -424,6 +434,15 @@ public sealed class VideoScriptService(GeminiClient gemini, ILogger<VideoScriptS
             }
         }
         return (root.ToJsonString(Readable), applied);
+    }
+
+    /// <summary>¿El tramo trae exactamente estos bloques, en orden? Público para tests.</summary>
+    public static bool HasSections(string scriptJson, IEnumerable<string> sections)
+    {
+        using var doc = JsonDocument.Parse(scriptJson);
+        return doc.RootElement.GetProperty("script").EnumerateArray()
+            .Select(b => b.TryGetProperty("section", out var s) && s.ValueKind == JsonValueKind.String ? s.GetString()!.Trim().ToLowerInvariant() : "")
+            .SequenceEqual(sections);
     }
 
     /// <summary>Palabras de la narración; null si algún bloque vino sin texto. Público para tests.</summary>

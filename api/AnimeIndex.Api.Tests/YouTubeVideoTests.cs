@@ -220,6 +220,16 @@ public class YouTubeVideoTests
         Assert.Single(applied);
     }
 
+    [Theory]
+    [InlineData("gancho", "regla", true)]
+    [InlineData("pista", "giro", false)] // corrida 49956803400: se salteó el gancho
+    public void HasSections_RejectsAPartWithOtherBlocks(string first, string second, bool expected)
+    {
+        var json = $$"""{ "script": [ { "section": "{{first}}", "narration": "a" }, { "section": "{{second}}", "narration": "b" } ] }""";
+
+        Assert.Equal(expected, VideoScriptService.HasSections(json, ["gancho", "regla"]));
+    }
+
     [Fact]
     public void Outline_SharesAllTheWordsBetweenTheBlocks()
     {
