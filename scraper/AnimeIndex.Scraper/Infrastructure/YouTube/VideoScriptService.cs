@@ -476,7 +476,11 @@ public sealed class VideoScriptService(GeminiClient gemini, ILogger<VideoScriptS
         }
     }
 
-    /// <summary>Aplica los reemplazos dentro de las narraciones, solo si la frase aparece tal cual. Público para tests.</summary>
+    /// <summary>
+    /// Aplica los reemplazos dentro de las narraciones, solo si la frase aparece tal cual y sin
+    /// que el guion baje del 95 % de sus palabras (corrida 49970372406: la revisión de estilo le
+    /// sacó 400 y el video quedaba por debajo de los 9 minutos). Público para tests.
+    /// </summary>
     public static (string Script, List<string> Applied) ApplyFixes(string scriptJson, string fixesJson)
     {
         var applied = new List<string>();
@@ -489,15 +493,21 @@ public sealed class VideoScriptService(GeminiClient gemini, ILogger<VideoScriptS
         static string S(JsonElement e, string key) =>
             e.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString()!.Trim() : "";
 
+        static int Words(string text) => text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
+        var spare = Math.Max(10, (NarrationWords(scriptJson) ?? 0) * 5 / 100); // palabras que todavía se pueden perder
+
         foreach (var fix in fixes.EnumerateArray().Where(f => f.ValueKind == JsonValueKind.Object))
         {
             var (wrong, right) = (S(fix, "wrong"), S(fix, "right"));
             if (wrong.Length < 10 || right.Length == 0 || wrong == right) continue;
+            var lost = Words(wrong) - Words(right);
+            if (lost > 0 && lost > spare) continue;
             foreach (var block in blocks)
             {
                 var narration = block?["narration"]?.GetValue<string>();
                 if (narration is null || !narration.Contains(wrong, StringComparison.Ordinal)) continue;
                 block!["narration"] = narration.Replace(wrong, right, StringComparison.Ordinal);
+                spare -= lost;
                 applied.Add($"«{wrong}» → «{right}» ({S(fix, "why")})");
                 break;
             }

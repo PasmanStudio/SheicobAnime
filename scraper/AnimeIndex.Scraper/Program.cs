@@ -164,9 +164,10 @@ if (args.Contains("--youtube"))
         ytBuilder.Configuration.GetSection("Ai").Bind(ytAi);
         // El guion largo necesita el modelo bueno; flash-lite (el default de las noticias) se queda corto.
         // gemini-2.5-flash está dado de baja y Google lo redirige a 3.5-flash-lite (docs, 16-dic-2026):
-        // respondía en 3 s y resumía. 3.8-flash es gratis y razona; 3.6-flash tiene su propia cuota.
-        ytAi.Model = YtArg(args, "--model") ?? "gemini-3.8-flash";
-        ytAi.FallbackModel = "gemini-3.6-flash";
+        // respondía en 3 s y resumía. Comparados con el mismo brief el 17-dic-2026 (corridas 49968601841 y
+        // 49970372406), 4-hydrogen respeta mejor el tono y el orden de las pistas. Los dos son gratis.
+        ytAi.Model = YtArg(args, "--model") ?? "gemini-4-hydrogen";
+        ytAi.FallbackModel = "gemini-3.8-flash";
         ytBuilder.Services.AddSingleton(ytAi);
 
         ytBuilder.Services.AddHttpClient("gemini", c => c.Timeout = TimeSpan.FromMinutes(8));

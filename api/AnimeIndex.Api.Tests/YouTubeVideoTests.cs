@@ -220,6 +220,19 @@ public class YouTubeVideoTests
         Assert.Single(applied);
     }
 
+    [Fact]
+    public void ApplyFixes_SkipsTheOnesThatWouldShortenTheScript()
+    {
+        var longSentence = string.Join(" ", Enumerable.Repeat("palabra", 30)) + ".";
+        var script = $$"""{ "script": [ { "section": "giro", "narration": "{{longSentence}} Cierra acá." } ] }""";
+        var fixes = $$"""{ "fixes": [ { "wrong": "{{longSentence}}", "right": "Corta." } ] }""";
+
+        var (fixedScript, applied) = VideoScriptService.ApplyFixes(script, fixes);
+
+        Assert.Empty(applied);
+        Assert.Contains(longSentence, fixedScript);
+    }
+
     [Theory]
     [InlineData("gancho", "regla", true)]
     [InlineData("pista", "giro", false)] // corrida 49956803400: se salteó el gancho
