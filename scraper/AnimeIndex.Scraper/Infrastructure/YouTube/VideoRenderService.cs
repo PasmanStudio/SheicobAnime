@@ -342,7 +342,9 @@ public sealed partial class VideoRenderService(
                     {
                         source = ShotSource.Portrait;
                         resolved = true;
-                        gentle = true; // placas, logos, pósters y retratos: sin paneos que corten el texto
+                        // placas, logos, pósters y retratos: sin paneos que corten el texto.
+                        // Una imagen sin texto ("image:") sí se mueve: no es un cuadro quieto.
+                        gentle = spec.Kind != ShotKind.Image;
                         lastPortrait = portrait;
                     }
                     else logger.LogWarning("Toma {K}: sin imagen para \"{Show}\" — va un clip", k + 1, IntroductionLedger.Describe(spec));
@@ -1269,6 +1271,16 @@ public sealed partial class VideoRenderService(
                     if (raw is null) return null;
                     await RunAsync(opt.FfmpegPath, FrameArgs(raw, frame, isAiImage: true), dir, ct);
                     return frame;
+                case ShotKind.Image:
+                    var file = ImagePath(r.Value, dir);
+                    if (file is null)
+                    {
+                        logger.LogWarning("Toma \"image: {Value}\": no existe el archivo", r.Value);
+                        return null;
+                    }
+                    // Las elegidas a mano vienen de Pollinations: se recorta su marca de agua.
+                    await RunAsync(opt.FfmpegPath, FrameArgs(file, frame, isAiImage: true), dir, ct);
+                    return frame;
                 default:
                     var picture = await RawMentionImageAsync(r, keyArt, dir, ct);
                     if (picture is null) return null;
@@ -1281,6 +1293,19 @@ public sealed partial class VideoRenderService(
             logger.LogWarning("Toma \"{Kind}: {Value}\" falló: {Msg}", r.Kind, r.Value, ex.Message);
             return null;
         }
+    }
+
+    /// <summary>
+    /// Ruta de una toma "image:": absoluta, o relativa a la carpeta del render. Null si
+    /// no existe o no es una imagen. Público para tests.
+    /// </summary>
+    public static string? ImagePath(string value, string dir)
+    {
+        var v = value.Trim().Trim('"');
+        if (v.Length == 0) return null;
+        var path = Path.GetFullPath(Path.IsPathRooted(v) ? v : Path.Combine(dir, v));
+        var ext = Path.GetExtension(path).ToLowerInvariant();
+        return ext is ".jpg" or ".jpeg" or ".png" or ".webp" && File.Exists(path) ? path : null;
     }
 
     /// <summary>Póster, personaje o arte oficial → la imagen tal cual (sin componer).</summary>

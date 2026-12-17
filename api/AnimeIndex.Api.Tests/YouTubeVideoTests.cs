@@ -503,8 +503,31 @@ public class YouTubeVideoTests
         Assert.Equal(new ShotReference(ShotKind.Card, "10 episodios", null, null), ShotReference.Parse("card: 10 episodios"));
         Assert.Equal(ShotKind.Character, ShotReference.Parse("Character: Lucy").Kind);
         Assert.Equal(ShotKind.KeyArt, ShotReference.Parse("keyart").Kind);
+        Assert.Equal(new ShotReference(ShotKind.Image, "ia/elegidas/carta.jpg"), ShotReference.Parse("image: ia/elegidas/carta.jpg"));
         // Sin prefijo: descripción de escena, como los planes viejos.
         Assert.Equal(new ShotReference(ShotKind.Scene, "a city at night"), ShotReference.Parse("a city at night"));
+    }
+
+    [Fact]
+    public void ImagePath_ResolvesRelativeToTheRenderFolderAndRejectsMissingOrNonImages()
+    {
+        var dir = Directory.CreateTempSubdirectory("image-shot").FullName;
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(dir, "ia"));
+            File.WriteAllBytes(Path.Combine(dir, "ia", "carta.jpg"), [0xFF, 0xD8]);
+            File.WriteAllText(Path.Combine(dir, "ia", "notas.txt"), "x");
+
+            Assert.Equal(Path.Combine(dir, "ia", "carta.jpg"), VideoRenderService.ImagePath("ia/carta.jpg", dir));
+            Assert.Equal(Path.Combine(dir, "ia", "carta.jpg"), VideoRenderService.ImagePath(Path.Combine(dir, "ia", "carta.jpg"), dir));
+            Assert.Null(VideoRenderService.ImagePath("ia/falta.jpg", dir));
+            Assert.Null(VideoRenderService.ImagePath("ia/notas.txt", dir));
+            Assert.Null(VideoRenderService.ImagePath("  ", dir));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
     }
 
     [Fact]
