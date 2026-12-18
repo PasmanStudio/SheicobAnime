@@ -24,7 +24,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        model: [qwen3, voxcpm2, chatterbox-v3, chatterbox-latam, cosyvoice3]
+        # 2ª pasada: qwen3, chatterbox-v3 y chatterbox-latam ya salieron (run 50199364798).
+        model: [voxcpm2, cosyvoice3]
     steps:
       - uses: actions/checkout@v4
 
@@ -35,7 +36,11 @@ jobs:
       - name: Instalar ${{ matrix.model }} (CPU)
         run: |
           sudo apt-get install -y -qq sox libsox-dev > /dev/null
-          pip install --quiet torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          # torch 2.8: el más nuevo ya no trae torch.jit.script (lo usa VoxCPM2).
+          case "${{ matrix.model }}" in
+            voxcpm2|cosyvoice3) pip install --quiet torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu ;;
+            *) pip install --quiet torch torchaudio --index-url https://download.pytorch.org/whl/cpu ;;
+          esac
           pip install --quiet soundfile numpy huggingface_hub safetensors
           case "${{ matrix.model }}" in
             qwen3) pip install --quiet qwen-tts ;;
@@ -45,6 +50,9 @@ jobs:
               git clone --quiet --recursive https://github.com/FunAudioLLM/CosyVoice.git "$RUNNER_TEMP/CosyVoice"
               # Sin los paquetes de GPU (onnxruntime-gpu, deepspeed, tensorrt): en CPU no hacen falta.
               grep -viE "onnxruntime-gpu|deepspeed|tensorrt|^torch|^torchaudio" "$RUNNER_TEMP/CosyVoice/requirements.txt" > "$RUNNER_TEMP/req.txt"
+              # openai-whisper se compila con pkg_resources, que setuptools 81 ya no trae.
+              pip install --quiet "setuptools<81" wheel
+              pip install --quiet --no-build-isolation openai-whisper
               pip install --quiet -r "$RUNNER_TEMP/req.txt" onnxruntime
               python -c "from huggingface_hub import snapshot_download; snapshot_download('FunAudioLLM/Fun-CosyVoice3-0.5B-2512', local_dir='$RUNNER_TEMP/cv3')"
               echo "COSYVOICE_DIR=$RUNNER_TEMP/CosyVoice" >> "$GITHUB_ENV"
