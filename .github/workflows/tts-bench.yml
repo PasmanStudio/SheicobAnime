@@ -24,8 +24,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 2ª pasada: qwen3, chatterbox-v3 y chatterbox-latam ya salieron (run 50199364798).
-        model: [voxcpm2, cosyvoice3]
+        # 3ª pasada: los demás ya salieron (runs 50199364798 y 50201115537).
+        model: [cosyvoice3]
     steps:
       - uses: actions/checkout@v4
 
@@ -49,7 +49,7 @@ jobs:
             cosyvoice3)
               git clone --quiet --recursive https://github.com/FunAudioLLM/CosyVoice.git "$RUNNER_TEMP/CosyVoice"
               # Sin los paquetes de GPU (onnxruntime-gpu, deepspeed, tensorrt): en CPU no hacen falta.
-              grep -viE "onnxruntime-gpu|deepspeed|tensorrt|^torch|^torchaudio" "$RUNNER_TEMP/CosyVoice/requirements.txt" > "$RUNNER_TEMP/req.txt"
+              grep -viE "onnxruntime-gpu|deepspeed|tensorrt|openai-whisper|^torch|^torchaudio" "$RUNNER_TEMP/CosyVoice/requirements.txt" > "$RUNNER_TEMP/req.txt"
               # openai-whisper se compila con pkg_resources, que setuptools 81 ya no trae.
               pip install --quiet "setuptools<81" wheel
               pip install --quiet --no-build-isolation openai-whisper
