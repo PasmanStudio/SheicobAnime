@@ -35,6 +35,11 @@ on:
         description: 'Solo la voz de plan_file, cifrada para el render local (youtube/voice/render-local.asc)'
         type: boolean
         default: false
+      tts:
+        description: 'Modelo de voz: voxcpm2 (timbre de ref_largo + pronunciación de pron_b, frase por frase) o qwen3'
+        type: choice
+        options: [voxcpm2, qwen3]
+        default: voxcpm2
       brief:
         description: 'Brief del tema: youtube/briefs/<tema>.md (datos, preguntas y teorías de la gente)'
         required: false
@@ -236,43 +241,65 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ (inputs.tts || 'voxcpm2') == 'voxcpm2' && '3.11' || '3.12' }}
 
       # torch CPU primero: si no, qwen-tts arrastra la build con CUDA (~2.5 GB).
-      - name: Instalar Qwen3-TTS (CPU)
+      # VoxCPM2 necesita torch 2.8: las versiones nuevas ya no traen torch.jit.script.
+      - name: Instalar el modelo de voz (CPU)
+        env:
+          TTS: ${{ inputs.tts || 'voxcpm2' }}
         run: |
-          pip install --quiet torch torchaudio --index-url https://download.pytorch.org/whl/cpu
-          pip install --quiet qwen-tts soundfile
+          if [ "$TTS" = "voxcpm2" ]; then
+            pip install --quiet torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+            pip install --quiet voxcpm soundfile numpy
+          else
+            pip install --quiet torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+            pip install --quiet qwen-tts soundfile
+          fi
 
       - name: Cache del modelo
         uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface
-          key: hf-qwen3-tts-1.7b-base
+          key: hf-${{ inputs.tts || 'voxcpm2' }}
 
       - uses: actions/download-artifact@v4
         with:
           name: plan
           path: ${{ runner.temp }}/plan
 
+      # pron.tar.gpg (molde de pronunciación de VoxCPM2) tiene su propia clave.
       - name: Descifrar la referencia de voz
         env:
           VOICE_REF_PASSPHRASE: ${{ secrets.VOICE_REF_PASSPHRASE }}
+          VOICE_PRON_PASSPHRASE: ${{ secrets.VOICE_PRON_PASSPHRASE }}
         run: |
           mkdir -p "$RUNNER_TEMP/voice"
           gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 0 \
             -d youtube/voice/ref.tar.gpg <<< "$VOICE_REF_PASSPHRASE" | tar -x -C "$RUNNER_TEMP/voice"
+          if [ -n "$VOICE_PRON_PASSPHRASE" ] && [ -f youtube/voice/pron.tar.gpg ]; then
+            gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 0 \
+              -d youtube/voice/pron.tar.gpg <<< "$VOICE_PRON_PASSPHRASE" | tar -x -C "$RUNNER_TEMP/voice"
+          fi
 
-      # Molde de la voz: ref_voz (12 s de voz ya clonada, pareja; con ella no se
-      # notan los cortes entre escenas — prueba del 27-nov-2026). Si el tar todavía
-      # no la trae, la grabación original. ref_largo.txt sigue guiando el guion.
+      # Qwen3: molde ref_voz (12 s de voz ya clonada, pareja; con ella no se notan los
+      # cortes entre escenas — prueba del 27-nov-2026), o la grabación original.
+      # VoxCPM2 (receta F, 18-dic-2026): timbre de ref_largo y pronunciación/ritmo de pron_b.
       - name: Generar voz (runner ${{ matrix.shard }})
+        env:
+          TTS: ${{ inputs.tts || 'voxcpm2' }}
         run: |
-          v="$RUNNER_TEMP/voice"; ref=ref_voz; [ -f "$v/ref_voz.wav" ] || ref=ref_largo
-          echo "Molde de voz: $ref"
+          v="$RUNNER_TEMP/voice"
+          if [ "$TTS" = "voxcpm2" ]; then
+            ref=ref_largo; model=voxcpm2
+            if [ -f "$v/pron_b.wav" ]; then export PRON_WAV="$v/pron_b.wav" PRON_TXT="$v/pron_b.txt"; fi
+          else
+            ref=ref_voz; [ -f "$v/ref_voz.wav" ] || ref=ref_largo; model=1.7B
+          fi
+          echo "Modelo: $model | timbre: $ref | pronunciación: ${PRON_WAV:-el mismo molde}"
           python youtube/tts_shard.py "$RUNNER_TEMP/plan/plan.json" \
             "$v/$ref.wav" "$v/$ref.txt" \
-            "$RUNNER_TEMP/out" ${{ matrix.shard }} ${{ needs.plan.outputs.total }} 1.7B
+            "$RUNNER_TEMP/out" ${{ matrix.shard }} ${{ needs.plan.outputs.total }} $model
 
       - name: Cifrar las voces
         env:

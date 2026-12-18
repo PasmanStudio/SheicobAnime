@@ -10,7 +10,14 @@ una y la siguiente arrancaba ~2,8 dB más fuerte, justo donde cambia la imagen
 (medido el 15-dic-2026 en 156 empalmes). Scripts/voice_blocks.py parte después cada
 párrafo en escenas sin perder una muestra.
 
-Uso: python tts_shard.py <plan.json> <ref.wav> <ref.txt> <out_dir> <shard> <shards> [modelo=1.7B]
+Con modelo=voxcpm2 (receta "F" elegida el 18-dic-2026): VoxCPM2 toma el TIMBRE de <ref.wav>
+y copia la pronunciación y el ritmo del molde PRON_WAV/PRON_TXT (variables de entorno; si
+faltan, el mismo ref). Ahí sí va frase por frase: a cada frase se le recorta el silencio
+propio y se le pone una pausa por código (0,5 s tras pregunta, 0,22 s tras punto) dentro de
+la escena; entre escenas solo 0,12 s, porque la pausa de fin de escena la pone el render
+(VideoRenderService.PauseAfter).
+
+Uso: python tts_shard.py <plan.json> <ref.wav> <ref.txt> <out_dir> <shard> <shards> [modelo=1.7B|voxcpm2]
 Escribe out_dir/block_NNN.wav + block_NNN.json ({"scenes": [1, 2, 3], "texts": [...]}).
 Un párrafo ya generado con el mismo texto no se repite.
 """
@@ -68,6 +75,68 @@ def for_speech(text, pron):
     return text
 
 
+def sentences(text):
+    """Frases de una escena, cada una con su signo final."""
+    return [p.strip() for p in re.findall(r"[^.?!…]+[.?!…]+[»\")]*|\S[^.?!…]*$", text) if p.strip()]
+
+
+def pause_after(sentence):
+    """Pausa dentro de la escena: más larga tras una pregunta (el suspenso está en el silencio)."""
+    s = sentence.rstrip(" »\")")
+    return 0.5 if s.endswith("?") else 0.22 if s[-1:] in ".!…:;" else 0.0
+
+
+SCENE_GAP = 0.12  # la pausa de fin de escena la agrega el render
+
+
+def trim(wav, sr):
+    """Saca el silencio que VoxCPM2 deja antes y después de cada frase."""
+    import numpy as np
+    hop = int(sr * 0.01)
+    n = len(wav) // hop
+    if n == 0:
+        return wav
+    rms = np.sqrt(np.mean(wav[: n * hop].reshape(n, hop) ** 2, axis=1))
+    voiced = np.where(rms > rms.max() * 0.03)[0]
+    if len(voiced) == 0:
+        return wav
+    return wav[max(0, (voiced[0] - 3) * hop): min(len(wav), (voiced[-1] + 6) * hop)]
+
+
+def qwen3_voice(size, ref_wav, ref_text):
+    import torch
+    from qwen_tts import Qwen3TTSModel
+    model = Qwen3TTSModel.from_pretrained(
+        f"Qwen/Qwen3-TTS-12Hz-{size}-Base", device_map="cpu", dtype=torch.float32, attn_implementation="sdpa")
+    prompt = model.create_voice_clone_prompt(ref_audio=ref_wav, ref_text=ref_text, x_vector_only_mode=False)
+
+    def say(texts):
+        wavs, sr = model.generate_voice_clone(text=" ".join(texts), language="Spanish", voice_clone_prompt=prompt)
+        return wavs[0], sr
+    return say
+
+
+def voxcpm2_voice(timbre_wav, pron_wav, pron_text):
+    import numpy as np
+    from voxcpm import VoxCPM
+    model = VoxCPM.from_pretrained("openbmb/VoxCPM2", load_denoiser=False)
+    sr = model.tts_model.sample_rate
+
+    def say(texts):
+        parts = []
+        for k, scene in enumerate(texts):
+            frases = sentences(scene)
+            for j, f in enumerate(frases):
+                wav = model.generate(text=f, prompt_wav_path=pron_wav, prompt_text=pron_text,
+                                     reference_wav_path=timbre_wav, cfg_value=2.0, inference_timesteps=10)
+                parts.append(trim(np.asarray(wav, dtype=np.float32), sr))
+                last = j == len(frases) - 1
+                gap = (SCENE_GAP if k < len(texts) - 1 else 0.0) if last else pause_after(f)
+                parts.append(np.zeros(int(gap * sr), np.float32))
+        return np.concatenate(parts), sr
+    return say
+
+
 def main():
     plan_path, ref_wav, ref_txt, out_dir = sys.argv[1:5]
     shard, shards = int(sys.argv[5]), int(sys.argv[6])
@@ -89,15 +158,15 @@ def main():
 
     import soundfile as sf
     import torch
-    from qwen_tts import Qwen3TTSModel
 
     torch.set_num_threads(os.cpu_count() or 4)
     os.makedirs(out_dir, exist_ok=True)
     t0 = time.time()
-    model = Qwen3TTSModel.from_pretrained(
-        f"Qwen/Qwen3-TTS-12Hz-{size}-Base", device_map="cpu", dtype=torch.float32, attn_implementation="sdpa")
-    prompt = model.create_voice_clone_prompt(
-        ref_audio=ref_wav, ref_text=open(ref_txt, encoding="utf-8").read().strip(), x_vector_only_mode=False)
+    if size == "voxcpm2":
+        say = voxcpm2_voice(ref_wav, os.environ.get("PRON_WAV") or ref_wav,
+                            open(os.environ.get("PRON_TXT") or ref_txt, encoding="utf-8").read().strip())
+    else:
+        say = qwen3_voice(size, ref_wav, open(ref_txt, encoding="utf-8").read().strip())
     print(f"modelo {size} + molde de voz listos en {time.time() - t0:.0f}s", flush=True)
 
     for b in mine:
@@ -107,10 +176,10 @@ def main():
             continue
         t = time.time()
         torch.manual_seed(1000 + b)
-        wavs, sr = model.generate_voice_clone(text=" ".join(info["texts"]), language="Spanish", voice_clone_prompt=prompt)
-        sf.write(stem + ".wav", wavs[0], sr)
+        wav, sr = say(info["texts"])
+        sf.write(stem + ".wav", wav, sr)
         json.dump(info, open(stem + ".json", "w", encoding="utf-8"), ensure_ascii=False)
-        audio = len(wavs[0]) / sr
+        audio = len(wav) / sr
         print(f"párrafo {b + 1} (escenas {info['scenes'][0]}-{info['scenes'][-1]}): "
               f"{audio:.1f}s de audio en {time.time() - t:.0f}s", flush=True)
 

@@ -491,9 +491,9 @@ public class YouTubeVideoTests
     }
 
     [Theory]
-    [InlineData("¿Quién llamó a Riko?", 0.75)]
-    [InlineData("Ozen le dijo algo muy distinto.", 0.35)]
-    [InlineData("Decía: «te espero en el fondo».", 0.35)]
+    [InlineData("¿Quién llamó a Riko?", 0.5)]
+    [InlineData("Ozen le dijo algo muy distinto.", 0.22)]
+    [InlineData("Decía: «te espero en el fondo».", 0.22)]
     [InlineData("Y entonces", 0)]
     public void PauseAfter_GivesQuestionsMoreRoomThanSentences(string narration, double pause) =>
         Assert.Equal(pause, VideoRenderService.PauseAfter(narration));

@@ -79,13 +79,14 @@ public sealed partial class VideoRenderService(
     /// Pausa después de una escena con la voz clonada, según cómo termina: el párrafo de
     /// Qwen dejaba 0,15-0,30 s entre frases y sonaba acelerado (17-dic-2026: la grabación
     /// del usuario pausa 0,44 s después del saludo). Después de una pregunta, más: es el
-    /// momento en que el espectador piensa. Público para tests.
+    /// momento en que el espectador piensa. 18-dic-2026: 0,75/0,35 se oían largas; quedaron
+    /// 0,5/0,22, las mismas que pone youtube/tts_shard.py entre frases de una escena. Público para tests.
     /// </summary>
     public static double PauseAfter(string narration)
     {
         var t = narration.TrimEnd().TrimEnd('"', '»', '”', ')');
-        if (t.EndsWith('?')) return 0.75;
-        if (t.EndsWith('.') || t.EndsWith('!') || t.EndsWith('…') || t.EndsWith(':')) return 0.35;
+        if (t.EndsWith('?')) return 0.5;
+        if (t.EndsWith('.') || t.EndsWith('!') || t.EndsWith('…') || t.EndsWith(':')) return 0.22;
         return 0;
     }
 
