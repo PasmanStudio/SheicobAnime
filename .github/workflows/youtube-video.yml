@@ -322,7 +322,7 @@ jobs:
           path: |
             voice.tar.gpg
             voice.local.gpg
-          retention-days: 3
+          retention-days: 7
 
   # Audio de control: cada término extranjero del guion dicho por la voz, para
   # revisar la pronunciación. Corre en paralelo con la voz; no frena el video.
