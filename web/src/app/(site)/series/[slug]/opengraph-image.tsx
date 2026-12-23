@@ -1,5 +1,6 @@
 import { getSeriesBySlug } from "@/lib/api";
 import { siteUrl } from "@/lib/site-url";
+import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { ImageResponse } from "next/og";
 
 // OG image por serie: poster + título + score + logo sobre fondo abismo.
@@ -16,6 +17,22 @@ const STATUS_LABELS: Record<string, string> = {
   hiatus: "EN PAUSA",
 };
 
+/**
+ * Ícono de marca como data URI, leído del binding ASSETS. Un Worker no puede pedirse
+ * a sí mismo por su URL pública: el fetch de /logo.png no devolvía una imagen y toda
+ * la ruta respondía 500. Se usa el ícono (10 KB) y no logo.png (2,2 MB) por el límite
+ * de CPU del plan free. Sin Cloudflare (`next dev`) se omite.
+ */
+async function getBrandIcon(): Promise<string | null> {
+  try {
+    const res = await getCloudflareContext().env.ASSETS?.fetch("https://assets.local/icon-192.png");
+    if (!res?.ok) return null;
+    return `data:image/png;base64,${Buffer.from(await res.arrayBuffer()).toString("base64")}`;
+  } catch {
+    return null;
+  }
+}
+
 export default async function Image({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
 
@@ -25,6 +42,8 @@ export default async function Image({ params }: { params: Promise<{ slug: string
   } catch {
     series = null;
   }
+
+  const brandIcon = await getBrandIcon();
 
   const scoreColor =
     series?.score == null
@@ -168,8 +187,10 @@ export default async function Image({ params }: { params: Promise<{ slug: string
 
           {/* Logo + dominio */}
           <div style={{ display: "flex", alignItems: "center", gap: 18, marginTop: 18 }}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`${siteUrl()}/logo.png`} alt="SheicobAnime" height={56} style={{ height: 56 }} />
+            {brandIcon && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={brandIcon} alt="" width={56} height={56} style={{ width: 56, height: 56 }} />
+            )}
             <div
               style={{
                 fontSize: 22,
