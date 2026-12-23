@@ -1265,27 +1265,39 @@ public partial class AnimeNewsPublisherService(
             {
                 try
                 {
-                    // Slides informativas para DESPUÉS del tráiler: desde
-                    // sep-2026, SOLO el CTA de cierre (maxKeyPoints: 0 →
-                    // cover + CTA, y el cover se descarta porque el tráiler
-                    // es la apertura). Los puntos clave que iban acá vivían
-                    // en los últimos 10,5 s de un reel con 12 % de retención
-                    // mediana: no los veía nadie, y estirar el video hundía
-                    // la finalización. El contenido no se pierde — el titular
-                    // va quemado sobre el video y el cuerpo entero, en el
-                    // caption. Sin crédito de música: suena el audio del tráiler.
-                    var allSlides = await imageService.GenerateReelSlidesAsync(
-                        item, content, images, maxKeyPoints: 0, ct: ct);
-                    var infoSlides = allSlides.Skip(1).ToList();
+                    var layers = ReelFormat.For(item.Id, igSettings.ReelFormat) == ReelFormat.Facts
+                        ? imageService.GenerateFactsReelLayers(content)
+                        : null;
+                    if (layers is not null)
+                    {
+                        render = await videoService.GenerateFactsReelAsync(
+                            clipPath, layers, candidate.DurationSeconds, candidate.SubtitlesPath, ct);
+                    }
+                    else
+                    {
+                        // Slides informativas para DESPUÉS del tráiler: desde
+                        // sep-2026, SOLO el CTA de cierre (maxKeyPoints: 0 →
+                        // cover + CTA, y el cover se descarta porque el tráiler
+                        // es la apertura). Los puntos clave que iban acá vivían
+                        // en los últimos 10,5 s de un reel con 12 % de retención
+                        // mediana: no los veía nadie, y estirar el video hundía
+                        // la finalización. El contenido no se pierde — el titular
+                        // va quemado sobre el video y el cuerpo entero, en el
+                        // caption. Sin crédito de música: suena el audio del tráiler.
+                        var allSlides = await imageService.GenerateReelSlidesAsync(
+                            item, content, images, maxKeyPoints: 0, ct: ct);
+                        var infoSlides = allSlides.Skip(1).ToList();
 
-                    var (hook, overlay) = imageService.GenerateVideoReelLayers(content);
-                    render = await videoService.GenerateTrailerReelAsync(
-                        clipPath, hook, overlay, infoSlides, candidate.DurationSeconds,
-                        candidate.SubtitlesPath, ct);
+                        var (hook, overlay) = imageService.GenerateVideoReelLayers(content);
+                        render = await videoService.GenerateTrailerReelAsync(
+                            clipPath, hook, overlay, infoSlides, candidate.DurationSeconds,
+                            candidate.SubtitlesPath, ct);
+                    }
                     sourceVideo = VideoKey(candidate.Url);
-                    logger.LogInformation("AnimeNews: reel con TRÁILER para \"{Title}\" ({Url}{Subs})",
+                    logger.LogInformation("AnimeNews: reel con TRÁILER para \"{Title}\" ({Url}{Subs}, formato {Format})",
                         Truncate(item.Title, 60), candidate.Url,
-                        candidate.SubtitlesPath is null ? "" : ", subs es quemados");
+                        candidate.SubtitlesPath is null ? "" : ", subs es quemados",
+                        layers is null ? ReelFormat.Classic : ReelFormat.Facts);
                 }
                 catch (Exception ex) when (!ct.IsCancellationRequested && ex is not FfmpegNotAvailableException)
                 {
@@ -1885,101 +1897,47 @@ public partial class AnimeNewsPublisherService(
     // Instagram caption limit is 2200 characters.
     private const int IgCaptionMaxChars = 2200;
 
-    // Always-on base hashtags. No "ñ" (Instagram mangles "#animeespañol") and no spaces.
+    // Base hashtags: completan los de la noticia hasta el tope. No "ñ" (Instagram mangles "#animeespañol") and no spaces.
     private static readonly string[] BaseHashtags =
-        ["anime", "animelatino", "animenoticias", "manga", "otaku", "sheicobanime"];
+        ["anime", "animelatino", "noticiasanime"];
+
+    // Instagram admite 5 por publicación desde dic-2025 y dice que no dan alcance.
+    private const int MaxHashtags = 5;
 
     /// <summary>
-    /// Gancho de compartir que abre el caption. Instagram corta el caption a
-    /// ~125 caracteres: ese primer renglón es lo ÚNICO que se lee sin tocar
-    /// "más". Hasta sep-2026 ahí iba "📰 {headline}" — exactamente el texto que
-    /// ya está quemado en el video/cover, o sea que el espacio más valioso del
-    /// post se gastaba en repetir lo que el usuario acababa de leer.
+    /// La descripción: el cuerpo que escribió la IA —abre con la noticia y cierra
+    /// con una pregunta—, el "seguinos" y hasta 5 hashtags.
     ///
-    /// Ahora abre pidiendo el share, que es el mecanismo de distribución medido:
-    /// los 48 reels con ≥10 shares (16 % del output) concentran el 62 % de todas
-    /// las views, y los que tienen al menos un repost hacen 6,9× la mediana del
-    /// resto. El titular no se pierde: sigue en el cover y en las slides.
+    /// Hasta dic-2026 abría con "Mandale esto a…" y cerraba con "Mirá anime gratis".
+    /// Lo primero no movió los compartidos en ninguna de sus 5 variantes, e
+    /// Instagram dijo (2024) que no recomienda lo que pide compartir o etiquetar;
+    /// lo segundo sumó 3 clics en 30 días.
+    ///
+    /// <paramref name="musicCredit"/>: la atribución CC del track, solo en los reels
+    /// de slideshow. Va última: CC BY obliga a acreditar y el caption es un lugar válido.
     /// </summary>
-    private static readonly string[] ShareHooks =
-    [
-        "Mandale esto a quien lo estaba esperando 👇",
-        "Etiquetá a quien tiene que ver esto 👇",
-        "Compartilo con quien sigue esta serie 👇",
-        "¿A quién le mandarías esta noticia? 👇",
-        "Guardalo y mandáselo a tu grupo otaku 👇",
-    ];
-
-    /// <summary>
-    /// Elige el gancho de forma estable a partir del titular — variedad a lo
-    /// largo del feed sin depender de <c>string.GetHashCode</c>, que .NET
-    /// aleatoriza por proceso (dos corridas darían ganchos distintos para la
-    /// misma noticia y el test no sería reproducible). Público para tests.
-    /// </summary>
-    public static string PickShareHook(string seed)
+    public static string BuildCaption(NewsContent content, string? musicCredit = null)
     {
-        var sum = 0;
-        foreach (var c in seed) sum = (sum + c) % 4096;
-        return ShareHooks[sum % ShareHooks.Length];
-    }
-
-    /// <summary>
-    /// Builds the Instagram caption from the already-rewritten content: el gancho
-    /// de compartir, the original editorial body (the rewrite — never the source
-    /// text; ahora más largo/profundo que las slides), a CTA, smart hashtags and
-    /// the handle. El cuerpo se presupuesta para que los hashtags y el @ nunca
-    /// queden fuera del límite de IG (2200).
-    ///
-    /// <paramref name="musicCredit"/>: la atribución CC del track, cuando el
-    /// slideshow usó uno que la exige. Va como ÚLTIMA línea, después del @. Se
-    /// dibujaba sobre el video hasta sep-2026 y se sacó de ahí — ocupaba un
-    /// renglón del reel con algo que al espectador no le dice nada. Pero no se
-    /// puede simplemente omitir: CC BY obliga a acreditar, y el caption es un
-    /// lugar aceptado para hacerlo.
-    ///
-    /// Llega con valor SOLO en los reels de slideshow, donde esa pista es el
-    /// audio de la pieza. Los reels de tráiler suenan con el audio del video y
-    /// pasan null, así que su caption no lleva ninguna línea de música.
-    /// </summary>
-    private string BuildCaption(NewsContent content, string? musicCredit = null)
-    {
-        var header = $"{PickShareHook(content.Headline)}\n\n";
-
-        // El "pie" fijo (CTA + hashtags + handle) se arma primero para saber cuánto
-        // espacio real queda para el cuerpo — así un caption largo nunca corta los
-        // hashtags.
-        var tail = new StringBuilder();
-        tail.Append("🔔 Seguinos para más noticias de anime\n");
-        tail.Append("▶️ Mirá anime gratis · Link en la bio\n\n");
+        var tail = new StringBuilder("🔔 Seguinos para más noticias de anime\n\n");
         tail.Append(BuildHashtags(content.Hashtags));
-        if (!string.IsNullOrWhiteSpace(igSettings.Handle))
-            tail.Append("\n\n@").Append(igSettings.Handle);
         if (!string.IsNullOrWhiteSpace(musicCredit))
             tail.Append("\n\n").Append(musicCredit);
 
-        var bodyBudget = IgCaptionMaxChars - header.Length - tail.Length;
-
+        // El pie se arma primero para que un cuerpo largo nunca corte los hashtags.
+        var budget = IgCaptionMaxChars - tail.Length - 2;
         var body = content.Caption?.Trim() ?? string.Empty;
-        if (bodyBudget > 0 && body.Length > bodyBudget)
-            body = body[..bodyBudget].TrimEnd();
-
-        var sb = new StringBuilder();
-        sb.Append(header);
-        if (body.Length > 0) sb.Append(body).Append("\n\n");
-        sb.Append(tail);
-
-        var result = sb.ToString();
-        return result.Length <= IgCaptionMaxChars ? result : result[..IgCaptionMaxChars].TrimEnd();
+        if (body.Length > budget) body = body[..budget].TrimEnd();
+        return body.Length > 0 ? $"{body}\n\n{tail}" : tail.ToString();
     }
 
-    /// <summary>Merges the base hashtags with the AI's topic hashtags (deduped, sanitized).</summary>
+    /// <summary>Primero los de la noticia; los de base completan hasta el tope.</summary>
     private static string BuildHashtags(IReadOnlyList<string> aiTags)
     {
-        var tags = BaseHashtags.Concat(aiTags)
-            .Select(t => t.TrimStart('#').Replace(" ", "").Replace("#", "").ToLowerInvariant())
+        var tags = aiTags.Take(MaxHashtags - 2).Concat(BaseHashtags)
+            .Select(t => t.Replace(" ", "").Replace("#", "").ToLowerInvariant())
             .Where(t => t.Length is > 1 and < 30)
             .Distinct()
-            .Take(14)
+            .Take(MaxHashtags)
             .Select(t => "#" + t);
         return string.Join(" ", tags);
     }

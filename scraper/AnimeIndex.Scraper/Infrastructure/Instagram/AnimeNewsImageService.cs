@@ -26,7 +26,7 @@ namespace AnimeIndex.Scraper.Infrastructure.Instagram;
 /// <param name="settings">Solo se usa para el handle de la marca de agua. Es
 /// opcional para que <c>--images</c> y los tests puedan construir el renderer sin
 /// armar la config de Instagram; sin él se cae al handle por defecto.</param>
-public class AnimeNewsImageService(
+public partial class AnimeNewsImageService(
     IHttpClientFactory httpFactory,
     ILogger<AnimeNewsImageService> logger,
     InstagramSettings? settings = null)
@@ -215,69 +215,47 @@ public class AnimeNewsImageService(
     }
 
     /// <summary>
-    /// El texto del gancho: lo escribe la IA (<see cref="NewsContent.Hook"/>) y,
-    /// si no vino o vino demasiado largo — heurística sin API key, cuota agotada,
-    /// modelo que ignoró el campo — se derivan las primeras palabras del titular,
-    /// que en las noticias de anime casi siempre nombran la obra.
-    ///
-    /// El titular entero NO sirve de gancho: ~80 caracteres se rompen en 3-5
-    /// líneas chicas, justo lo contrario de lo que hace falta en el frame 0.
+    /// El texto del gancho: el que escribe la IA o, si no vino o es larguísimo, el
+    /// titular. Siempre una frase que se entienda sola: hasta dic-2026 el tope era
+    /// de 26 caracteres mientras a la IA se le permitían 30, y lo que se pasaba se
+    /// reemplazaba por las primeras 4 palabras del titular ("DANDADAN CONFIRMA").
     /// Público estático para tests.
     /// </summary>
     public static string HookTextFor(NewsContent content)
     {
         var hook = content.Hook?.Trim();
         if (!string.IsNullOrWhiteSpace(hook) && hook!.Length <= MaxHookChars) return hook;
-        return FirstWords(content.Headline ?? string.Empty, maxWords: 4, maxChars: MaxHookChars);
+        return ShortHeadline(content.Headline ?? string.Empty);
     }
 
-    // Más largo que esto ya no entra en 2 líneas de tipografía gigante sin
-    // chocar con la banda del tráiler — deja de ser un gancho y pasa a ser un
-    // titular chico.
-    private const int MaxHookChars = 26;
+    // Lo que entra en 2 líneas de Anton sin bajar del cuerpo mínimo (58 px).
+    private const int MaxHookChars = 60;
 
-    private static readonly char[] ClauseEnders = [',', ';', ':', '.', '—', '–', '-'];
-
-    // Un conector suelto al final no es un gancho: "Jujutsu Kaisen confirma su"
-    // corta peor que "Jujutsu Kaisen confirma".
+    // Un conector o un verbo que pide complemento, solos al final, dejan la frase colgada.
     private static readonly HashSet<string> HookTailStopWords =
         new(StringComparer.OrdinalIgnoreCase)
         {
             "su", "sus", "el", "la", "lo", "los", "las", "un", "una", "unos", "unas",
             "de", "del", "y", "e", "o", "u", "con", "en", "que", "a", "al", "por", "para", "sin",
-            // Pronombres átonos y adverbios de grado: los pegan los verbos
-            // pronominales, que son pura muletilla de titular. Caso real del
-            // 10-sep-2026: "My Hero Academia se une a la Selección Japonesa…"
-            // dejaba el gancho en "MY HERO ACADEMIA SE".
-            "se", "le", "les", "me", "te", "nos", "ya", "muy", "tan",
+            "se", "le", "les", "me", "te", "nos", "ya", "muy", "tan", "como", "sobre", "tras",
+            "confirma", "revela", "anuncia", "presenta", "estrena", "suma", "muestra", "lanza",
+            "nuevo", "nueva", "nuevos", "nuevas", "primer", "primera", "segunda", "tercera", "cuarta",
         };
 
-    private static string FirstWords(string text, int maxWords, int maxChars)
+    /// <summary>El titular entero si entra; si no, hasta la última pausa o palabra que cierre.</summary>
+    private static string ShortHeadline(string headline)
     {
-        var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var taken = new List<string>();
+        var text = headline.Trim().TrimStart('—', '–', '-', ':', ' ').TrimEnd('.', ' ');
+        if (text.Length <= MaxHookChars) return text;
 
-        foreach (var w in words.Take(maxWords))
-        {
-            var word = w.TrimEnd(ClauseEnders);
-            // Un separador suelto ("— Confirmado: ...") deja el token vacío. Si
-            // eso CORTA el loop, `taken` queda vacío y el fallback devuelve el
-            // titular entero — que WrapFit después trunca en seco, sin puntos
-            // suspensivos, justo lo que el doc de la clase promete que no pasa.
-            // Se saltea y se sigue con la palabra siguiente.
-            if (word.Length == 0) continue;
-            if (taken.Count > 0 && taken.Sum(t => t.Length + 1) + word.Length > maxChars) break;
-            taken.Add(word);
-            // Una coma o dos puntos cierran la cláusula, y ahí está el gancho:
-            // "Murió Kentaro Miura, el creador de Berserk" → las tres primeras.
-            if (word.Length < w.Length) break;
-        }
+        var pause = text.LastIndexOfAny([',', ';', ':', '.', '—', '–'], MaxHookChars);
+        if (pause > 0 && text[..pause].Count(c => c == ' ') >= 2) return text[..pause].Trim();
 
-        // Y si el corte dejó un conector colgando, se cae también
-        while (taken.Count > 1 && HookTailStopWords.Contains(taken[^1]))
-            taken.RemoveAt(taken.Count - 1);
-
-        return taken.Count > 0 ? string.Join(' ', taken) : text.Trim();
+        var space = text.LastIndexOf(' ', MaxHookChars);
+        if (space <= 0) return text;
+        var words = text[..space].Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
+        while (words.Count > 2 && HookTailStopWords.Contains(words[^1])) words.RemoveAt(words.Count - 1);
+        return string.Join(' ', words).TrimEnd(',', ';', ':');
     }
 
     /// <summary>El gancho: 3-6 palabras gigantes bajo el logo, arriba de todo.</summary>
@@ -600,8 +578,10 @@ public class AnimeNewsImageService(
 
         if (vertical && MetaLineFor(content) is { } meta)
         {
-            DrawMono(canvas, meta, x, y, 27 * scale, Accent, bold: true);
-            y -= 48 * scale;
+            // A 27 px la fecha era ilegible en la grilla, y es el dato que más sirve.
+            var (metaLines, metaSize) = FitPoppins(meta, 42 * scale, 26 * scale, width * 0.86f, 1, semi: false);
+            DrawPoppins(canvas, metaLines[0], x, y, metaSize, Accent, semi: false);
+            y -= 64 * scale;
         }
 
         var lede = string.IsNullOrWhiteSpace(content.Lede) ? null : content.Lede!.Trim();
@@ -638,7 +618,7 @@ public class AnimeNewsImageService(
         y = DrawBlockBottomUp(canvas, titleLines, x, y, titleSize, TextWhite, titleLineH, display: true, bold: true)
             - 22 * scale;
 
-        DrawKicker(canvas, x, y, scale, "NOTICIAS");
+        DrawKicker(canvas, x, y, scale, NewsFacts.TypeOrDefault(content.Tipo));
     }
 
     // ── Key-point slide (photo + one big headline; abismo panel as fallback) ─────

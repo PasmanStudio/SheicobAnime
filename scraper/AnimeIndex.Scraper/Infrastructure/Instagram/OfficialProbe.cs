@@ -98,6 +98,8 @@ public static class OfficialProbe
                 try
                 {
                     Console.WriteLine($"   BAJÓ ({candidate.DurationSeconds:F0}s, {new FileInfo(clip).Length / 1048576.0:F1} MB)");
+                    var cards = NewsFacts.CardsFor(content);
+                    foreach (var c in cards) Console.WriteLine($"   dato: {c.Etiqueta} | {c.Dato} | {c.Detalle ?? "-"}");
                     if (n > 1) continue; // el render es lo caro: solo la elegida
                     var photos = new List<string> { OfficialUpload.LargeThumbnail(item.ImageUrl!), item.ImageUrl! };
                     var slides = await images.GenerateReelSlidesAsync(item, content, photos, maxKeyPoints: 0, ct: ct);
@@ -107,6 +109,14 @@ public static class OfficialProbe
                     var file = Path.Combine(outDir, "official-probe.mp4");
                     await File.WriteAllBytesAsync(file, reel.Mp4, ct);
                     Console.WriteLine($"   RENDERIZÓ {reel.DurationSeconds:F1}s, {reel.Mp4.Length / 1048576.0:F1} MB → {file}");
+                    if (images.GenerateFactsReelLayers(content) is { } layers)
+                    {
+                        var watch = System.Diagnostics.Stopwatch.StartNew();
+                        var facts = await video.GenerateFactsReelAsync(clip, layers, candidate.DurationSeconds, null, ct);
+                        await File.WriteAllBytesAsync(Path.Combine(outDir, "official-probe-datos.mp4"), facts.Mp4, ct);
+                        Console.WriteLine($"   RENDERIZÓ CON DATOS {facts.DurationSeconds:F1}s, {facts.Mp4.Length / 1048576.0:F1} MB en {watch.Elapsed.TotalSeconds:F0}s");
+                    }
+                    Console.WriteLine($"   DESCRIPCIÓN:\n{AnimeNewsPublisherService.BuildCaption(content)}");
                 }
                 finally
                 {
