@@ -88,6 +88,7 @@ public static class OfficialProbe
                     continue;
                 }
                 item.Summary = official.Description;
+                Console.WriteLine($"   material: {item.Summary?.Replace("\n", " / ")}");
                 var content = await rewriter.RewriteAsync(item, ct);
                 Console.WriteLine($"   publicable: {AnimeNewsPublisherService.IsPublishableTranslation(content)} | {content.Hook} | " +
                                   $"{content.Cuando ?? "-"} | {content.Donde ?? "-"}");

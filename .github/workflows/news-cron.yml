@@ -237,7 +237,7 @@ jobs:
       - name: Video probe (no publica)
         if: env.NEWS_FORMAT == 'probe' && env.RELAUNCHED != 'true'
         run: |
-          dotnet run --project scraper/AnimeIndex.Scraper --no-build -c Release -- --official-probe 3 "$RUNNER_TEMP/video-probe"
+          dotnet run --project scraper/AnimeIndex.Scraper --no-build -c Release -- --official-probe 6 "$RUNNER_TEMP/video-probe"
           dotnet run --project scraper/AnimeIndex.Scraper --no-build -c Release -- --video-probe 15 "$RUNNER_TEMP/video-probe"
         env:
           Ai__ApiKey:                  ${{ secrets.GEMINI_API_KEY }}
