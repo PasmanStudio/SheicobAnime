@@ -1019,3 +1019,30 @@ Export de 130 días cruzado con los logs de `news-cron` por media id. Observacio
 las ajenas al anime se descartan antes de buscar video · `ig_reel_source_video` evita repetir un
 tráiler por 45 días · la música pasa a segunda prioridad y solo con artista u obra conocida ·
 de 7 a 4 corridas por día (12, 14, 16 y 20 h; en dic casi la mitad no publicaba). Medir de nuevo a las 2 semanas contra la mediana de 263.
+
+---
+
+## 14. Cuarto corte y canales oficiales japoneses (23-dic-2026)
+
+Export de 180 días. Observacional.
+
+- **Tras los arreglos de §13** (15 → 22-dic): mediana 326 (n=18) contra 297 (3 → 15-dic, n=51).
+  Sin mejora significativa (p=0,33).
+- **Corridas perdidas:** 11 de 29 no publicaron, 9 con bloqueo de YouTube. Arreglado el 23-dic:
+  la corrida busca sola una IP sana y ya no usa cookies.
+- **Velocidad:** ~10 h de mediana (n=7) entre el PV japonés y nuestro reel. Los medios en español
+  salían solo 1-3 h después del PV: la demora era nuestra.
+
+**Implementado:** se leen 9 canales oficiales (`AnimeNewsSettings.OfficialChannels`, en la DB
+`source_key = yt-*`). Sus anuncios compiten en las corridas fijas (12, 14, 16 y 20 h) y además hay
+corridas *express* (0, 8, 10, 18 y 22 h) que publican solo un anuncio fuerte de las últimas 12 h.
+Topes: 4 reels por día en total y 2 de canal oficial para que una express todavía publique.
+
+- **El RSS de YouTube no sirve** desde los runners: 503 en la mayoría de los pedidos. El listado de
+  yt-dlp (`/videos`, sin Shorts) anduvo 40 de 40 en ~1 s.
+- **Un anuncio oficial sin traducir no se publica:** sin la IA quedaría el título en japonés.
+- **La IA no puede sumar datos de memoria** a estos anuncios: en la primera prueba puso un arco
+  equivocado en el resumen de Jujutsu Kaisen 4, y ese texto va quemado sobre el video.
+
+**Medir a las 2 semanas:** mediana de `yt-*` contra el resto, horas entre el video y el reel, y
+cuántas express publicaron.
