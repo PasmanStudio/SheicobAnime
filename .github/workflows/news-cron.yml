@@ -47,6 +47,10 @@ on:
         description: 'Quién dispara (lo completa el worker de Cloudflare; a mano, dejar "manual")'
         type: string
         default: manual
+      attempt:
+        description: 'Número de intento (lo completa el propio workflow al relanzarse)'
+        type: string
+        default: '1'
 
 env:
   DOTNET_NOLOGO: true
@@ -91,9 +95,13 @@ jobs:
     name: Post anime news
     needs: gate
     if: needs.gate.outputs.run == 'true'
+    permissions:
+      contents: read
+      actions: write   # relanzarse en otro runner cuando YouTube bloquea la IP
     # De a una: dos corridas a la vez podrían publicar la misma nota pendiente.
     concurrency:
-      group: news-publish
+      # Las pruebas (probe) no publican: van aparte para no frenar ni desplazar una real.
+      group: ${{ inputs.format == 'probe' && format('news-probe-{0}', github.run_id) || 'news-publish' }}
       cancel-in-progress: false
     runs-on: ubuntu-latest
     # Safety cap. Subió de 12 a 20 el 10-sep-2026, cuando el tráiler pasó a ir
@@ -167,85 +175,44 @@ jobs:
           echo "$HOME/.deno/bin" >> "$GITHUB_PATH"
           "$HOME/.deno/bin/deno" --version | head -1
 
-      # Cloudflare WARP como salida de yt-dlp: YouTube bloquea por IP a los
-      # runners (confirmado jul-2026: las 21 combinaciones cliente×cookies
-      # fallaron con "Sign in to confirm you're not a bot"); las IPs de WARP se
-      # clasifican como VPN de consumo y pasan. El perfil WireGuard se registró
-      # UNA vez fuera de CI (wgcf register desde el runner da 429) y vive en el
-      # secret WARP_WIREGUARD_CONFIG; wireproxy lo expone como SOCKS5 local SOLO
-      # para yt-dlp. Best-effort: si el túnel no levanta, YTDLP_PROXY queda vacío
-      # y el reel cae al slideshow como siempre.
-      - name: Start Cloudflare WARP proxy (wireproxy)
+      # YouTube bloquea por IP a los runners ("Sign in to confirm you're not a
+      # bot"), así que yt-dlp sale por Cloudflare WARP. El script prueba la IP con
+      # un video real y la rota hasta dar con una sana, con y sin cookies. El
+      # perfil WireGuard se registró UNA vez fuera de CI (wgcf da 429 en el runner).
+      - name: Buscar una IP que YouTube no bloquee
         if: env.NEWS_FORMAT != 'post'
         env:
           WARP_WIREGUARD_CONFIG: ${{ secrets.WARP_WIREGUARD_CONFIG }}
-        run: |
-          if [ -z "$WARP_WIREGUARD_CONFIG" ]; then
-            echo "sin secret WARP_WIREGUARD_CONFIG — yt-dlp corre directo (slideshow probable)"
-            exit 0
-          fi
-          cd "$RUNNER_TEMP"
-          # Versión pineada con URL directa (la API de releases devolvía null desde CI)
-          curl -sL -o wireproxy.tar.gz \
-            "https://github.com/whyvl/wireproxy/releases/download/v1.1.2/wireproxy_linux_amd64.tar.gz"
-          tar -xzf wireproxy.tar.gz
-          printf '%s\n\n[Socks5]\nBindAddress = 127.0.0.1:1080\n' "$WARP_WIREGUARD_CONFIG" > wp.conf
-
-          # El handshake de WireGuard NO es instantáneo y a veces se pierde: el
-          # 22-ago-2026 a las 17:14 UTC wireproxy mandó 3 handshake initiations
-          # (17:15:02, :07, :12) sin respuesta y el paso —que asumía 3 s y hacía
-          # un solo curl— se rindió a los ~18 s. Ese reel salió sin video.
-          # Ahora se SONDEA hasta 30 s por intento y se reintenta 3 veces
-          # reiniciando el túnel, que es lo que fuerza un handshake nuevo (y de
-          # paso puede caer en otra IP de salida).
-          # El techo total es 90 s a propósito: un handshake que anda resuelve en
-          # <2 s, así que esperar más no compra nada y el job tiene un cap de 12 min.
-          start_warp() {
-            pkill -f '[w]ireproxy' 2>/dev/null || true
-            nohup ./wireproxy -c wp.conf > "wireproxy-$1.log" 2>&1 &
-            local deadline=$((SECONDS + 30))
-            while [ "$SECONDS" -lt "$deadline" ]; do
-              WARP_IP=$(curl -s -m 5 --proxy socks5h://127.0.0.1:1080 ifconfig.me || true)
-              if [ -n "$WARP_IP" ]; then return 0; fi
-              sleep 1
-            done
-            return 1
-          }
-
-          for attempt in 1 2 3; do
-            if start_warp "$attempt"; then
-              echo "WARP arriba en el intento $attempt (IP de salida: $WARP_IP)"
-              echo "YTDLP_PROXY=socks5h://127.0.0.1:1080" >> "$GITHUB_ENV"
-              exit 0
-            fi
-            echo "intento $attempt: WARP no respondió"
-            tail -3 "wireproxy-$attempt.log" || true
-          done
-          echo "WARP no levantó tras 3 intentos — yt-dlp corre directo (slideshow probable)"
-
-      # Cookies de YouTube: el remedio documentado para el bot-check "Sign in to
-      # confirm you're not a bot", que es lo ÚNICO que sigue tirando reels sin
-      # video una vez muerto el 403 del PO token. Pega aunque WARP esté arriba,
-      # cuando la IP de salida del túnel viene flagueada (22-ago-2026 23:17 UTC).
-      # Se habían sacado en jul-2026 porque ROMPÍAN a android_vr — ese cliente ya
-      # no se usa (ver "Install yt-dlp"), así que el motivo dejó de aplicar.
-      # Best-effort: sin el secret, o con las cookies vencidas, yt-dlp se comporta
-      # igual que hoy — nunca empeora.
-      - name: Write YouTube cookies
-        if: env.NEWS_FORMAT != 'post'
-        env:
           YOUTUBE_COOKIES: ${{ secrets.YOUTUBE_COOKIES }}
+        run: bash .github/scripts/youtube-egress.sh
+
+      # Cada runner sale por otra IP: entre el 15 y el 22-dic-2026, 9 de 28
+      # corridas salieron bloqueadas. Si rotar no alcanzó, se relanza en otra
+      # máquina ANTES de consumir noticias. En el tercer intento sigue igual,
+      # porque los videos de X no pasan por YouTube.
+      - name: Relanzar en otro runner si la IP sigue bloqueada
+        if: env.YT_EGRESS == 'blocked'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          REF: ${{ github.ref_name }}
+          ORIGIN: ${{ inputs.origin || github.event_name }}
+          ATTEMPT: ${{ inputs.attempt || '1' }}
         run: |
-          if [ -z "$YOUTUBE_COOKIES" ]; then
-            echo "sin secret YOUTUBE_COOKIES — yt-dlp corre sin cookies"
+          if ! [[ "$ATTEMPT" =~ ^[0-9]+$ ]] || [ "$ATTEMPT" -ge 3 ]; then
+            echo "::warning::YouTube bloqueó las IPs de $ATTEMPT runners seguidos — se publica solo si hay video fuera de YouTube"
             exit 0
           fi
-          printf '%s' "$YOUTUBE_COOKIES" > "$RUNNER_TEMP/yt-cookies.txt"
-          chmod 600 "$RUNNER_TEMP/yt-cookies.txt"
-          echo "YTDLP_COOKIES=$RUNNER_TEMP/yt-cookies.txt" >> "$GITHUB_ENV"
-          echo "cookies escritas ($(wc -l < "$RUNNER_TEMP/yt-cookies.txt") líneas)"
+          if gh workflow run news-cron.yml --repo "$REPO" --ref "$REF" \
+               -f format="$NEWS_FORMAT" -f origin="$ORIGIN" -f attempt="$((ATTEMPT + 1))"; then
+            echo "RELAUNCHED=true" >> "$GITHUB_ENV"
+            echo "::notice::IP bloqueada por YouTube: sigue el intento $((ATTEMPT + 1)) en otro runner"
+          else
+            echo "::warning::No se pudo relanzar — esta corrida sigue con la IP bloqueada"
+          fi
 
       - name: Cache NuGet packages
+        if: env.RELAUNCHED != 'true'
         uses: actions/cache@v4
         with:
           path: ~/.nuget/packages
@@ -253,16 +220,18 @@ jobs:
           restore-keys: nuget-scraper-
 
       - name: Restore
+        if: env.RELAUNCHED != 'true'
         run: dotnet restore scraper/AnimeIndex.Scraper/AnimeIndex.Scraper.csproj
 
       - name: Build
+        if: env.RELAUNCHED != 'true'
         run: dotnet build scraper/AnimeIndex.Scraper/AnimeIndex.Scraper.csproj --no-restore -c Release
 
       # Sin secrets de Instagram ni de la DB a propósito: esta corrida no
       # puede publicar nada aunque el código cambie. Los MP4 quedan en
       # RUNNER_TEMP y NO se suben: el repo es público y no distribuimos video.
       - name: Video probe (no publica)
-        if: env.NEWS_FORMAT == 'probe'
+        if: env.NEWS_FORMAT == 'probe' && env.RELAUNCHED != 'true'
         run: dotnet run --project scraper/AnimeIndex.Scraper --no-build -c Release -- --video-probe 15 "$RUNNER_TEMP/video-probe"
         env:
           Instagram__YtDlpProxy:       ${{ env.YTDLP_PROXY }}
@@ -271,7 +240,7 @@ jobs:
           Instagram__FfmpegTimeoutMinutes: "5"
 
       - name: Run news pipeline
-        if: env.NEWS_FORMAT != 'probe'
+        if: env.NEWS_FORMAT != 'probe' && env.RELAUNCHED != 'true'
         run: dotnet run --project scraper/AnimeIndex.Scraper --no-build -c Release -- --news
         env:
           ASPNETCORE_ENVIRONMENT: Production
@@ -283,7 +252,7 @@ jobs:
           Instagram__AccessToken:  ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
           Instagram__IgUserId:     ${{ secrets.INSTAGRAM_IG_USER_ID }}
           Instagram__ImgBbApiKey:  ${{ secrets.IMGBB_API_KEY }}
-          # SOCKS5 de WARP (ver paso "Start Cloudflare WARP proxy") — vacío si el
+          # SOCKS5 de WARP (ver paso "Buscar una IP que YouTube no bloquee") — vacío si el
           # túnel no levantó; el código solo agrega --proxy cuando no está vacío
           # Y el destino es YouTube (bilibili responde 412 a las IPs de WARP).
           Instagram__YtDlpProxy: ${{ env.YTDLP_PROXY }}
@@ -291,7 +260,7 @@ jobs:
           # "Install Deno"). Sin runtime, los clientes por defecto solo devuelven
           # imágenes. deno lo toma solo; node va explícito como respaldo.
           Instagram__YtDlpJsRuntimes: "node"
-          # Cookies de YouTube (ver paso "Write YouTube cookies") — vacío si no
+          # Cookies de YouTube (ver el mismo paso) — vacío si no
           # hay secret. Solo se mandan a YouTube, nunca a bilibili ni a X.
           Instagram__YtDlpCookiesPath: ${{ env.YTDLP_COOKIES }}
           # ── Cloudinary (host de imágenes preferido — key-auth, sin throttle de IP) ──
