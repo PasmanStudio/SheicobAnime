@@ -516,6 +516,14 @@ public class YouTubeVideoTests
         Assert.Throws<InvalidOperationException>(() => VideoRenderService.IsPaced([paced, plain]));
     }
 
+    [Fact]
+    public void StripCallToAction_KeepsTheGreetingToTheCommunity()
+    {
+        var plan = new VideoPlan { Scenes = [new() { Narration = "Los leo, Sheicobs. ¿Quién fue? Suscríbanse a Sheicob Anime." }] };
+        plan.StripCallToAction();
+        Assert.Equal("Los leo, Sheicobs. ¿Quién fue?", plan.Scenes[0].Narration);
+    }
+
     // ── Tomas ancladas a la narración ──────────────────────────────────────
 
     [Fact]

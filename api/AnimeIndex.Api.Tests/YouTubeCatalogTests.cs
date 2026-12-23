@@ -363,6 +363,26 @@ public class YouTubeCatalogTests
         ]);
     }
 
+    /// <summary>Con las tomas revisadas, lo que sigue es el mismo plano reencuadrado o el próximo elegido: nunca otro.</summary>
+    [Fact]
+    public void ReviewedShots_NeverFillWithAnUnchosenPlano()
+    {
+        var pick = Library().PickShot("s1-trailer-004", 3)! with { Offset = 1 };
+        var again = VideoRenderService.Reframed(pick);
+        Assert.Equal(pick.Segment.Id, again.Segment.Id);
+        Assert.True(again.Again);
+        Assert.Equal(0, again.Offset);
+        Assert.False(VideoRenderService.Reframed(again).Again);
+
+        List<ShotReference?> specs = [new(ShotKind.Plano, "a"), new(ShotKind.Card, "12 años"), null, new(ShotKind.Plano, "b")];
+        Assert.Equal("b", VideoRenderService.NextPlano(specs, 1));
+        Assert.Null(VideoRenderService.NextPlano(specs, 3));
+
+        // Una toma larga no se parte: dura hasta la siguiente ancla.
+        var shots = ShotTiming.PlanAnchoredShots([12], [[0.0, 9.0]], pace: _ => (2.3, double.MaxValue, 0.8));
+        Assert.Equal([0, 1], shots.Select(s => s.Slot));
+    }
+
     [Fact]
     public void PickShot_ById_ClipWhenLongEnough()
     {

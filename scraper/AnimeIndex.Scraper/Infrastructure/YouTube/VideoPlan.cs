@@ -135,7 +135,7 @@ public sealed class VideoPlan
     public const int ClosingScenes = 2;
 
     private static readonly System.Text.RegularExpressions.Regex CallToAction = new(
-        @"suscr[ií]b|me gusta|\blikes?\b|campanita|Sheicob",
+        @"suscr[ií]b|me gusta|\blikes?\b|campanita|Sheicob\s+Anime",
         System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     /// <summary>

@@ -335,7 +335,9 @@ public sealed partial class VideoRenderService(
                     // Relleno con director: la frase sigue. El plano siguiente del mismo
                     // video (la misma escena del tráiler) o el mismo plano con otro
                     // movimiento; nunca uno cualquiera.
-                    pick = PickRelated(footage, catalog, focus!, shot, previous, out var following);
+                    var following = false;
+                    // Tomas revisadas a mano: sigue la misma, con otro encuadre. Nada que nadie eligió.
+                    pick = plan.ShotsReviewed ? Reframed(previous) : PickRelated(footage, catalog, focus!, shot, previous, out following);
                     continued = following ? $"continúa {previous.Segment.Id}" : pick?.Again == true ? "vuelve, con otro encuadre" : "continúa: otro plano del tema";
                     pick ??= previous with { AsClip = false };
                     source = pick.AsClip ? ShotSource.TrailerClip : ShotSource.TrailerStill;
@@ -344,7 +346,10 @@ public sealed partial class VideoRenderService(
                 else if (catalog is not null && (spec is null || spec.Kind is ShotKind.Card or ShotKind.Scene or ShotKind.KeyArt or ShotKind.Ai))
                 {
                     // Un dato no es una placa quieta: va animado encima de un plano del tema.
-                    pick = PickRelated(footage, catalog, focus!, shot, lastPick, out _);
+                    // Con tomas revisadas, el fondo del dato es el plano que sigue en la escena (o el que venía).
+                    pick = !plan.ShotsReviewed ? PickRelated(footage, catalog, focus!, shot, lastPick, out _)
+                        : NextPlano(intro.Specs[shot.Scene], shot.Slot) is { } next ? footage.PickShot(next, shot.Duration)
+                        : lastPick is null ? null : Reframed(lastPick);
                     if (pick is not null)
                     {
                         source = pick.AsClip ? ShotSource.TrailerClip : ShotSource.TrailerStill;
@@ -457,11 +462,11 @@ public sealed partial class VideoRenderService(
                     var lasts = Math.Max(MinPieceFrames, (int)(pick.Length / (focus!.IsStory(shot.Scene) ? 0.65 : 0.8) * Fps));
                     footage.Seen(pick, Math.Min(pick.Length, entry.Frames / (double)Fps));
                     var rest = entry.Frames - lasts;
-                    var story = focus.IsStory(shot.Scene);
+                    var story = plan.ShotsReviewed || focus.IsStory(shot.Scene);
                     if (rest < (story ? Math.Max(StoryHoldFrames, (int)(entry.Frames * 0.45)) : MinPieceFrames)) break;
                     // En una historia, lo que sigue es lo que pasa enseguida en el video o el mismo
                     // momento más de cerca: otro plano cualquiera se adelanta a lo que se cuenta.
-                    var more = story
+                    var more = plan.ShotsReviewed ? Reframed(pick) : story
                         ? footage.PickFollowing(pick, rest / (double)Fps, window: 4, allowed: id => catalog.Find(id) is { } c && focus.Rank(shot.Scene, c) == ShotFocus.OnTopic)
                           ?? pick with { Offset = 0, Again = !pick.Again }
                         : PickRelated(footage, catalog, focus, shot with { Duration = rest / (double)Fps }, pick, out _);
@@ -960,6 +965,13 @@ public sealed partial class VideoRenderService(
             ?? footage.PickAgain(Up(ShotFocus.SameWorld), shot.Duration, 12);
     }
 
+    /// <summary>El mismo plano desde el principio, con el otro encuadre: se lee como un corte, no como un cuadro congelado.</summary>
+    public static FootagePick Reframed(FootagePick pick) => pick with { Offset = 0, Again = !pick.Again };
+
+    /// <summary>El próximo plano que eligió el director en la escena, después de <paramref name="slot"/>. Público para tests.</summary>
+    public static string? NextPlano(IReadOnlyList<ShotReference?> specs, int slot) =>
+        specs.Skip(slot + 1).FirstOrDefault(s => s is { Kind: ShotKind.Plano })?.Value;
+
     /// <summary>Una toma ya resuelta → su entrada en la línea de tiempo del editor.</summary>
     private async Task<EditShot> EditShotAsync(VideoShot shot, int frameCount, int seed, ShotSource source, FootagePick? pick, string image,
         ShotReference? spec, SeriesCatalog catalog, IReadOnlyList<string> keyArt, string narration, CutoutCache cutouts, string dir, CancellationToken ct)
@@ -1223,7 +1235,8 @@ public sealed partial class VideoRenderService(
             ? ShotTiming.PlanAnchoredShots(spans, anchors, opt.ShotSeconds)
             : ShotTiming.PlanAnchoredShots(spans, anchors, EditFillerSeconds, EditMaxHoldSeconds, EditMinShotSeconds,
                 // Una historia respira: se ve lo que se cuenta, sin un corte cada segundo y medio.
-                s => plan.Topics?.Any(t => t.Story && s + 1 >= t.From && s + 1 <= t.To) == true ? (3.0, 4.6, 1.9) : null);
+                // Con las tomas revisadas a mano, cada una dura hasta la siguiente: sin rellenos en el medio.
+                s => plan.ShotsReviewed ? (EditFillerSeconds, double.MaxValue, EditMinShotSeconds) : plan.Topics?.Any(t => t.Story && s + 1 >= t.From && s + 1 <= t.To) == true ? (3.0, 4.6, 1.9) : null);
         logger.LogInformation("Tomas ancladas: {Shots} ({Named} con referencia, {Missing} anclas no encontradas, tiempos {Src})",
             shots.Count, shots.Count(s => s.Slot >= 0), missing, heard.Count > 0 ? "alineados con la voz" : "estimados por letras");
         return shots;
