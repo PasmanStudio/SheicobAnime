@@ -591,7 +591,24 @@ public sealed class ShotDirector(GeminiClient gemini, ILogger<ShotDirector> logg
     /// </summary>
     public static DirectorOutcome Revalidate(VideoPlan plan, SeriesCatalog catalog)
     {
-        return Apply(plan, Current(plan), catalog);
+        if (!plan.ShotsReviewed) return Apply(plan, Current(plan), catalog);
+        var planos = 0;
+        foreach (var (scene, i) in plan.Scenes.Select((s, i) => (s, i)))
+        {
+            var words = ShotTiming.Tokens(scene.Narration);
+            var from = 0;
+            foreach (var shot in scene.Shots ?? [])
+            {
+                from = FindWords(words, ShotTiming.Tokens(shot.At), from)
+                    ?? throw new InvalidOperationException($"Escena {i + 1}: «{shot.At}» no está en la narración, en orden");
+                var r = ShotReference.Parse(shot.Show);
+                if (r.Kind != ShotKind.Plano) continue;
+                if (catalog.Find(r.Value) is not { Desc: not null } found || found.Usable == false)
+                    throw new InvalidOperationException($"Escena {i + 1}: el plano «{r.Value}» no existe o no es usable");
+                planos++;
+            }
+        }
+        return new DirectorOutcome([], plan.Scenes.Sum(s => s.Shots?.Count ?? 0), planos, 0);
     }
 
     /// <summary>Las tomas que ya trae el plan, como si las propusiera el director.</summary>

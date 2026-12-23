@@ -385,4 +385,23 @@ public class YouTubeCatalogTests
         // Después de 005 no queda nada cerca (020 está a 31 s): no hay continuación, nunca uno cualquiera.
         Assert.Null(library.PickFollowing(next, 3));
     }
+
+    [Fact]
+    public void Revalidate_KeepsReviewedShotsEvenWhenTheyRepeat()
+    {
+        const string shot = "plano: s1-trailer-012";
+        VideoPlan Plan(string second) => new()
+        {
+            ShotsReviewed = true,
+            Scenes =
+            [
+                new() { Narration = "David aparece.", Shots = [new() { At = "David aparece", Show = shot }] },
+                new() { Narration = "David vuelve.", Shots = [new() { At = "David vuelve", Show = second }] },
+            ],
+        };
+        var plan = Plan(shot);
+        Assert.Empty(ShotDirector.Revalidate(plan, Catalog()).Issues);
+        Assert.All(plan.Scenes, s => Assert.Equal(shot, s.Shots![0].Show));
+        Assert.Throws<InvalidOperationException>(() => ShotDirector.Revalidate(Plan("plano: no-existe"), Catalog()));
+    }
 }
