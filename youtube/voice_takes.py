@@ -4,8 +4,9 @@ VoxCPM2 no es estable: en la revisión del 22-dic-2026, con una toma por frase, 
 empalmes saltaban más de 3 semitonos y 44 de 176 frases arrancaban sin aire, con la
 primera sílaba comida. Acá se mide cada toma y gana la de MENOR puntaje:
   - texto:    letras que Whisper no reconoce, y el doble si faltan al principio o al final;
-  - tono:     distancia al tono de la voz (para que un párrafo pegue con el otro) y
-              saltos de registro adentro del párrafo;
+  - tono:     distancia al tono de la voz (para que un párrafo pegue con el otro);
+  - salto:    cambios de registro mayores a los de una narración real;
+  - plano:    la melodía se mueve menos que la de la voz real;
   - arranque: empieza ya con voz, sin aire previo;
   - ritmo:    demasiado rápida o demasiado lenta.
 """
@@ -16,6 +17,10 @@ import unicodedata
 import numpy as np
 
 TARGET_HZ = 142.0          # mediana de la voz elegida (receta F)
+# Medidos el 23-dic-2026 en 18 min de narración real de la misma persona, por ventanas de 17 s:
+# salto mediano 7,4 st (p75 8,7) y desvío mediano 4,5 st. Con el tope de 3 st que había antes
+# ganaban las tomas más planas.
+JUMP_MAX, SPREAD_MIN = 8.7, 4.5
 RATE_LOW, RATE_HIGH = 12.0, 18.5  # letras por segundo, con pausas
 
 
@@ -71,7 +76,8 @@ def measure(x, sr):
     n = len(x) // hop
     rms = np.sqrt(np.mean(np.asarray(x[:n * hop], np.float64).reshape(n, hop) ** 2, axis=1))
     voiced = np.where(rms > rms.max() * 0.03)[0]
-    return {"hz": float(np.median(v)), "jump": float(max(jumps, default=0.0)),
+    return {"hz": float(np.median(v)), "spread": float(np.std(12 * np.log2(v / np.median(v)))),
+            "jump": float(max(jumps, default=0.0)),
             "lead": int(voiced[0]), "seconds": (voiced[-1] - voiced[0] + 1) / 100}
 
 
@@ -84,7 +90,8 @@ def score(x, sr, expected, heard=None):
     parts = {
         "texto": text_error(expected, heard) if heard is not None else 0.0,
         "tono": 3.0 * max(0.0, abs(12 * np.log2(m["hz"] / TARGET_HZ)) - 0.7),
-        "salto": 2.0 * max(0.0, m["jump"] - 3.0),
+        "salto": 2.0 * max(0.0, m["jump"] - JUMP_MAX),
+        "plano": 6.0 * max(0.0, SPREAD_MIN - m["spread"]),
         "arranque": 4.0 if m["lead"] < 2 else 0.0,
         "ritmo": 3.0 * (max(0.0, rate - RATE_HIGH) + max(0.0, RATE_LOW - rate)),
     }

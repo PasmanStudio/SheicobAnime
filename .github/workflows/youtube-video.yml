@@ -43,6 +43,11 @@ on:
       takes:
         description: 'Tomas por párrafo con voxcpm2 (queda la mejor, youtube/voice_takes.py)'
         default: '3'
+      pron:
+        description: 'Molde de pronunciación y entonación de voxcpm2 (los de pron.tar.gpg)'
+        type: choice
+        options: [pron_b, pron_g, pron_h, pron_i]
+        default: pron_b
       brief:
         description: 'Brief del tema: youtube/briefs/<tema>.md (datos, preguntas y teorías de la gente)'
         required: false
@@ -292,11 +297,13 @@ jobs:
         env:
           TTS: ${{ inputs.tts || 'voxcpm2' }}
           TAKES: ${{ inputs.takes || '3' }}
+          PRON: ${{ inputs.pron || 'pron_b' }}
         run: |
           v="$RUNNER_TEMP/voice"
           if [ "$TTS" = "voxcpm2" ]; then
             ref=ref_largo; model=voxcpm2
-            if [ -f "$v/pron_b.wav" ]; then export PRON_WAV="$v/pron_b.wav" PRON_TXT="$v/pron_b.txt"; fi
+            if [ -f "$v/$PRON.wav" ]; then export PRON_WAV="$v/$PRON.wav" PRON_TXT="$v/$PRON.txt"
+            elif [ "$PRON" != pron_b ]; then echo "pron.tar.gpg no trae $PRON"; exit 1; fi
           else
             ref=ref_voz; [ -f "$v/ref_voz.wav" ] || ref=ref_largo; model=1.7B
           fi
