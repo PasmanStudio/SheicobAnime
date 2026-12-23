@@ -120,7 +120,7 @@ public class NewsRewriteService(
             // "arco del Incidente" y el tráiler es del Culling Game: un título solo
             // es poco material y el modelo rellenaba de memoria.
             sb.AppendLine("- Contá SOLO lo que dice ese material: obra, qué se anuncia, fecha, formato, estudio. "
-                        + "PROHIBIDO agregar de memoria arcos, trama, personajes, entregas anteriores o qué se ve en el video. "
+                        + "La premisa podés contarla si está escrita ahí. PROHIBIDO agregar de memoria arcos, trama, personajes, entregas anteriores o qué se ve en el video. "
                         + "Si el material es corto, el caption también: 1 o 2 párrafos alcanzan, y key_points puede traer solo 1 o 2 ideas. "
                         + "Los nombres de arcos o subtítulos van tal cual aparecen.");
             sb.AppendLine("- Nombrá la obra como se la conoce en Latinoamérica (Haikyu!!, Los diarios de la boticaria) y, si no estás "
@@ -135,23 +135,26 @@ public class NewsRewriteService(
         sb.AppendLine("Devolvé un JSON con exactamente estas claves:");
         sb.AppendLine("""
             {
-              "hook": "El título del video, en tipografía gigante: OBRA + QUÉ PASÓ, y la fecha o el número si es lo importante. De 3 a 7 palabras, máx 36 caracteres. Tiene que entenderse solo: nunca solo el nombre de la obra ni un verbo sin decir qué ('Dandadan confirma' está MAL, 'Dandadan vuelve en julio de 2027' está BIEN). Sin punto final. Escribilo normal: el renderer lo pasa a mayúsculas. Ej: 'Free Fire x anime: ya hay fecha', 'Murió el creador de Berserk'.",
+              "hook": "El título del video, en tipografía gigante: OBRA + QUÉ PASÓ, y la fecha o el número si es lo importante. De 3 a 7 palabras, máx 36 caracteres. Tiene que entenderse solo: si el material trae la fecha, usala en vez de 'pronto' o 'próximamente'; nunca solo el nombre de la obra ni un verbo sin decir qué ('Dandadan confirma' está MAL, 'Dandadan vuelve en julio de 2027' está BIEN). Sin punto final. Escribilo normal: el renderer lo pasa a mayúsculas. Ej: 'Free Fire x anime: ya hay fecha', 'Murió el creador de Berserk'.",
               "tipo": "una de estas, la que mejor describa la noticia: TRÁILER, ESTRENO, PELÍCULA, TEMPORADA, ANUNCIO, MÚSICA, MANGA, LIVE ACTION, VIDEOJUEGO, DOBLAJE.",
-              "datos": [{"etiqueta": "máx 18 caracteres: QUÉ ANUNCIARON, CUÁNDO, DÓNDE VERLO, ESTUDIO, DOBLAJE, QUÉ ADAPTA, DE QUÉ TRATA…", "dato": "el dato, máx 28 caracteres: 'Temporada 3', 'Julio de 2027', 'Science SARU'", "detalle": "contexto que le suma, máx 48 caracteres, o null"}],
+              "datos": [{"etiqueta": "máx 18 caracteres: CUÁNDO, QUÉ ANUNCIARON, DÓNDE VERLO, DE QUÉ TRATA, BASADO EN, OPENING, ESTUDIO, DOBLAJE, EPISODIOS…", "dato": "el dato, máx 28 caracteres: 'Temporada 3', 'Julio de 2027', 'Science SARU'", "detalle": "otro dato que lo completa, máx 48 caracteres, o null"}],
               "cuando": "CUÁNDO pasa lo que anuncia la noticia, corto y en español: '1 de julio 2026', 'enero 2027', 'otoño 2026', 'ya disponible', '20 de noviembre'. SOLO si la fecha aparece en el material de referencia. Si no aparece, null. NO la deduzcas, NO la estimes, NO uses tu conocimiento previo para completarla: una fecha equivocada es peor que ninguna.",
               "donde": "DÓNDE se va a poder ver, corto: 'Crunchyroll', 'Netflix', 'cines de Japón', 'Disney+'. Misma regla que cuando: SOLO si está en el material de referencia, si no null.",
               "resumen": "UNA frase COMPLETA de máximo 90 caracteres que se muestra sobre el video, debajo de la fecha. Tiene que entenderse sola, sin haber leído nada más, y cerrar con punto. Contá QUÉ pasó, no repitas el hook. Si no te entra en 90 caracteres, acortá la idea — NO la cortes por la mitad. Ej: 'MAPPA confirmó la cuarta temporada para el invierno de 2027.'",
               "headline": "titular original, atractivo, máx ~80 caracteres. Frase completa, SIN puntos suspensivos.",
               "lede": "una sola frase que amplíe el titular, máx ~110 caracteres. Completa, SIN puntos suspensivos.",
               "key_points": ["3 a 5 ideas cortas, autoconclusivas y bien distintas entre sí, máx ~95 caracteres cada una. Cada una es una frase COMPLETA, sin '...' ni recortes. Van en las slides."],
-              "caption": "la descripción de la publicación, máx 700 caracteres. PRIMERA FRASE: la noticia completa —obra, qué pasó y fecha si está— en máx 120 caracteres; es lo único que se lee sin tocar 'más'. Después 1 o 2 párrafos cortos con datos concretos que no estén en la primera frase. ÚLTIMA LÍNEA: una sola pregunta concreta sobre ESTA noticia, que un fan pueda contestar (nada de '¿qué opinás?'). PROHIBIDO abrir con 'La espera', 'Atención', 'Los fans de', 'Prepárense' o 'Grandes noticias'. PROHIBIDO pedir que etiqueten, compartan, guarden o comenten una palabra. Separá los párrafos con un salto de línea (\\n). Sin hashtags. Sin @.",
+              "caption": "la descripción de la publicación, máx 700 caracteres. PRIMERA FRASE: la noticia completa —obra, qué pasó y fecha si está— en máx 120 caracteres; es lo único que se lee sin tocar 'más'. Después 1 o 2 párrafos cortos con datos concretos del material que no estén en la primera frase; si no hay más datos, no lo alargues ni supongas quién participa. ÚLTIMA LÍNEA: una sola pregunta concreta sobre ESTA noticia, que nombre algo de la obra y que un fan pueda contestar (nada de '¿qué opinás?' ni '¿qué esperás ver?'). PROHIBIDO abrir con 'La espera', 'Atención', 'Los fans de', 'Prepárense' o 'Grandes noticias'. PROHIBIDO pedir que etiqueten, compartan, guarden o comenten una palabra. Separá los párrafos con un salto de línea (\\n). Sin hashtags. Sin @.",
               "hashtags": ["2 o 3 hashtags SIN el símbolo #, en minúscula y sin espacios: la obra y lo más específico de la noticia"]
             }
             """);
         sb.AppendLine();
         sb.AppendLine("SOBRE \"datos\": son tarjetas que van apareciendo durante el video y son lo que nosotros le SUMAMOS al tráiler. "
                     + "De 3 a 6, cada una con información distinta, de la más importante a la menos. No describas lo que se ve en el video "
-                    + "ni repitas el hook. SOLO datos del material de referencia: con 2 buenos alcanza, no rellenes.");
+                    + "ni repitas el hook. Buscá en TODO el material: premisa de la historia, obra original y su autor si está en alfabeto latino, "
+                    + "canción y artista, estudio, día de emisión, plataformas. SOLO datos que estén ahí: con 2 buenos alcanza. "
+                    + "PROHIBIDO el relleno: nada de 'anunciado oficialmente', 'el estudio continúa a cargo', 'gran expectativa' ni frases "
+                    + "que servirían para cualquier anime. Si el detalle no agrega un dato nuevo, null.");
         sb.AppendLine();
         // "cuando"/"donde" se renderizan como una línea propia sobre el video
         // ("1 DE JULIO 2026 • CRUNCHYROLL"), así que un dato equivocado queda
@@ -211,7 +214,8 @@ public class NewsRewriteService(
             // Se capan cortos: son una línea sobre el video, no una frase. Un
             // modelo que devuelve "a partir del 1 de julio de 2026 en exclusiva
             // por Crunchyroll" en `cuando` se descarta en vez de romper el layout.
-            Cuando: ShortMeta(dto.Cuando, 24), Donde: ShortMeta(dto.Donde, 22),
+            Cuando: ShortMeta(dto.Cuando, 24) is { } cuando && NewsFacts.IsGrounded(cuando, material) ? cuando : null,
+            Donde: ShortMeta(dto.Donde, 22),
             // 90 es el presupuesto real del renderer: más que eso no entra en 2
             // líneas sobre el video. Si el modelo se pasa se descarta entero —
             // recortarlo acá nos devolvería el mismo texto cortado que este

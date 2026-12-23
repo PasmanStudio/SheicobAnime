@@ -57,8 +57,10 @@ public static partial class NewsFacts
         void AddIfMissing(string label, string? value)
         {
             if (string.IsNullOrWhiteSpace(value)) return;
+            // "Verano 2027" ya está dicho si otra tarjeta dice "Verano de 2027".
+            var words = Words(value);
             if (cards.Any(c => c.Etiqueta.StartsWith(label, StringComparison.OrdinalIgnoreCase)
-                            || c.Dato.Contains(value, StringComparison.OrdinalIgnoreCase))) return;
+                            || words.IsSubsetOf(Words($"{c.Dato} {c.Detalle}")))) return;
             cards.Add(new NewsFact(label, char.ToUpperInvariant(value[0]) + value[1..]));
         }
         AddIfMissing("CUÁNDO", content.Cuando);
@@ -67,6 +69,10 @@ public static partial class NewsFacts
             cards.Insert(0, new NewsFact("LA NOTICIA", content.Resumen));
         return cards.Take(MaxFacts).ToList();
     }
+
+    private static HashSet<string> Words(string text) =>
+        Normalize(text).Split([' ', ',', '.', '·', '('], StringSplitOptions.RemoveEmptyEntries)
+            .Where(w => w is not ("de" or "del" or "el" or "la" or "en")).ToHashSet();
 
     /// <summary>True si todos los números y meses de <paramref name="text"/> están en el material.</summary>
     public static bool IsGrounded(string text, string material)

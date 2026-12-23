@@ -55,6 +55,9 @@ public class NewsFactsTests
             Datos = [new("CUÁNDO", "Julio de 2027"), new("ESTUDIO", "Science SARU")],
         };
         Assert.Equal(["CUÁNDO", "ESTUDIO", "DÓNDE"], NewsFacts.CardsFor(content).Select(c => c.Etiqueta));
+        // Caso real del 23-dic-2026: la fecha salía en dos tarjetas.
+        Assert.Single(NewsFacts.CardsFor(NewsContent.Empty("x") with
+            { Cuando = "verano 2027", Datos = [new("Fecha de estreno", "Verano de 2027")] }));
         Assert.Empty(NewsFacts.CardsFor(NewsContent.Empty("x")));
         Assert.Equal("LA NOTICIA", NewsFacts.CardsFor(NewsContent.Empty("x") with { Resumen = "Una frase." })[0].Etiqueta);
     }
