@@ -52,6 +52,7 @@ public static class OfficialProbe
         if (ai.IsConfigured)
         {
             var list = AnimeNewsPublisherService.SelectionList(items);
+            Task<string> AskGemini(string system, string user) => gemini.GenerateAsync(system, user, useWebSearch: false, ct);
             async Task<int?> AskAsync(string label, IReadOnlyList<string> published, bool express)
             {
                 var answer = await gemini.GenerateAsync(
@@ -59,14 +60,33 @@ public static class OfficialProbe
                 var (index, _) = AnimeNewsPublisherService.ParseSelection(answer, items.Count);
                 var repeated = AnimeNewsPublisherService.ParseRepeated(answer, items.Count, published.Count);
                 Console.WriteLine($"ELECCIÓN {label}: {(index is { } i ? items[i].Title : "ninguna")}");
+                var confirmed = await AnimeNewsPublisherService.ConfirmRepeatsAsync(items, repeated, published, AskGemini);
                 foreach (var r in repeated)
                 {
-                    var confirmed = AnimeNewsPublisherService.IsRepeatConfirmed(items[r.Item].Title, r.Published, published);
-                    Console.WriteLine($"   {(confirmed ? "repetida" : "NO confirmada, sigue en carrera")}: " +
+                    Console.WriteLine($"   {(confirmed.Contains(r.Item) ? "repetida" : "NO confirmada, sigue en carrera")}: " +
                                       $"{items[r.Item].Title} (de P{r.Published?.ToString() ?? "?"})");
                 }
                 return index;
             }
+
+            // Casos reales del 23-dic-2026: solo la 0 y la 1 son la misma obra que su publicada.
+            string[] titles =
+            [
+                "My Bias is Obsessed with Me estrenará anime en abril de 2027",
+                "Isshiki-san Wants to Know Love muestra fragmento de su ending en un nuevo tráiler",
+                "Medalist revela tráiler completo y tema de Tatsuya Kitani",
+                "TVアニメ「帰還者の魔法は特別です」第三期制作決定キャストメッセージ",
+            ];
+            string[] posted =
+            [
+                "El webtoon Oshi no Ichizu Sugiru Shuuchaku wo, Watashi wa Mada Shiranai tendrá una adaptación al anime",
+                "TVアニメ『一式さんは恋を知りたい。』本PV", "Sakamoto Days estrena tráiler de su temporada 2",
+                "JUJUTSU KAISEN estrenará su temporada 4 en octubre de 2027",
+            ];
+            var known = titles.Select(t => new AnimeNewsItem { SourceKey = "x", RssGuid = t, Title = t, ArticleUrl = "" }).ToList();
+            var same = await AnimeNewsPublisherService.ConfirmRepeatsAsync(
+                known, [new(0, 0), new(1, 1), new(2, 2), new(3, 3)], posted, AskGemini);
+            Console.WriteLine($"CONTROL DE REPETIDAS (esperado 0,1): {string.Join(',', same.Order())}");
 
             var best = await AskAsync("fija", [], express: false);
             await AskAsync("express", [], express: true);

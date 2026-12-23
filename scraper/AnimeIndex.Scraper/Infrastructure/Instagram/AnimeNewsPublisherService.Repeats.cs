@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using AnimeIndex.Api.Data.Entities;
 
 namespace AnimeIndex.Scraper.Infrastructure.Instagram;
 
@@ -56,17 +57,60 @@ public partial class AnimeNewsPublisherService
     }
 
     /// <summary>
-    /// ¿Se sostiene que <paramref name="title"/> repite algo publicado? Los dos
-    /// títulos tienen que nombrar la misma obra. Si uno está en japonés las
-    /// palabras no se pueden comparar: ahí alcanza con que la IA haya dicho a
-    /// cuál publicado se refiere. Público estático para tests.
+    /// ¿Se sostiene que <paramref name="title"/> repite algo publicado? True si
+    /// los dos títulos nombran la misma obra; false si la IA no dijo a cuál se
+    /// refiere y ninguno coincide. Null cuando las palabras no alcanzan para
+    /// decidir: la misma obra puede venir en japonés, en romaji o en inglés
+    /// ("My Bias is Obsessed with Me" es "Oshi no Ichizu Sugiru Shuuchaku wo…").
+    /// Público estático para tests.
     /// </summary>
-    public static bool IsRepeatConfirmed(string title, int? claimed, IReadOnlyList<string> published)
+    public static bool? IsRepeat(string title, int? claimed, IReadOnlyList<string> published)
     {
         if (claimed is not { } p) return published.Any(t => NamesSameWork(title, t));
-        return NamesSameWork(title, published[p])
-               || OfficialChannels.HasJapanese(title) != OfficialChannels.HasJapanese(published[p]);
+        return NamesSameWork(title, published[p]) ? true : null;
     }
+
+    /// <summary>
+    /// De las que la IA marcó como repetidas, las que de verdad lo son. Los pares
+    /// que no se resuelven por el nombre se le preguntan de nuevo a la IA, uno
+    /// por uno y sin el resto de la lista. Si esa consulta falla, la noticia
+    /// sigue en carrera: el mismo video igual no se publica dos veces.
+    /// </summary>
+    public static async Task<IReadOnlySet<int>> ConfirmRepeatsAsync(
+        IReadOnlyList<AnimeNewsItem> items, IReadOnlyList<RepeatedClaim> claims, IReadOnlyList<string> published,
+        Func<string, string, Task<string>> ask)
+    {
+        var confirmed = new HashSet<int>();
+        var doubtful = new List<RepeatedClaim>();
+        foreach (var claim in claims)
+        {
+            var verdict = IsRepeat(items[claim.Item].Title, claim.Published, published);
+            if (verdict == true) confirmed.Add(claim.Item);
+            else if (verdict is null) doubtful.Add(claim);
+        }
+        if (doubtful.Count == 0) return confirmed;
+
+        var pairs = string.Join("\n", doubtful.Select((d, n) =>
+            $"{n}: A = {items[d.Item].Title}" +
+            (string.IsNullOrWhiteSpace(items[d.Item].Summary) ? "" : $" ({Truncate(items[d.Item].Summary!, 200)})") +
+            $" | B = {published[d.Published!.Value]}"));
+        try
+        {
+            foreach (var n in ParseIndexList(await ask(SameWorkPrompt, pairs), "misma_obra", doubtful.Count))
+                confirmed.Add(doubtful[n].Item);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Sin la segunda respuesta quedan solo las que se confirmaron por el nombre.
+        }
+        return confirmed;
+    }
+
+    private const string SameWorkPrompt =
+        "Cada línea tiene dos titulares de noticias de anime, A y B. Decí en cuáles los dos hablan de LA MISMA OBRA. " +
+        "La misma obra puede aparecer con su título en japonés, en romaji, en inglés o en español: traducí los títulos " +
+        "antes de comparar. Que coincidan la fecha, el tipo de anuncio o el género no alcanza. Si no estás seguro, no " +
+        "la listes. Respondé SOLO un JSON: {\"misma_obra\": [<números de línea>]}";
 
     private static bool NamesSameWork(string a, string b) => WorkWords(a).Overlaps(WorkWords(b));
 

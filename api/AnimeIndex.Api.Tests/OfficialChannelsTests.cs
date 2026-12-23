@@ -1,3 +1,4 @@
+using AnimeIndex.Api.Data.Entities;
 using AnimeIndex.Scraper.Infrastructure;
 using AnimeIndex.Scraper.Infrastructure.AiRewrite;
 using AnimeIndex.Scraper.Infrastructure.Instagram;
@@ -151,24 +152,54 @@ public class OfficialChannelsTests
     [InlineData("Ikki Tousen Archetype Advent anuncia su estreno en 2027 con un tráiler e imagen")]
     [InlineData("A Returner’s Magic Should Be Special | Season 3 Production Announcement")]
     [InlineData("My Bias is Obsessed with Me estrenará anime en abril de 2027")]
-    public void IsRepeatConfirmed_RejectsWorksNeverPublished(string title)
+    public void IsRepeat_NeverConfirmsWorksNotPublished(string title)
     {
-        Assert.False(AnimeNewsPublisherService.IsRepeatConfirmed(title, null, Published));
+        Assert.False(AnimeNewsPublisherService.IsRepeat(title, null, Published));
         for (var p = 0; p < Published.Length; p++)
-            Assert.False(AnimeNewsPublisherService.IsRepeatConfirmed(title, p, Published), Published[p]);
+            Assert.Null(AnimeNewsPublisherService.IsRepeat(title, p, Published));
     }
 
     [Theory]
     [InlineData("Spy×Family confirma temporada 4 para octubre de 2027", "La cuarta temporada del anime SPY x FAMILY revela su fecha", true)]
     [InlineData("La serie de anime Sekiro: No Defeat se estrenará el 6 de enero de 2027", "El anime de Sekiro: No Defeat revela su video principal", true)]
     [InlineData("TVアニメ「SEKIRO: NO DEFEAT」メインPV｜2027.1.6 ON AIR", "El anime de Sekiro: No Defeat revela su video principal", true)]
-    // Uno en japonés y otro en español: no hay palabras para comparar, vale lo que dijo la IA
-    [InlineData("Isshiki-san estrena su video musical", "TVアニメ『一式さんは恋を知りたい。』本PV", true)]
-    // Los dos en japonés: tiene que coincidir el nombre entre comillas
     [InlineData("『一式さんは恋を知りたい。』メインPV", "TVアニメ『一式さんは恋を知りたい。』本PV", true)]
-    [InlineData("TVアニメ「帰還者の魔法は特別です」メインPV", "TVアニメ『一式さんは恋を知りたい。』メインPV", false)]
-    public void IsRepeatConfirmed_ComparesTheWork(string title, string published, bool expected) =>
-        Assert.Equal(expected, AnimeNewsPublisherService.IsRepeatConfirmed(title, 0, [published]));
+    // La misma obra con otro nombre no se puede decidir por las palabras
+    [InlineData("Isshiki-san estrena su video musical", "TVアニメ『一式さんは恋を知りたい。』本PV", null)]
+    [InlineData("TVアニメ「帰還者の魔法は特別です」メインPV", "TVアニメ『一式さんは恋を知りたい。』メインPV", null)]
+    public void IsRepeat_ComparesTheWork(string title, string published, bool? expected) =>
+        Assert.Equal(expected, AnimeNewsPublisherService.IsRepeat(title, 0, [published]));
+
+    [Fact]
+    public async Task ConfirmRepeats_AsksOnlyAboutTheDoubtfulOnes()
+    {
+        string[] titles =
+        [
+            "Sakamoto Days confirma su segunda temporada", "Medalist revela tráiler completo",
+            "My Bias is Obsessed with Me estrenará anime", "Ikki Tousen anuncia su estreno",
+        ];
+        var items = titles.Select(t => new AnimeNewsItem { Title = t }).ToList();
+        string[] published = ["Sakamoto Days estrena tráiler", "Oshi no Ichizu Sugiru tendrá anime"];
+        AnimeNewsPublisherService.RepeatedClaim[] claims = [new(0, 0), new(1, 0), new(2, 1), new(3, null)];
+
+        var asked = "";
+        var confirmed = await AnimeNewsPublisherService.ConfirmRepeatsAsync(items, claims, published, (_, pairs) =>
+        {
+            asked = pairs;
+            return Task.FromResult("{\"misma_obra\": [1, 8]}");
+        });
+
+        Assert.Equal([0, 2], confirmed.Order());
+        Assert.StartsWith("0: A = Medalist", asked);
+        Assert.Contains("\n1: A = My Bias", asked);
+        Assert.DoesNotContain("Sakamoto Days confirma", asked);
+        Assert.DoesNotContain("Ikki", asked);
+
+        // Si la segunda consulta falla, valen solo las confirmadas por el nombre
+        confirmed = await AnimeNewsPublisherService.ConfirmRepeatsAsync(
+            items, claims, published, (_, _) => throw new HttpRequestException("503"));
+        Assert.Equal([0], confirmed);
+    }
 
     [Fact]
     public void PublishedTitlesPrompt_NumbersWhatWasPublished()

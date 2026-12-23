@@ -444,7 +444,7 @@ public partial class AnimeNewsPublisherService(
     {
         int? chosen = null;
         IReadOnlySet<int> flagged = new HashSet<int>();
-        var repeatedIdx = new HashSet<int>();
+        IReadOnlySet<int> repeatedIdx = new HashSet<int>();
         if (!string.IsNullOrWhiteSpace(aiSettings.ApiKey))
         {
             try
@@ -456,15 +456,13 @@ public partial class AnimeNewsPublisherService(
                     SelectionList(items), useWebSearch: false, ct);
 
                 (chosen, flagged) = ParseSelection(response, items.Count);
-                foreach (var claim in ParseRepeated(response, items.Count, published.Count))
-                {
-                    if (IsRepeatConfirmed(items[claim.Item].Title, claim.Published, published))
-                        repeatedIdx.Add(claim.Item);
-                    else
-                        logger.LogInformation(
-                            "AnimeNews: la IA la marcó repetida pero no está entre lo publicado, sigue en carrera → [{Source}] \"{Title}\"",
-                            items[claim.Item].SourceKey, Truncate(items[claim.Item].Title, 80));
-                }
+                var claims = ParseRepeated(response, items.Count, published.Count);
+                repeatedIdx = await ConfirmRepeatsAsync(items, claims, published,
+                    (system, user) => gemini.GenerateAsync(system, user, useWebSearch: false, ct));
+                foreach (var claim in claims.Where(r => !repeatedIdx.Contains(r.Item)))
+                    logger.LogInformation(
+                        "AnimeNews: la IA la marcó repetida pero no está entre lo publicado, sigue en carrera → [{Source}] \"{Title}\"",
+                        items[claim.Item].SourceKey, Truncate(items[claim.Item].Title, 80));
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
