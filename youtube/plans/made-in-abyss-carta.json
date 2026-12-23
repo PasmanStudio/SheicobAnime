@@ -17,1732 +17,1580 @@
   "scenes": [
     {
       "visual": "keyart",
-      "narration": "Muy, pero muy buen día, Sheicobs. Hoy vamos a meternos en una de las preguntas más raras de Made in Abyss: ¿quién escribió la carta que hizo bajar a Riko?",
+      "narration": "Muy, pero muy buen día, Sheicobs. Hoy quiero que exploremos juntos una de las preguntas más raras de Made in Abyss: ¿quién escribió la carta que hizo bajar a Riko?",
       "shots": [
         {
-          "at": "Muy, pero muy",
+          "at": "Muy, pero muy buen",
           "show": "keyart"
         }
       ]
     },
     {
-      "narration": "Riko bajó al Abismo por una carta de su madre. Decía una sola cosa: te espero en el fondo. El problema es que esa letra no era la de su madre.",
+      "narration": "Piénsenlo así: una niña baja al lugar más peligroso del mundo porque recibe un mensaje de su madre, que supuestamente la espera en el fondo. Pero hay un problema: esa letra no era la de su madre.",
       "visual": "keyart",
       "shots": [
         {
-          "at": "Riko bajó al",
+          "at": "Piénsenlo así: una niña",
           "show": "character: Riko"
         }
       ]
     },
     {
-      "narration": "El mensaje llegó junto al silbato blanco de ella, una señal de que habría muerto abajo. Aun así, Riko decidió bajar.",
+      "narration": "Y hay algo peor. El mensaje llegó junto al silbato blanco de ella, y cuando un silbato blanco vuelve solo, lo normal es pensar que su dueña murió. Aun así, Riko decidió bajar.",
       "visual": "ai",
       "shots": [
         {
-          "at": "El mensaje llegó",
+          "at": "Y hay algo peor.",
           "show": "scene: ornate carved white whistle resting next to folded field notes on a wooden table"
         },
         {
-          "at": "señal de que",
+          "at": "y cuando un silbato",
           "show": "scene: solemn memorial atmosphere with drifting white petals in a town"
         },
         {
-          "at": "Aun así Riko",
+          "at": "lo normal es pensar",
           "show": "character: Riko"
         }
       ]
     },
     {
-      "narration": "Esta niña de doce años sueña con encontrarla, aunque sabe que puede no volver. La acompaña Reg, un niño robot sin memoria que busca su origen y arriesga su cuerpo para cuidarla.",
+      "narration": "Tiene doce años, sueña con encontrarla y sabe que quizás no vuelva. La acompaña Reg, un niño robot que perdió la memoria y que arriesga su propio cuerpo para cuidarla.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Esta niña de",
+          "at": "Tiene doce años, sueña",
           "show": "card: 12 años | Edad de Riko | character: Riko"
         },
         {
-          "at": "sabe que puede",
+          "at": "quizás no vuelva. La",
           "show": "scene: vast dark chasm seen from the rocky edge at dusk"
         },
         {
-          "at": "La acompaña Reg",
+          "at": "La acompaña Reg, un",
           "show": "character: Reg"
         },
         {
-          "at": "sin memoria que",
+          "at": "perdió la memoria y",
           "show": "scene: "
         },
         {
-          "at": "arriesga su cuerpo",
+          "at": "su propio cuerpo para",
           "show": "scene: small mechanical boy with extendable arms shielding a girl in a dark cavern"
         }
       ]
     },
     {
-      "narration": "Antes de seguir, un aviso. Aquí hay spoilers de las dos temporadas de Made in Abyss y de la película de dos mil veinte. El final de la nueva película no se cuenta.",
+      "narration": "Un aviso antes de seguir: aquí hay spoilers de las dos temporadas y de la película de dos mil veinte. De la película nueva no les voy a contar el final.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Antes de seguir",
+          "at": "Un aviso antes de",
           "show": "scene: explorers standing at the rim of a colossal sunlit crater"
         },
         {
-          "at": "dos temporadas de",
+          "at": "las dos temporadas y",
           "show": "card: 2 temporadas | poster: Made in Abyss"
         },
         {
-          "at": "Made in Abyss",
+          "at": "y de la película",
           "show": "poster: Made in Abyss"
         },
         {
-          "at": "Made in Abyss",
-          "show": "card: Made"
-        },
-        {
-          "at": "Abyss y de",
+          "at": "película de dos mil",
           "show": "card: Abyss"
         },
         {
-          "at": "la película de",
-          "show": "card: Película de 2020 | Spoilers incluidos | poster: Made in Abyss: Dawn of the Deep Soul"
-        },
-        {
-          "at": "El final de",
+          "at": "De la película nueva",
           "show": "scene: mysterious misty forest deep underground with glowing plants"
         }
       ]
     },
     {
-      "narration": "Si su madre no escribió esa nota, ¿quién llamó a Riko hasta el fondo? Pero antes de llegar a la carta, hace falta responder algo básico: ¿por qué alguien bajaría a un lugar así?",
+      "narration": "Entonces, si su madre no escribió esa nota, ¿quién la escribió? Para responder eso, primero hay que entender algo más básico: ¿por qué alguien querría bajar a un lugar así?",
       "visual": "ai",
       "shots": [
         {
-          "at": "Si su madre",
+          "at": "Entonces, si su madre",
           "show": "character: Lyza"
         },
         {
-          "at": "quién llamó a",
+          "at": "¿quién la escribió? Para",
           "show": "character: Riko"
         },
         {
-          "at": "antes de llegar",
+          "at": "Para responder eso, primero",
           "show": "scene: close up of an ancient weathered stone tablet with strange writing"
         },
         {
-          "at": "por qué alguien",
+          "at": "¿por qué alguien querría",
           "show": "scene: panoramic view looking down into an enormous circular abyss filled with clouds"
         }
       ]
     },
     {
-      "narration": "Por eso hay que empezar en Orth, la ciudad construida alrededor del Abismo. Es el último lugar sin explorar del mundo, un pozo enorme lleno de criaturas y reliquias antiguas.",
+      "narration": "Todo empieza en Orth, una ciudad construida alrededor de un pozo gigantesco. Ese pozo es el Abismo, el último lugar sin explorar del mundo, lleno de criaturas y de reliquias antiguas.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Por eso hay",
+          "at": "Todo empieza en Orth,",
           "show": "scene: cliffside steampunk town built in terraces around a giant pit"
         },
         {
-          "at": "Orth la ciudad",
+          "at": "alrededor de un pozo",
           "show": "card: Orth"
         },
         {
-          "at": "Abismo Es el",
+          "at": "el último lugar sin",
           "show": "card: Abismo"
         },
         {
-          "at": "lleno de criaturas",
+          "at": "lleno de criaturas y",
           "show": "scene: strange wild beasts and glowing ancient artifacts inside a mossy cavern"
         }
       ]
     },
     {
-      "narration": "Hace mil novecientos años que los saqueadores de cavernas bajan por esos tesoros. Cuanto más hondo están, más valen.",
+      "narration": "Hace mil novecientos años que hay gente bajando a buscar esos tesoros, y la regla es simple: cuanto más hondo están, más valen.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Hace mil novecientos",
+          "at": "Hace mil novecientos años",
           "show": "card: 1.900 años | Exploración del Abismo"
         },
         {
-          "at": "saqueadores de cavernas",
+          "at": "bajando a buscar esos",
           "show": "scene: cave divers descending with ropes and lanterns down a steep cliff"
         },
         {
-          "at": "Cuanto más hondo",
+          "at": "cuanto más hondo están,",
           "show": "card: Cuanto"
         }
       ]
     },
     {
-      "narration": "Riko creció ahí, en el orfanato Belchero, donde los hijos de exploradores desaparecidos aprenden el oficio. Con las reliquias que encuentran ayudan a sostener la casa. El sueño de Riko es ser un Silbato Blanco, el rango más alto, igual que su madre.",
+      "narration": "Riko creció ahí, en el orfanato Belchero, donde los hijos de exploradores desaparecidos aprenden el oficio y ayudan a mantener la casa con las reliquias que encuentran. Ella sueña con llegar al rango más alto, el de Silbato Blanco, igual que su madre.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Riko creció ahí",
+          "at": "Riko creció ahí, en",
           "show": "character: Riko"
         },
         {
-          "at": "Belchero donde los",
+          "at": "donde los hijos de",
           "show": "card: Belchero"
         },
         {
-          "at": "Con las reliquias",
+          "at": "ayudan a mantener la",
           "show": "scene: children wearing helmets and backpacks sorting small relics in a workshop"
         },
         {
-          "at": "El sueño de",
+          "at": "Ella sueña con llegar",
           "show": "scene: "
         },
         {
-          "at": "Silbato Blanco el",
-          "show": "card: Silbato Blanco"
-        },
-        {
-          "at": "igual que su",
+          "at": "igual que su madre.",
           "show": "character: Lyza"
         }
       ]
     },
     {
-      "narration": "Ella era Lyza la Aniquiladora, una de las exploradoras más reconocidas de Orth. Quiso llegar al fondo y desapareció en su último descenso.",
+      "narration": "Su madre era Lyza la Aniquiladora, una de las exploradoras más famosas de Orth. Un día bajó para llegar al fondo, y nunca volvió.",
       "visual": "keyart",
       "shots": [
         {
-          "at": "Ella era Lyza",
+          "at": "Su madre era Lyza",
           "show": "character: Lyza"
         },
         {
-          "at": "Aniquiladora una de",
+          "at": "una de las exploradoras",
           "show": "card: Aniquiladora"
         },
         {
-          "at": "más reconocidas de",
+          "at": "exploradoras más famosas de",
           "show": "scene: crowd of townspeople watching a legendary explorer standing on a cliff"
         },
         {
-          "at": "Quiso llegar al",
+          "at": "Un día bajó para",
           "show": "card: Quiso"
         }
       ]
     },
     {
-      "narration": "El problema no es bajar, sino intentar volver. Al subir, la Maldición del Abismo golpea el cuerpo. Cuando Riko regresa de explorar cerca del borde, apenas siente mareo.",
+      "narration": "Porque lo más peligroso del Abismo no es bajar, es volver. Cuando alguien sube, la Maldición golpea su cuerpo. Cerca del borde, Riko apenas siente un mareo.",
       "visual": "ai",
       "shots": [
         {
-          "at": "El problema no",
+          "at": "Porque lo más peligroso",
           "show": "scene: rocky path spiraling downward into shadow"
         },
         {
-          "at": "Al subir la",
+          "at": "Abismo no es bajar,",
           "show": "ai: invisible dark purple force field rising like mist in a cavern"
         },
         {
-          "at": "Maldición del Abismo",
+          "at": "Cuando alguien sube, la",
           "show": "card: Maldición del Abismo"
         },
         {
-          "at": "Cuando Riko regresa",
+          "at": "la Maldición golpea su",
           "show": "character: Riko"
         },
         {
-          "at": "apenas siente mareo",
+          "at": "Riko apenas siente un",
           "show": "scene: young girl holding her head looking dizzy while climbing a hill"
         }
       ]
     },
     {
-      "narration": "Alejarse más de unos cientos de metros ya sería mortal para ella, y por eso depende de Reg. Más abajo, ni siquiera los rescatistas logran avanzar porque el ascenso provoca alucinaciones, sangrado y pérdida de los sentidos.",
+      "narration": "Pero unos cientos de metros más abajo, para ella ya sería mortal, y por eso depende tanto de Reg. Más hondo todavía, el ascenso provoca alucinaciones, sangrado y hasta la pérdida de los sentidos.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Alejarse más de",
+          "at": "Pero unos cientos de",
           "show": "scene: deep chasm edge dropping into thick mist"
         },
         {
-          "at": "Alejarse más de",
-          "show": "card: Alejarse"
-        },
-        {
-          "at": "y por eso",
+          "at": "y por eso depende",
           "show": "scene: "
         },
         {
-          "at": "depende de Reg",
-          "show": "character: Reg"
-        },
-        {
-          "at": "ni siquiera los",
+          "at": "Más hondo todavía, el",
           "show": "scene: exhausted divers struggling to climb in dark mist"
         },
         {
-          "at": "provoca alucinaciones sangrado",
+          "at": "sangrado y hasta la",
           "show": "scene: distorted red and purple visual hallucinations in a dark cave"
         }
       ]
     },
     {
-      "narration": "Si alguien cruza más allá de la quinta capa, ya no regresa. Quien intenta subir desde ahí pierde su forma humana o muere.",
+      "narration": "Y después de la quinta capa ya no hay regreso. Quien intenta subir desde ahí muere, o deja de ser humano.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Si alguien cruza",
+          "at": "Y después de la",
           "show": "card: Más allá de la 5ª capa | Sin retorno"
         },
         {
-          "at": "Quien intenta subir",
+          "at": "Quien intenta subir desde",
           "show": "ai: human silhouette dissolving into swirling dark shadows"
         }
       ]
     },
     {
-      "narration": "Cuando su silbato blanco volvió arriba, la ciudad dio por muerta a Lyza y despidió su alma en un festival. Riko, en cambio, encontró en ese envío una razón para bajar.",
+      "narration": "Por eso, cuando el silbato de Lyza volvió a la superficie, la ciudad la dio por muerta y la despidió con un festival. Riko, en cambio, vio en ese mismo envío una razón para bajar.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Cuando su silbato",
+          "at": "Por eso, cuando el",
           "show": "scene: white whistle lying on dark cloth while night lanterns float over town"
         },
         {
-          "at": "a Lyza y",
+          "at": "la ciudad la dio",
           "show": "character: Lyza"
         },
         {
-          "at": "Riko en cambio",
+          "at": "la despidió con un",
           "show": "character: Riko"
         },
         {
-          "at": "una razón para",
+          "at": "una razón para bajar.",
           "show": "scene: young girl packing a backpack with a determined expression"
         }
       ]
     },
     {
-      "narration": "Pero ¿qué traía ese paquete para convencer a una niña de no volver? Junto al silbato blanco de Lyza llegaron varias hojas con sus notas de campo. Un explorador las subió a la superficie tras recibirlas desde la segunda capa.",
+      "narration": "¿Y qué traía ese paquete para convencer a una niña de no volver? Además del silbato, había varias hojas con las notas de campo de Lyza, que un explorador había recibido en la segunda capa.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Pero qué traía",
+          "at": "¿Y qué traía ese",
           "show": "scene: bundle of old parchment pages tied together with a white whistle"
         },
         {
-          "at": "a una niña",
+          "at": "a una niña de",
           "show": "scene: "
         },
         {
-          "at": "silbato blanco de",
+          "at": "Además del silbato, había",
           "show": "character: Lyza"
         },
         {
-          "at": "varias hojas con",
+          "at": "había varias hojas con",
           "show": "scene: open leather journal pages filled with ink sketches and notes"
         },
         {
-          "at": "Un explorador las",
+          "at": "que un explorador había",
           "show": "scene: cloaked cave diver climbing up rocky cavern wall carrying a parcel"
-        },
-        {
-          "at": "superficie tras recibirlas",
-          "show": "scene: "
         }
       ]
     },
     {
-      "narration": "Entre esos apuntes había dibujos de criaturas que nadie en la ciudad conocía. En una página aparecía el boceto de una figura muy parecida a Reg.",
+      "narration": "En esas hojas había dibujos de criaturas que nadie en la ciudad conocía. Y en una de ellas, el boceto de una figura muy parecida a Reg.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Entre esos apuntes",
+          "at": "En esas hojas había",
           "show": "scene: detailed hand drawn illustrations of strange abyssal monsters on aged paper"
         },
         {
-          "at": "criaturas que nadie",
+          "at": "criaturas que nadie en",
           "show": "scene: "
         },
         {
-          "at": "En una página",
+          "at": "Y en una de",
           "show": "scene: ink sketch of a small armored figure with helmet and cloak"
         },
         {
-          "at": "muy parecida a",
+          "at": "muy parecida a Reg.",
           "show": "character: Reg"
         }
       ]
     },
     {
-      "narration": "Pero lo que empujó a Riko a armar su mochila fue una nota suelta. Tenía una sola frase: en el fondo del inframundo estaré esperando.",
+      "narration": "Pero lo que hizo que Riko armara su mochila fue una nota suelta, con una sola frase: en el fondo del inframundo estaré esperando.",
       "visual": "keyart",
       "shots": [
         {
-          "at": "Pero lo que",
+          "at": "Pero lo que hizo",
           "show": "character: Riko"
         },
         {
-          "at": "armar su mochila",
+          "at": "armara su mochila fue",
           "show": "scene: young girl strapping a large hiking backpack in a small room"
         },
         {
-          "at": "una nota suelta",
+          "at": "una nota suelta, con",
           "show": "scene: close up of a small worn note held in trembling hands"
         },
         {
-          "at": "en el fondo",
+          "at": "en el fondo del",
           "show": "card: En el fondo del inframundo estaré esperando | La nota misteriosa"
         }
       ]
     },
     {
-      "narration": "Con esa idea fija, Riko dejó el orfanato y bajó junto a Reg. En la segunda capa encontraron a Ozen.",
+      "narration": "Con esa frase en la cabeza, Riko dejó el orfanato y bajó junto a Reg. Y en la segunda capa se encontraron con Ozen.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Con esa idea",
+          "at": "Con esa frase en",
           "show": "character: Riko"
         },
         {
-          "at": "dejó el orfanato",
+          "at": "Riko dejó el orfanato",
           "show": "scene: two small figures walking away from town at dawn toward the pit"
         },
         {
-          "at": "bajó junto a",
+          "at": "y bajó junto a",
           "show": "character: Reg"
         },
         {
-          "at": "encontraron a Ozen",
+          "at": "encontraron con Ozen.",
           "show": "character: Ozen"
-        },
-        {
-          "at": "Ozen",
-          "show": "card: Ozen"
         }
       ]
     },
     {
-      "narration": "Ella es la Silbato Blanco que entrenó a Lyza. Ozen vive en su campamento de la segunda capa y trata a los recién llegados con dureza. Quiere comprobar si la niña tiene fuerza para sobrevivir ahí abajo.",
+      "narration": "Ozen también es Silbato Blanco, y fue la maestra de Lyza. Vive ahí abajo, en su campamento, y recibe a Riko con mucha dureza, porque quiere saber si esa niña tiene lo necesario para sobrevivir.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Ella es la",
+          "at": "Ozen también es Silbato",
           "show": "character: Ozen"
         },
         {
-          "at": "Silbato Blanco que",
-          "show": "card: Silbato Blanco"
-        },
-        {
-          "at": "que entrenó a",
+          "at": "y fue la maestra",
           "show": "character: Lyza"
         },
         {
-          "at": "campamento de la",
+          "at": "Vive ahí abajo, en",
           "show": "scene: dim underground stone outpost hanging in an inverted forest"
         },
         {
-          "at": "trata a los",
+          "at": "y recibe a Riko",
           "show": "scene: tall imposing woman in dark cloak staring down sternly"
         },
         {
-          "at": "Quiere comprobar si",
+          "at": "porque quiere saber si",
           "show": "scene: young girl and robot boy standing nervously in a stone room"
         }
       ]
     },
     {
-      "narration": "Riko esperaba que Ozen le confirmara que su madre seguía viva. Ozen le dijo algo muy distinto. Le aseguró sin rodeos que esa letra no era de Lyza.",
+      "narration": "Riko esperaba que ella le confirmara que su madre seguía viva. Pero Ozen, sin ningún rodeo, le dijo otra cosa: esa letra no es de Lyza.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Riko esperaba que",
+          "at": "Riko esperaba que ella",
           "show": "character: Riko"
         },
         {
-          "at": "que su madre",
+          "at": "que su madre seguía",
           "show": "character: Lyza"
         },
         {
-          "at": "Ozen le dijo",
+          "at": "Pero Ozen, sin ningún",
           "show": "character: Ozen"
         },
         {
-          "at": "esa letra no",
+          "at": "esa letra no es",
           "show": "scene: close up of hand pointing at crooked symbols on a dark plate"
         }
       ]
     },
     {
-      "narration": "Su madre no escribiría así ni en broma. El texto tenía trazos grandes y torcidos, en un alfabeto antiguo. Ni siquiera estaba en papel, sino sobre una reliquia resistente.",
+      "narration": "Según ella, Lyza no escribiría así ni en broma. Eran trazos grandes y torcidos, en un alfabeto antiguo, y ni siquiera estaban en papel, sino sobre una reliquia.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Su madre no",
+          "at": "Según ella, Lyza no",
           "show": "character: Lyza"
         },
         {
-          "at": "El texto tenía",
+          "at": "Eran trazos grandes y",
           "show": "scene: rough uneven strokes of ancient script carved on stone"
         },
         {
-          "at": "Ni siquiera estaba",
+          "at": "y ni siquiera estaban",
           "show": "scene: thick indestructible relic sheet resting on a dark table"
         }
       ]
     },
     {
-      "narration": "Fíjate bien en el lugar del hallazgo. Ozen encontró el silbato, los apuntes y la nota en la cuarta capa.",
+      "narration": "Ahora fíjense bien en dónde apareció todo esto, porque es importante. Ozen encontró el silbato, los apuntes y la nota en la cuarta capa.",
       "visual": "keyart",
       "shots": [
         {
-          "at": "Fíjate bien en",
+          "at": "Ahora fíjense bien en",
           "show": "scene: misty forest of giant cup shaped plants in a deep layer"
         },
         {
-          "at": "Fíjate bien en",
-          "show": "card: Fíjate"
-        },
-        {
-          "at": "Ozen encontró el",
+          "at": "porque es importante. Ozen",
           "show": "character: Ozen"
         },
         {
-          "at": "los apuntes y",
+          "at": "el silbato, los apuntes",
           "show": "scene: scattered parchment pages and white whistle lying in grass"
         }
       ]
     },
     {
-      "narration": "Estaban en un campo de flores, justo al lado de una tumba vacía. Guarda ese campo de flores en tu cabeza. Más adelante va a importar mucho.",
+      "narration": "Estaban en un campo de flores, justo al lado de una tumba vacía. Guarden ese campo de flores en la memoria, porque más adelante vamos a volver a él.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Estaban en un",
+          "at": "Estaban en un campo",
           "show": "scene: glowing field of white eternal fortunes flowers in a cavern"
         },
         {
-          "at": "Estaban en un",
-          "show": "card: Estaban"
-        },
-        {
-          "at": "lado de una",
+          "at": "justo al lado de",
           "show": "scene: stone grave marker standing alone among white blossoms"
         },
         {
-          "at": "Guarda ese campo",
+          "at": "Guarden ese campo de",
           "show": "scene: wide shot of serene sunlit flower field deep underground"
         },
         {
-          "at": "Más adelante va",
+          "at": "porque más adelante vamos",
           "show": "scene: "
         }
       ]
     },
     {
-      "narration": "La tumba no tenía ningún cuerpo y la carta ni siquiera mostraba la letra de Lyza, así que el hallazgo abrió más preguntas. Además, en la superficie ya pasaron diez años desde su partida. ¿Cómo podría seguir viva después de tanto tiempo?",
+      "narration": "Entonces tenemos una tumba sin cuerpo y una carta con la letra de otra persona. Y además, en la superficie ya pasaron diez años desde que Lyza se fue. ¿Cómo podría seguir viva después de tanto tiempo?",
       "visual": "ai",
       "shots": [
         {
-          "at": "La tumba no",
+          "at": "Entonces tenemos una tumba",
           "show": "scene: empty excavated stone grave surrounded by white flowers"
         },
         {
-          "at": "y la carta",
+          "at": "sin cuerpo y una",
           "show": "scene: "
         },
         {
-          "at": "letra de Lyza",
+          "at": "letra de otra persona.",
           "show": "character: Lyza"
         },
         {
-          "at": "en la superficie",
+          "at": "pasaron diez años desde",
           "show": "card: 10 años | Tiempo en la superficie"
         },
         {
-          "at": "Cómo podría seguir",
+          "at": "¿Cómo podría seguir viva",
           "show": "scene: mysterious silhouette fading into deep abyssal mist"
         }
       ]
     },
     {
-      "narration": "Pero esos diez años no miden lo mismo arriba que allá abajo. Esa es la duda que más se repite sobre el Abismo, y cambia la historia.",
+      "narration": "Aquí viene la duda que más se repite sobre el Abismo, y también la que cambia toda la historia: esos diez años no son los mismos arriba que abajo.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Pero esos diez",
+          "at": "Aquí viene la duda",
           "show": "card: 10 años | Distinta percepción del tiempo"
         },
         {
-          "at": "Esa es la",
+          "at": "que cambia toda la",
           "show": "ai: two clocks ticking at completely different speeds surrounded by mist"
         },
         {
-          "at": "Abismo y cambia",
+          "at": "esos diez años no",
           "show": "card: Abismo"
         }
       ]
     },
     {
-      "narration": "En las profundidades pasa menos tiempo que en la superficie. Ozen se lo explica a Riko con su propia experiencia.",
+      "narration": "En las profundidades pasa menos tiempo que en la superficie, y Ozen lo sabe porque lo vivió en carne propia.",
       "visual": "ai",
       "shots": [
         {
-          "at": "En las profundidades",
+          "at": "En las profundidades pasa",
           "show": "scene: deep dark canyon lit by faint bioluminescent spores"
         },
         {
-          "at": "Ozen se lo",
+          "at": "y Ozen lo sabe",
           "show": "character: Ozen"
         },
         {
-          "at": "Ozen se lo",
-          "show": "card: Ozen"
-        },
-        {
-          "at": "Riko con su",
+          "at": "porque lo vivió en",
           "show": "character: Riko"
         }
       ]
     },
     {
-      "narration": "Una vez bajó a la quinta capa y sintió que pasaron apenas unas semanas. Cuando subió, en la ciudad ya habían transcurrido varios meses.",
+      "narration": "Una vez bajó a la quinta capa y sintió que habían pasado apenas unas semanas. Cuando subió, en la ciudad ya habían pasado varios meses.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Una vez bajó",
+          "at": "Una vez bajó a",
           "show": "scene: icy white sea and dark ruins in deep underground layer"
         },
         {
-          "at": "pasaron apenas unas",
+          "at": "habían pasado apenas unas",
           "show": "card: Unas semanas | En la 5ª capa"
         },
         {
-          "at": "Cuando subió en",
+          "at": "en la ciudad ya",
           "show": "card: Varios meses | En la superficie"
         }
       ]
     },
     {
-      "narration": "Cuanto más hondo estás, más lento avanza el reloj. Abajo corren menos días que arriba.",
+      "narration": "Es decir, cuanto más hondo estás, más lento avanza el reloj.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Cuanto más hondo",
+          "at": "Es decir, cuanto más",
           "show": "ai: glowing sand falling slowly inside a cracked hourglass"
         },
         {
-          "at": "Cuanto más hondo",
-          "show": "card: Cuanto"
-        },
-        {
-          "at": "Mucha gente cree",
+          "at": "hondo estás, más lento",
           "show": "card: Mucha"
-        },
-        {
-          "at": "pero es al",
-          "show": "scene: "
-        },
-        {
-          "at": "Abajo corren menos",
-          "show": "scene: still tranquil cavern water reflecting dim blue light"
         }
       ]
     },
     {
-      "narration": "Para Riko pasaron diez años desde que Lyza se fue. Para Lyza, si llegó a las capas más bajas, pudo pasar mucho menos tiempo. Así que Lyza todavía podría seguir con vida, y la incógnita sobre quién escribió esa carta sigue abierta.",
+      "narration": "Así que para Riko pasaron diez años sin su madre. Pero para Lyza, si llegó a las capas más bajas, pudo haber pasado mucho menos. Todavía podría estar viva, y todavía no sabemos de quién era esa letra.",
       "visual": "keyart",
       "shots": [
         {
-          "at": "Para Riko pasaron",
+          "at": "Así que para Riko",
           "show": "character: Riko"
         },
         {
-          "at": "diez años desde",
+          "at": "pasaron diez años sin",
           "show": "card: 10 años | poster: Made in Abyss"
         },
         {
-          "at": "que Lyza se",
-          "show": "character: Lyza"
-        },
-        {
-          "at": "capas más bajas",
+          "at": "si llegó a las",
           "show": "scene: surreal golden sky and floating islands deep inside the abyss"
         },
         {
-          "at": "Así que Lyza",
+          "at": "pudo haber pasado mucho",
           "show": "character: Lyza"
         },
         {
-          "at": "sobre quién escribió",
+          "at": "y todavía no sabemos",
           "show": "scene: mysterious carved relic note glowing faintly in darkness"
         }
       ]
     },
     {
-      "narration": "Pero Ozen guarda un segundo dato que cambia cómo miras a Riko. Antes de dejarla seguir, le cuenta cómo nació realmente.",
+      "narration": "Pero Ozen guardaba otro secreto, uno que cambia la forma en que vemos a Riko. Antes de dejarla seguir, le cuenta cómo nació en realidad.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Pero Ozen guarda",
+          "at": "Pero Ozen guardaba otro",
           "show": "character: Ozen"
         },
         {
-          "at": "miras a Riko",
+          "at": "en que vemos a",
           "show": "character: Riko"
         },
         {
-          "at": "le cuenta cómo",
+          "at": "le cuenta cómo nació",
           "show": "scene: tall woman speaking softly in a dimly lit stone chamber"
         }
       ]
     },
     {
-      "narration": "Más de doce años atrás, Lyza bajó a la cuarta capa estando embarazada. Fue una expedición dura en busca de una reliquia valiosa. En ese viaje, Riko nació muerta.",
+      "narration": "Hace más de doce años, Lyza bajó a la cuarta capa estando embarazada, en una expedición muy dura para buscar una reliquia valiosa. Y en ese viaje, Riko nació muerta.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Más de doce",
+          "at": "Hace más de doce",
           "show": "card: Más de 12 años atrás | Expedición en la 4ª capa"
         },
         {
-          "at": "doce años atrás",
-          "show": "card: 12 años | poster: Made in Abyss"
-        },
-        {
-          "at": "Lyza bajó a",
+          "at": "Lyza bajó a la",
           "show": "character: Lyza"
         },
         {
-          "at": "Fue una expedición",
+          "at": "en una expedición muy",
           "show": "scene: group of cave raiders trekking through giant glowing mushrooms"
         },
         {
-          "at": "En ese viaje",
+          "at": "Y en ese viaje,",
           "show": "scene: silent somber moment inside a cold cavern camp"
         }
       ]
     },
     {
-      "narration": "Para intentar salvarla, Lyza y Ozen metieron a la bebé dentro de una caja antigua. Era una reliquia que protege contra la maldición.",
+      "narration": "Lyza y Ozen metieron a la bebé dentro de una caja antigua, una reliquia que protege contra la maldición.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Para intentar salvarla",
+          "at": "Lyza y Ozen metieron",
           "show": "character: Lyza + Ozen"
         },
         {
-          "at": "Ozen metieron a",
+          "at": "la bebé dentro de",
           "show": "card: Ozen"
         },
         {
-          "at": "dentro de una",
+          "at": "caja antigua, una reliquia",
           "show": "scene: heavy ornate ancient metal cube resting on cavern floor"
         },
         {
-          "at": "reliquia que protege",
+          "at": "que protege contra la",
           "show": "scene: golden runes glowing faintly around an antique box"
         }
       ]
     },
     {
-      "narration": "Y ocurrió algo extraño. La niña volvió a la vida. Para subirla a la superficie, cargaron esa caja y dejaron atrás la reliquia que buscaban.",
+      "narration": "Y entonces pasó algo que nadie esperaba: la niña volvió a la vida. Para subirla a la superficie tuvieron que cargar esa caja, y dejaron atrás la reliquia que habían ido a buscar.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Y ocurrió algo",
+          "at": "Y entonces pasó algo",
           "show": "ai: tiny spark of warm golden light blooming inside darkness"
         },
         {
-          "at": "La niña volvió",
+          "at": "la niña volvió a",
           "show": "scene: baby moving gently inside an open antique metal chest"
         },
         {
-          "at": "Para subirla a",
+          "at": "Para subirla a la",
           "show": "scene: two weary explorers carrying a heavy metal box upward"
         },
         {
-          "at": "dejaron atrás la",
+          "at": "y dejaron atrás la",
           "show": "scene: glowing forgotten artifact left behind in a mossy ruin"
         }
       ]
     },
     {
-      "narration": "Ozen le cuenta algo que Riko no sabía: que nació muerta. Volvió a la vida dentro de una reliquia, y fue Ozen quien ayudó a Lyza a subirla.",
+      "narration": "O sea que Ozen, la misma que la recibió con tanta dureza, fue quien ayudó a su madre a salvarla.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Riko ya sabía",
+          "at": "O sea que Ozen,",
           "show": "character: Riko"
         },
         {
-          "at": "pero no que",
+          "at": "la misma que la",
           "show": "scene: young girl looking shocked with wide eyes in dim light"
         },
         {
-          "at": "entendió que volvió",
+          "at": "dureza, fue quien ayudó",
           "show": "scene: antique metal box glowing softly in memory"
         },
         {
-          "at": "que Ozen ayudó",
+          "at": "a su madre a",
           "show": "character: Ozen"
         }
       ]
     },
     {
-      "narration": "Riko no sobrevivió por suerte. Ozen vio lo que pasaba con otras cosas muertas que entraban en esa caja. Volvían a moverse por un rato, y tendían a ir hacia el fondo del Abismo.",
+      "narration": "Pero hay un detalle inquietante. Ozen vio lo que pasaba con otras cosas muertas que entraban en esa caja: se movían por un rato, y siempre tendían a ir hacia el fondo del Abismo.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Riko no sobrevivió",
+          "at": "Pero hay un detalle",
           "show": "character: Riko"
         },
         {
-          "at": "Ozen vio lo",
+          "at": "Ozen vio lo que",
           "show": "character: Ozen"
         },
         {
-          "at": "entraban en esa",
+          "at": "entraban en esa caja:",
           "show": "scene: dead small creature placed inside an ancient stone box"
         },
         {
-          "at": "Volvían a moverse",
+          "at": "se movían por un",
           "show": "card: Volvían"
         },
         {
-          "at": "tendían a ir",
+          "at": "y siempre tendían a",
           "show": "scene: compass needle pointing relentlessly downward into a dark pit"
         },
         {
-          "at": "Abismo",
+          "at": "fondo del Abismo.",
           "show": "card: Abismo"
         }
       ]
     },
     {
-      "narration": "Ese dato muestra cómo funciona esa reliquia con lo que vuelve a la vida, justo antes de que Riko siga bajando por el Abismo. Aun así, avanzar por las capas profundas tiene consecuencias físicas reales para Riko, Reg y quienes se suman en el viaje.",
+      "narration": "Quizás por eso Riko siente ese llamado tan fuerte. Lo cierto es que, después de escuchar todo esto, sigue bajando, y desde aquí el viaje empieza a dejar marcas en todos.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Ese dato muestra",
+          "at": "Quizás por eso Riko",
           "show": "scene: ancient metal cube glowing mysteriously on a stone floor"
         },
         {
-          "at": "justo antes de",
+          "at": "Lo cierto es que,",
           "show": "scene: "
         },
         {
-          "at": "que Riko siga",
+          "at": "después de escuchar todo",
           "show": "character: Riko"
         },
         {
-          "at": "avanzar por las",
+          "at": "sigue bajando, y desde",
           "show": "scene: children climbing down giant vines into thick mist"
         },
         {
-          "at": "para Riko Reg",
+          "at": "empieza a dejar marcas",
           "show": "character: Reg"
         }
       ]
     },
     {
-      "narration": "La cuarta capa deja las primeras secuelas graves en el viaje. Años atrás, el padre de Riko murió en el Abismo, y ella apenas recuerda a su madre. Aun así sigue bajando.",
+      "narration": "La primera marca grave llega en la cuarta capa, el mismo lugar donde ella nació.",
       "visual": "ai",
       "shots": [
         {
-          "at": "La cuarta capa",
+          "at": "La primera marca grave",
           "show": "scene: colorful giant goblet plants filling a humid deep cavern"
         },
         {
-          "at": "secuelas graves en",
+          "at": "grave llega en la",
           "show": "scene: "
         },
         {
-          "at": "el padre de",
+          "at": "cuarta capa, el mismo",
           "show": "character: Riko"
         },
         {
-          "at": "murió en el",
-          "show": "scene: somber white flowers drifting in an underground breeze"
-        },
-        {
-          "at": "Aun así sigue",
+          "at": "donde ella nació.",
           "show": "scene: young girl walking determinedly along a narrow ledge"
         }
       ]
     },
     {
-      "narration": "En esa zona se le envenena una mano, sufre la maldición al subir y casi muere. Reg intenta ayudarla, pero no logra salvarla por su cuenta.",
+      "narration": "Ahí se le envenena una mano, sufre la maldición al subir y casi muere. Reg intenta ayudarla, pero solo no puede salvarla.",
       "visual": "ai",
       "shots": [
         {
-          "at": "En esa zona",
+          "at": "Ahí se le envenena",
           "show": "scene: monstrous spiked creature lurking among giant cavern plants"
         },
         {
-          "at": "sufre la maldición",
+          "at": "sufre la maldición al",
           "show": "scene: girl coughing and bleeding in pain on a rocky platform"
         },
         {
-          "at": "Reg intenta ayudarla",
+          "at": "Reg intenta ayudarla, pero",
           "show": "character: Reg"
         }
       ]
     },
     {
-      "narration": "Quien la salva es Nanachi, que vive escondiéndose tras escapar de otro Silbato Blanco. Riko conserva el brazo. Sin embargo, esa mano le queda lastimada.",
+      "narration": "Quien la salva es Nanachi, que vive en un escondite tras escapar de otro Silbato Blanco. Riko conserva el brazo, aunque la mano le queda lastimada.",
       "visual": "keyart",
       "shots": [
         {
-          "at": "Quien la salva",
+          "at": "Quien la salva es",
           "show": "character: Nanachi"
         },
         {
-          "at": "vive escondiéndose tras",
+          "at": "que vive en un",
           "show": "scene: cozy wooden hideout filled with dried herbs and potions"
         },
         {
-          "at": "Silbato Blanco Riko",
+          "at": "escapar de otro Silbato",
           "show": "card: Silbato Blanco"
         },
         {
-          "at": "Riko conserva el",
+          "at": "Riko conserva el brazo,",
           "show": "character: Riko"
         },
         {
-          "at": "esa mano le",
+          "at": "aunque la mano le",
           "show": "scene: bandaged scarred hand of a young girl"
         }
       ]
     },
     {
-      "narration": "La historia de Nanachi también viene marcada por la maldición. Tiempo antes, el científico Bondrewd envió a Nanachi y a su amiga Mitty a la sexta capa.",
+      "narration": "Y la historia de Nanachi también está marcada por la maldición. Tiempo antes, un científico llamado Bondrewd había enviado a Nanachi y a su amiga Mitty a la sexta capa.",
       "visual": "ai",
       "shots": [
         {
-          "at": "La historia de",
+          "at": "Y la historia de",
           "show": "character: Nanachi"
         },
         {
-          "at": "Tiempo antes el",
+          "at": "marcada por la maldición.",
           "show": "scene: "
         },
         {
-          "at": "científico Bondrewd envió",
+          "at": "un científico llamado Bondrewd",
           "show": "character: Bondrewd"
         },
         {
-          "at": "su amiga Mitty",
+          "at": "y a su amiga",
           "show": "character: Mitty"
         }
       ]
     },
     {
-      "narration": "Quería estudiar el efecto de la maldición cuando intentaran subir. Al volver, Mitty perdió la razón y quedó en un cuerpo que apenas puede morir.",
+      "narration": "Quería ver qué les hacía la maldición al subir. Mitty perdió la razón, y quedó atrapada en un cuerpo que casi no puede morir.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Quería estudiar el",
+          "at": "Quería ver qué les",
           "show": "scene: cold metallic laboratory elevator descending into dark shaft"
         },
         {
-          "at": "Quería estudiar el",
-          "show": "card: Quería"
-        },
-        {
-          "at": "Al volver Mitty",
+          "at": "y quedó atrapada en",
           "show": "character: Mitty"
         },
         {
-          "at": "un cuerpo que",
+          "at": "cuerpo que casi no",
           "show": "scene: small malformed pink creature breathing faintly in a dim room"
         }
       ]
     },
     {
-      "narration": "Nanachi cambió de forma y ganó rasgos de conejo. Desde entonces buscó darle descanso a su amiga. Más tarde, se suma al viaje para aportar lo que sabe sobre estas capas.",
+      "narration": "Nanachi sobrevivió, pero su cuerpo cambió y ganó rasgos de conejo. Desde entonces buscó una forma de darle descanso a su amiga, y después se sumó al viaje con todo lo que sabe de estas capas.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Nanachi cambió de",
+          "at": "Nanachi sobrevivió, pero su",
           "show": "character: Nanachi"
         },
         {
-          "at": "buscó darle descanso",
+          "at": "Desde entonces buscó una",
           "show": "scene: fluffy hollow creature crying softly while holding a friend"
         },
         {
-          "at": "se suma al",
+          "at": "y después se sumó",
           "show": "scene: three companions hiking together down a misty cavern path"
         }
       ]
     },
     {
-      "narration": "El enfrentamiento más duro ocurre en la quinta capa, dentro de la base de Bondrewd. Este Silbato Blanco busca entender la maldición y usa niños para sus experimentos.",
+      "narration": "Y en la quinta capa los espera justamente él, Bondrewd, en su propia base, donde usa niños en experimentos para entender la maldición.",
       "visual": "keyart",
       "shots": [
         {
-          "at": "El enfrentamiento más",
+          "at": "Y en la quinta",
           "show": "scene: massive fortress carved into dark stone beside an icy sea"
         },
         {
-          "at": "base de Bondrewd",
+          "at": "en su propia base,",
           "show": "character: Bondrewd"
         },
         {
-          "at": "usa niños para",
+          "at": "para entender la maldición.",
           "show": "scene: dim metallic corridor lined with glowing glass capsules"
         }
       ]
     },
     {
-      "narration": "Lo que asusta de él no es la furia. Bondrewd es tranquilo, amable y habla sin malicia ni compasión. Con esa misma calma recibe al grupo antes de enfrentarlos.",
+      "narration": "Lo que asusta de él no es la furia, porque nunca la muestra. Es tranquilo, amable, y habla sin malicia, pero también sin compasión. Con esa misma calma recibe al grupo.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Lo que asusta",
+          "at": "Lo que asusta de",
           "show": "scene: masked figure in dark cloak with a glowing purple visor"
         },
         {
-          "at": "Bondrewd es tranquilo",
+          "at": "porque nunca la muestra.",
           "show": "character: Bondrewd"
         },
         {
-          "at": "Con esa misma",
+          "at": "pero también sin compasión.",
           "show": "scene: "
         },
         {
-          "at": "recibe al grupo",
+          "at": "Con esa misma calma",
           "show": "scene: masked scientist greeting young explorers calmly inside a cold hall"
         }
       ]
     },
     {
-      "narration": "En ese lugar, Reg pelea contra él y pierde un brazo. Ya no lo recupera. Él ya arrastraba esa amnesia sobre su origen, y aun con un solo brazo sigue bajando para proteger a Riko.",
+      "narration": "En esa pelea, Reg pierde un brazo y ya no lo recupera. Y aun así, sin memoria y con un solo brazo, sigue bajando para proteger a Riko.",
       "visual": "ai",
       "shots": [
         {
-          "at": "En ese lugar",
+          "at": "En esa pelea, Reg",
           "show": "character: Reg"
         },
         {
-          "at": "pierde un brazo",
+          "at": "brazo y ya no",
           "show": "scene: sparks and white energy beams clashing in a dark metal arena"
         },
         {
-          "at": "arrastraba esa amnesia",
+          "at": "Y aun así, sin",
           "show": "scene: mechanical boy looking down at his missing arm"
         },
         {
-          "at": "y aun con",
+          "at": "sigue bajando para proteger",
           "show": "scene: "
         },
         {
-          "at": "para proteger a",
+          "at": "proteger a Riko.",
           "show": "character: Riko"
         }
       ]
     },
     {
-      "narration": "El grupo logra salir y seguir bajando. Muchos fans se preguntan cómo pudieron tres niños vencer a un explorador así. La respuesta más repetida es que Bondrewd solo los estaba poniendo a prueba.",
+      "narration": "Al final, el grupo logra seguir adelante. Muchos fans se preguntan cómo pudieron tres niños vencer a un explorador así, y la respuesta más repetida es que Bondrewd solo los estaba poniendo a prueba.",
       "visual": "ai",
       "shots": [
         {
-          "at": "El grupo logra",
+          "at": "Al final, el grupo",
           "show": "scene: three small travelers walking away from a dark fortress toward a glowing shaft"
         },
         {
-          "at": "cómo pudieron tres",
+          "at": "cómo pudieron tres niños",
           "show": "scene: silhouette of a masked warrior standing motionless in purple light"
         },
         {
-          "at": "La respuesta más",
+          "at": "y la respuesta más",
           "show": "scene: "
         },
         {
-          "at": "es que Bondrewd",
+          "at": "es que Bondrewd solo",
           "show": "character: Bondrewd"
         }
       ]
     },
     {
-      "narration": "Cruzar hacia la sexta capa requiere un requisito muy distinto. Ahí aparece Prushka, la hija adoptiva de Bondrewd, que quiere irse de aventura con Riko. Para llegar tan abajo hace falta un silbato blanco propio.",
+      "narration": "Para entrar en la sexta capa hace falta algo muy especial: un silbato blanco propio. Y aquí aparece Prushka, la hija adoptiva de Bondrewd, que soñaba con irse de aventura con Riko.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Cruzar hacia la",
+          "at": "Para entrar en la",
           "show": "scene: giant circular stone altar glowing over an endless vertical drop"
         },
         {
-          "at": "Cruzar hacia la",
-          "show": "card: Cruzar"
-        },
-        {
-          "at": "Ahí aparece Prushka",
+          "at": "un silbato blanco propio.",
           "show": "character: Prushka"
         },
         {
-          "at": "Prushka la hija",
+          "at": "Y aquí aparece Prushka,",
           "show": "card: Prushka"
         },
         {
-          "at": "aventura con Riko",
+          "at": "la hija adoptiva de",
           "show": "character: Riko"
         },
         {
-          "at": "hace falta un",
+          "at": "que soñaba con irse",
           "show": "scene: close up of a pure white carved whistle on a pedestal"
         }
       ]
     },
     {
-      "narration": "Ese objeto nace cuando una persona se entrega por otra. Prushka se convierte en el silbato de Riko. Con ella colgada al cuello, el grupo entra en la sexta capa.",
+      "narration": "Un silbato blanco nace cuando una persona se entrega por otra. Prushka se convierte en el silbato de Riko, y así, colgada de su cuello, también entra en la sexta capa.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Ese objeto nace",
+          "at": "Un silbato blanco nace",
           "show": "ai: warm golden light condensing into a small white stone whistle"
         },
         {
-          "at": "Prushka se convierte",
+          "at": "Prushka se convierte en",
           "show": "character: Prushka"
         },
         {
-          "at": "Riko Con ella",
+          "at": "en el silbato de",
           "show": "character: Riko"
         },
         {
-          "at": "el grupo entra",
+          "at": "también entra en la",
           "show": "scene: diving bell capsule sinking into golden clouds of the sixth layer"
         }
       ]
     },
     {
-      "narration": "Allí conocen a Faputa, la princesa de Ilblu, un pueblo de seres transformados por la maldición. Ella desciende de una antigua expedición y no pudo subir desde esa profundidad.",
+      "narration": "Allí conocen a Faputa, la princesa de Ilblu, un pueblo de seres transformados por la maldición. Descienden de una antigua expedición que nunca pudo volver a subir.",
       "visual": "keyart",
       "shots": [
         {
-          "at": "Allí conocen a",
+          "at": "Allí conocen a Faputa,",
           "show": "character: Faputa"
         },
         {
-          "at": "Faputa la princesa",
+          "at": "un pueblo de seres",
           "show": "card: Faputa"
         },
         {
-          "at": "Ilblu un pueblo",
+          "at": "la maldición. Descienden de",
           "show": "card: Ilblu"
-        },
-        {
-          "at": "desciende de una",
-          "show": "scene: four armed white furred princess perched on high rocky cliff"
         }
       ]
     },
     {
-      "narration": "La propia Faputa destruye su aldea antes de unirse a Riko, Reg y Nanachi. En ese encuentro con Faputa aparece un dato que cambia la lectura de la carta.",
+      "narration": "Faputa destruye su propia aldea y se une al grupo. Y con ella aparece el dato que cambia por completo la lectura de la carta.",
       "visual": "ai",
       "shots": [
         {
-          "at": "La propia Faputa",
+          "at": "Faputa destruye su propia",
           "show": "character: Faputa"
         },
         {
-          "at": "antes de unirse",
+          "at": "aldea y se une",
           "show": "scene: crumbling underground village surrounded by dust and fire"
         },
         {
-          "at": "Reg y Nanachi",
+          "at": "Y con ella aparece",
           "show": "character: Reg + Nanachi"
         },
         {
-          "at": "Todos en el",
-          "show": "card: Todos"
-        },
-        {
-          "at": "secuelas y pérdidas",
+          "at": "el dato que cambia",
           "show": "scene: boy with one arm and girl with bandaged hand walking onward"
         },
         {
-          "at": "encuentro con Faputa",
-          "show": "character: Faputa"
-        },
-        {
-          "at": "cambia la lectura",
+          "at": "la lectura de la",
           "show": "scene: close up of the mysterious stone relic letter"
         }
       ]
     },
     {
-      "narration": "Para entender ese dato hay que volver al primer día, cuando Riko encontró a este niño robot en la primera capa. Como él no recordaba su nombre ni su pasado al despertar, ella misma decidió bautizarlo. Lo llamó Reg, igual que un perro que ella tuvo de niña en Orth.",
+      "narration": "Para entenderlo hay que volver al primer día, cuando Riko encontró a este niño robot en la primera capa. Como él no recordaba ni su nombre, ella le puso uno: Reg, igual que un perro que había tenido.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Para entender ese",
+          "at": "Para entenderlo hay que",
           "show": "scene: flashback scene in a lush green hillside of the first layer"
         },
         {
-          "at": "cuando Riko encontró",
+          "at": "cuando Riko encontró a",
           "show": "character: Riko"
         },
         {
-          "at": "niño robot en",
-          "show": "scene: unconscious mechanical boy lying among grass and ruins"
-        },
-        {
-          "at": "no recordaba su",
+          "at": "Como él no recordaba",
           "show": "character: Reg"
         },
         {
-          "at": "ella misma decidió",
+          "at": "ella le puso uno:",
           "show": "scene: "
         },
         {
-          "at": "Lo llamó Reg",
+          "at": "Reg, igual que un",
           "show": "scene: little girl smiling warmly next to a brown dog in town"
         },
         {
-          "at": "perro que ella",
-          "show": "scene: "
-        },
-        {
-          "at": "Orth",
+          "at": "que había tenido.",
           "show": "card: Orth"
         }
       ]
     },
     {
-      "narration": "Hasta ahí parecía un detalle tierno, sin más peso. Pero cuando bajan a la sexta capa pasa algo que no cierra.",
+      "narration": "Hasta ahí parecía un detalle tierno y nada más. Pero en la sexta capa pasa algo que no cierra.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Hasta ahí parecía",
+          "at": "Hasta ahí parecía un",
           "show": "scene: peaceful sunlit memories of childhood in a cliffside town"
         },
         {
-          "at": "bajan a la",
+          "at": "Pero en la sexta",
           "show": "scene: vast surreal golden landscape of the sixth layer"
         }
       ]
     },
     {
-      "narration": "Apenas lo ve en la sexta capa, Faputa lo reconoce de antes de que perdiera la memoria y ya lo llama Reg. Además, en los recuerdos sueltos que Reg empieza a recuperar en el camino, la propia Lyza también lo llama así.",
+      "narration": "Faputa ya lo conocía de antes, de cuando todavía tenía memoria, y también lo llamaba Reg. Y no es la única: en los recuerdos que él empieza a recuperar, Lyza lo llama igual.",
       "visual": "keyart",
       "shots": [
         {
-          "at": "Apenas lo ve",
+          "at": "Faputa ya lo conocía",
           "show": "character: Faputa"
         },
         {
-          "at": "lo reconoce de",
+          "at": "de cuando todavía tenía",
           "show": "scene: white furred princess reaching out joyfully toward a robot boy"
         },
         {
-          "at": "Además en los",
+          "at": "y también lo llamaba",
           "show": "scene: "
         },
         {
-          "at": "recuerdos sueltos que",
+          "at": "Y no es la",
           "show": "character: Reg"
         },
         {
-          "at": "la propia Lyza",
+          "at": "Lyza lo llama igual.",
           "show": "character: Lyza"
         }
       ]
     },
     {
-      "narration": "Piénsalo un segundo. ¿Cómo sabían Faputa y Lyza el nombre del perro de Riko?",
+      "narration": "Piénsenlo un segundo, porque es muy extraño. ¿Cómo sabían Faputa y Lyza el nombre del perro de Riko?",
       "visual": "ai",
       "shots": [
         {
-          "at": "Piénsalo un segundo",
+          "at": "Piénsenlo un segundo, porque",
           "show": "character: Faputa"
         },
         {
-          "at": "Piénsalo un segundo",
-          "show": "card: Piénsalo"
-        },
-        {
-          "at": "Faputa y Lyza",
+          "at": "¿Cómo sabían Faputa y",
           "show": "card: Faputa"
         },
         {
-          "at": "y Lyza el",
-          "show": "character: Lyza"
-        },
-        {
-          "at": "perro de Riko",
+          "at": "del perro de Riko?",
           "show": "character: Riko"
         }
       ]
     },
     {
-      "narration": "También queda otra duda: si Reg viene del fondo, ¿cómo subió hasta arriba sin que lo vieran Ozen, Nanachi ni Bondrewd? Ese nombre repetido es la pista que pone a prueba las teorías sobre la carta.",
+      "narration": "Y si Reg viene del fondo, también queda otra duda: ¿cómo subió hasta arriba sin que lo vieran Ozen, Nanachi ni Bondrewd?",
       "visual": "ai",
       "shots": [
         {
-          "at": "También queda otra",
+          "at": "Y si Reg viene",
           "show": "character: Reg"
         },
         {
-          "at": "cómo subió hasta",
+          "at": "también queda otra duda:",
           "show": "scene: upward view through vertical misty layers of the abyss"
         },
         {
-          "at": "vieran Ozen Nanachi",
-          "show": "character: Ozen"
-        },
-        {
-          "at": "Ozen Nanachi ni",
+          "at": "¿cómo subió hasta arriba",
           "show": "card: Ozen"
         },
         {
-          "at": "Nanachi ni Bondrewd",
-          "show": "character: Nanachi + Bondrewd"
-        },
-        {
-          "at": "pone a prueba",
+          "at": "Nanachi ni Bondrewd?",
           "show": "ai: scattered puzzle pieces glowing over a dark abyssal map"
         }
       ]
     },
     {
-      "narration": "Con todas estas pistas sobre la mesa, hay varias teorías que compiten para explicar quién dejó esa carta.",
+      "narration": "Con todas estas pistas sobre la mesa, vamos a las teorías. ¿Quién dejó esa carta?",
       "visual": "keyart",
       "shots": [
         {
-          "at": "Con todas estas",
+          "at": "Con todas estas pistas",
           "show": "scene: field notes, white whistle, and ancient relic letter spread on a table"
         },
         {
-          "at": "varias teorías que",
+          "at": "vamos a las teorías.",
           "show": "ai: branching glowing paths leading into mysterious dark depths"
         }
       ]
     },
     {
-      "narration": "Algunos fans creen que la escribió la propia Lyza cambiando su letra, ya que llegó junto a su silbato blanco. Sin embargo, Ozen ya descartó ese trazo.",
+      "narration": "La primera dice que fue la propia Lyza, cambiando su letra, porque la nota llegó junto a su silbato. El problema es que Ozen la conoce muy bien, y descartó que ese trazo fuera suyo.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Algunos fans creen",
+          "at": "La primera dice que",
           "show": "character: Lyza"
         },
         {
-          "at": "ya que llegó",
+          "at": "El problema es que",
           "show": "scene: "
         },
         {
-          "at": "junto a su",
-          "show": "scene: ornate white whistle lying beside an engraved tablet"
-        },
-        {
-          "at": "Sin embargo Ozen",
+          "at": "y descartó que ese",
           "show": "character: Ozen"
         }
       ]
     },
     {
-      "narration": "Otros proponen que Riko mandó la nota desde el futuro, aprovechando que el tiempo pasa distinto abajo. Incluso hay quien piensa que en el fondo existe un agujero negro que deforma los relojes.",
+      "narration": "La segunda es más loca: que Riko se la mandó a sí misma desde el futuro, aprovechando que abajo el tiempo pasa distinto. Hay incluso quien cree que en el fondo hay un agujero negro que deforma los relojes.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Otros proponen que",
+          "at": "La segunda es más",
           "show": "character: Riko"
         },
         {
-          "at": "Otros proponen que",
-          "show": "card: Otros"
-        },
-        {
-          "at": "aprovechando que el",
+          "at": "aprovechando que abajo el",
           "show": "scene: "
         },
         {
-          "at": "tiempo pasa distinto",
-          "show": "ai: distorted clock face melting into swirling cosmic shadows"
-        },
-        {
-          "at": "existe un agujero",
+          "at": "fondo hay un agujero",
           "show": "scene: dark swirling vortex at the very bottom of a deep chasm"
         }
       ]
     },
     {
-      "narration": "Suena atractivo, pero tiene un problema. Nadie en el anime ha viajado hacia atrás en el tiempo.",
+      "narration": "Suena muy bien, pero tiene un problema: en el anime, nadie ha viajado hacia atrás en el tiempo.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Suena atractivo pero",
+          "at": "Suena muy bien, pero",
           "show": "scene: explorers gazing down into dark glowing mist"
         },
         {
-          "at": "Nadie en el",
+          "at": "en el anime, nadie",
           "show": "poster: Made in Abyss"
         }
       ]
     },
     {
-      "narration": "En blogs japoneses se repite otra opción. La carta habría salido de alguien que vive en el fondo.",
+      "narration": "La tercera se repite mucho en blogs japoneses: que la carta la escribió alguien que vive en el fondo.",
       "visual": "ai",
       "shots": [
         {
-          "at": "En blogs japoneses",
+          "at": "La tercera se repite",
           "show": "scene: mysterious hooded silhouettes standing in deep golden mist"
         },
         {
-          "at": "La carta habría",
+          "at": "que la carta la",
           "show": "scene: "
         },
         {
-          "at": "vive en el",
+          "at": "vive en el fondo.",
           "show": "scene: ancient buried ruins lit by strange blue crystals"
         }
       ]
     },
     {
-      "narration": "Las notas describen las capas profundas como quien habita ahí. Además, el texto usa un alfabeto antiguo.",
+      "narration": "Y tiene su lógica, porque las notas describen las capas profundas como lo haría alguien que vive ahí, y además el texto usa un alfabeto antiguo.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Las notas describen",
+          "at": "Y tiene su lógica,",
           "show": "scene: hand drawn illustrations of deep abyssal landscapes on aged paper"
         },
         {
-          "at": "el texto usa",
+          "at": "y además el texto",
           "show": "scene: close up of unfamiliar ancient runes carved on stone"
         }
       ]
     },
     {
-      "narration": "Antes de elegir una respuesta, falta explicar el nombre de Reg. Una teoría muy popular dice que Reg es el perro de Riko reencarnado.",
+      "narration": "Pero antes de elegir una, nos falta el nombre de Reg. Hay una teoría muy popular que dice que Reg es, literalmente, el perro de Riko reencarnado.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Antes de elegir",
+          "at": "Pero antes de elegir",
           "show": "character: Reg"
         },
         {
-          "at": "falta explicar el",
+          "at": "nos falta el nombre",
           "show": "scene: "
         },
         {
-          "at": "dice que Reg",
+          "at": "literalmente, el perro de",
           "show": "scene: brown pet dog sitting beside a young girl in town"
-        },
-        {
-          "at": "Riko reencarnado",
-          "show": "character: Riko"
         }
       ]
     },
     {
-      "narration": "Muchos la cuentan medio en broma, pero sigue dando vueltas. Otra idea plantea que Lyza lo llamó así para que su hija confiara en él apenas lo viera.",
+      "narration": "Muchos la cuentan medio en broma, pero ahí sigue, dando vueltas. Otra más seria dice que Lyza le puso ese nombre a propósito, para que su hija confiara en él apenas lo viera.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Muchos la cuentan",
+          "at": "Muchos la cuentan medio",
           "show": "scene: robot boy tilting his head curiously in a forest"
         },
         {
-          "at": "plantea que Lyza",
+          "at": "dice que Lyza le",
           "show": "character: Lyza"
         },
         {
-          "at": "su hija confiara",
+          "at": "para que su hija",
           "show": "character: Riko"
         }
       ]
     },
     {
-      "narration": "Yo creo que la carta la escribió o la llevó Reg. Piensa en las pistas que ya salieron. Ya vimos que ese nombre venía de abajo y que él apareció justo donde estaba Riko, además del boceto parecido que venía entre los apuntes.",
+      "narration": "Y ahora sí, les digo la mía. Yo creo que la carta la escribió Reg, o al menos fue él quien la llevó. Miren las pistas: su nombre ya se conocía abajo, apareció justo donde estaba Riko, y entre los apuntes había un boceto muy parecido a él.",
       "visual": "keyart",
       "shots": [
         {
-          "at": "Yo creo que",
+          "at": "Y ahora sí, les",
           "show": "character: Reg"
         },
         {
-          "at": "Yo creo que",
+          "at": "les digo la mía.",
           "show": "card: Yo"
         },
         {
-          "at": "Piensa en las",
+          "at": "o al menos fue",
           "show": "scene: scattered sketches and glowing stone relic on a table"
         },
         {
-          "at": "Ya vimos que",
+          "at": "Miren las pistas: su",
           "show": "scene: "
         },
         {
-          "at": "apareció justo donde",
+          "at": "apareció justo donde estaba",
           "show": "character: Riko"
         },
         {
-          "at": "boceto parecido que",
+          "at": "y entre los apuntes",
           "show": "scene: rough ink drawing of an armored child on field notes"
         }
       ]
     },
     {
-      "narration": "A eso se suma el campo de flores que guardaste hace un rato. En uno de sus recuerdos, Reg se despide de Lyza en ese mismo jardín de la cuarta capa. Y ella le explica dónde está la tumba.",
+      "narration": "¿Y se acuerdan del campo de flores? En uno de sus recuerdos, Reg se despide de Lyza en ese mismo lugar, y es ella quien le explica dónde está la tumba.",
       "visual": "ai",
       "shots": [
         {
-          "at": "A eso se",
+          "at": "¿Y se acuerdan del",
           "show": "scene: vast field of white glowing blossoms in a cavern"
         },
         {
-          "at": "hace un rato",
+          "at": "En uno de sus",
           "show": "ai: hazy warm flashback memory glow in soft focus"
         },
         {
-          "at": "Reg se despide",
+          "at": "Reg se despide de",
           "show": "character: Reg"
         },
         {
-          "at": "en ese mismo",
+          "at": "ese mismo lugar, y",
           "show": "character: Lyza"
         },
         {
-          "at": "ella le explica",
+          "at": "explica dónde está la",
           "show": "scene: woman pointing toward an empty stone grave among white flowers"
         }
       ]
     },
     {
-      "narration": "Todo apunta a que él estuvo ahí antes de perder la memoria. Lo único que sigue sin respuesta en esa explicación es cómo logró subir hasta Orth sin ser visto en ninguna capa.",
+      "narration": "Todo apunta a que él estuvo ahí antes de perder la memoria. Lo único que esta teoría no explica es cómo logró subir hasta Orth sin que nadie lo viera.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Todo apunta a",
+          "at": "Todo apunta a que",
           "show": "character: Reg"
         },
         {
-          "at": "Lo único que",
+          "at": "Lo único que esta",
           "show": "scene: steep vertical chasm walls rising miles upward into fog"
         },
         {
-          "at": "esa explicación es",
+          "at": "no explica es cómo",
           "show": "scene: "
         },
         {
-          "at": "Orth sin ser",
+          "at": "Orth sin que nadie",
           "show": "card: Orth"
         }
       ]
     },
     {
-      "narration": "Aun así, queda una duda incómoda sobre la madre. Tal vez Lyza siga viva abajo, pero ya no sea humana ni buena. En ese caso, la carta sería solo un anzuelo.",
+      "narration": "Y queda una posibilidad mucho más incómoda. Que Lyza siga viva allá abajo, pero que ya no sea humana, o que ya no sea buena. En ese caso, la carta sería solo un anzuelo.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Aun así queda",
+          "at": "Y queda una posibilidad",
           "show": "scene: shadowy female silhouette standing motionless in deep dark mist"
         },
         {
-          "at": "Tal vez Lyza",
+          "at": "Que Lyza siga viva",
           "show": "character: Lyza"
         },
         {
-          "at": "Tal vez Lyza",
-          "show": "card: Tal"
-        },
-        {
-          "at": "ya no sea",
+          "at": "o que ya no",
           "show": "ai: eerie glowing eyes staring out from deep abyssal darkness"
         },
         {
-          "at": "En ese caso",
+          "at": "En ese caso, la",
           "show": "scene: weathered stone letter resting like bait on dark soil"
         }
       ]
     },
     {
-      "narration": "La nueva película continúa la historia justo después de lo visto en la serie. Made in Abyss Awakening Mystery se estrenó en Japón el veintitrés de octubre de dos mil veintiséis.",
+      "narration": "Quizás la respuesta esté más cerca de lo que creemos, porque la historia acaba de continuar. La nueva película, Awakening Mystery, se estrenó en Japón el veintitrés de octubre de dos mil veintiséis.",
       "visual": "keyart",
       "shots": [
         {
-          "at": "La nueva película",
+          "at": "Quizás la respuesta esté",
           "show": "scene: explorers stepping forward into glowing misty ruins"
         },
         {
-          "at": "después de lo",
+          "at": "porque la historia acaba",
           "show": "scene: "
         },
         {
-          "at": "Made in Abyss",
+          "at": "La nueva película, Awakening",
           "show": "poster: Made in Abyss: Awakening Mystery"
         },
         {
-          "at": "Made in Abyss",
-          "show": "card: Made"
-        },
-        {
-          "at": "Abyss Awakening Mystery",
+          "at": "Awakening Mystery, se estrenó",
           "show": "card: Abyss Awakening Mystery"
-        },
-        {
-          "at": "se estrenó en",
-          "show": "card: 23 de octubre de 2026 | Estreno en Japón | poster: Made in Abyss: Awakening Mystery"
-        },
-        {
-          "at": "Japón el veintitrés",
-          "show": "poster: Japón"
         }
       ]
     },
     {
-      "narration": "Dura setenta y un minutos y abre una nueva serie de películas, con la segunda ya en producción. Fuera de Japón saldrá por HIDIVE en dos mil veintisiete, todavía sin fecha para Latinoamérica.",
+      "narration": "Dura setenta y un minutos y abre una nueva serie de películas, con la segunda ya en producción. Fuera de Japón llegará por HIDIVE en dos mil veintisiete, y para Latinoamérica todavía no hay fecha.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Dura setenta y",
+          "at": "Dura setenta y un",
           "show": "card: 71 minutos | Nueva serie de películas"
         },
         {
-          "at": "con la segunda",
+          "at": "con la segunda ya",
           "show": "scene: mysterious cavern ruins glowing in twilight"
         },
         {
-          "at": "Fuera de Japón",
+          "at": "Fuera de Japón llegará",
           "show": "card: Fuera de Japón"
         },
         {
-          "at": "saldrá por HIDIVE",
+          "at": "llegará por HIDIVE en",
           "show": "card: 2027 | Estreno en HIDIVE | logo: HIDIVE"
         },
         {
-          "at": "HIDIVE en dos",
-          "show": "logo: HIDIVE"
-        },
-        {
-          "at": "todavía sin fecha",
+          "at": "y para Latinoamérica todavía",
           "show": "scene: dark abyssal horizon waiting under starlight"
         },
         {
-          "at": "Latinoamérica",
+          "at": "no hay fecha.",
           "show": "card: Latinoamérica"
         }
       ]
     },
     {
-      "narration": "La historia retoma el viaje de Riko, Reg, Nanachi y Faputa después de la segunda temporada. En estas profundidades se cruzan con Hail Hex.",
+      "narration": "Retoma el viaje de Riko, Reg, Nanachi y Faputa justo después de la segunda temporada, y esta vez se cruzan con otro grupo, llamado Hail Hex.",
       "visual": "ai",
       "shots": [
         {
-          "at": "La historia retoma",
+          "at": "Retoma el viaje de",
           "show": "character: Riko"
         },
         {
-          "at": "Reg Nanachi y",
+          "at": "Nanachi y Faputa justo",
           "show": "character: Reg + Nanachi"
         },
         {
-          "at": "Faputa después de",
+          "at": "después de la segunda",
           "show": "card: Faputa"
         },
         {
-          "at": "Hail Hex",
+          "at": "llamado Hail Hex.",
           "show": "card: Hail Hex"
         }
       ]
     },
     {
-      "narration": "Es un escuadrón que lidera Srajo, otra Silbato Blanco. Entre sus integrantes están los gemelos Sherumi y Menae, quienes llevan silbatos que no figuran en el reglamento.",
+      "narration": "Es un escuadrón que lidera Srajo, también Silbato Blanco. Con ella van los gemelos Sherumi y Menae, que llevan unos silbatos que no figuran en ningún reglamento.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Es un escuadrón",
+          "at": "Es un escuadrón que",
           "show": "character: Srajo"
         },
         {
-          "at": "Silbato Blanco Entre",
+          "at": "también Silbato Blanco. Con",
           "show": "card: Silbato Blanco"
         },
         {
-          "at": "están los gemelos",
+          "at": "gemelos Sherumi y Menae,",
           "show": "character: Sherumi"
         },
         {
-          "at": "Sherumi y Menae",
+          "at": "que llevan unos silbatos",
           "show": "card: Sherumi"
         },
         {
-          "at": "Menae quienes llevan",
+          "at": "no figuran en ningún",
           "show": "card: Menae"
         }
       ]
     },
     {
-      "narration": "Quienes ya la vieron quedaron divididos. Unos celebran volver a ver a los personajes después de tanto tiempo. Otros sienten que funciona apenas como un prólogo y que le falta peligro.",
+      "narration": "Quienes ya la vieron están divididos: unos celebran reencontrarse con los personajes después de tanto tiempo, y otros sienten que es apenas un prólogo y que le falta peligro.",
       "visual": "ai",
       "shots": [
         {
-          "at": "Quienes ya la",
+          "at": "Quienes ya la vieron",
           "show": "scene: theater audience silhouettes watching a glowing movie screen"
         },
         {
-          "at": "celebran volver a",
+          "at": "unos celebran reencontrarse con",
           "show": "scene: cheerful explorers gathering around a warm campfire"
         },
         {
-          "at": "Otros sienten que",
+          "at": "y otros sienten que",
           "show": "card: Otros"
         },
         {
-          "at": "un prólogo y",
+          "at": "prólogo y que le",
           "show": "scene: "
         }
       ]
     },
     {
-      "narration": "La duda que inició todo este viaje sigue abierta. Riko bajó por una nota que le prometía reencontrarse con su madre, aun sabiendo que en las capas profundas no hay vuelta atrás. Hoy sigue adelante junto a Reg, Nanachi y Faputa sin saber qué le espera abajo.",
+      "narration": "Lo que sigue abierto es la duda con la que empezó todo. Riko bajó por una nota que le prometía volver a ver a su madre, aun sabiendo que de las capas profundas no se regresa. Y hoy sigue bajando, sin saber quién la espera.",
       "visual": "ai",
       "shots": [
         {
-          "at": "La duda que",
+          "at": "Lo que sigue abierto",
           "show": "scene: close up of the mysterious stone letter resting in grass"
         },
         {
-          "at": "Riko bajó por",
+          "at": "Riko bajó por una",
           "show": "character: Riko"
         },
         {
-          "at": "aun sabiendo que",
+          "at": "a ver a su",
           "show": "scene: "
         },
         {
-          "at": "en las capas",
+          "at": "aun sabiendo que de",
           "show": "scene: vast misty abyss stretching down into glowing unknown depths"
         },
         {
-          "at": "junto a Reg",
+          "at": "Y hoy sigue bajando,",
           "show": "character: Reg + Nanachi"
         }
       ]
     },
     {
-      "narration": "Dime tú qué piensas. ¿Quién escribió la carta que llamó a Riko hasta el fondo? ¿Fue Reg antes de perder la memoria, alguien del fondo o una Lyza que ya no es la misma?",
+      "narration": "Ahora quiero leerlos a ustedes, Sheicobs. ¿Quién creen que escribió la carta: Reg antes de perder la memoria, alguien que vive en el fondo, o una Lyza que ya no es la misma?",
       "visual": "keyart",
       "shots": [
         {
-          "at": "Dime tú qué",
+          "at": "Ahora quiero leerlos a",
           "show": "scene: weathered ancient note lying beside a white whistle"
         },
         {
-          "at": "Dime tú qué",
-          "show": "card: Dime"
-        },
-        {
-          "at": "Quién escribió la",
+          "at": "Sheicobs. ¿Quién creen que",
           "show": "character: Riko"
         },
         {
-          "at": "Fue Reg antes",
+          "at": "Reg antes de perder",
           "show": "character: Reg"
         },
         {
-          "at": "o una Lyza",
+          "at": "o una Lyza que",
           "show": "character: Lyza"
         }
       ]
@@ -1764,7 +1612,7 @@
   "pronunciations": {
     "Made in Abyss": "Meid in Abis",
     "Orth": "Ort",
-    "Lyza": "Laiza",
+    "Lyza": "Láisa",
     "Bondrewd": "Bondrud",
     "Mitty": "Miti",
     "Awakening Mystery": "Aueikening Misteri",

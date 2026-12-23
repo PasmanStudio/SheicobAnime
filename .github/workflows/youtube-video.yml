@@ -36,10 +36,13 @@ on:
         type: boolean
         default: false
       tts:
-        description: 'Modelo de voz: voxcpm2 (timbre de ref_largo + pronunciación de pron_b, frase por frase) o qwen3'
+        description: 'Modelo de voz: voxcpm2 (timbre de ref_largo + pronunciación de pron_b) o qwen3'
         type: choice
         options: [voxcpm2, qwen3]
         default: voxcpm2
+      takes:
+        description: 'Tomas por párrafo con voxcpm2 (queda la mejor, youtube/voice_takes.py)'
+        default: '3'
       brief:
         description: 'Brief del tema: youtube/briefs/<tema>.md (datos, preguntas y teorías de la gente)'
         required: false
@@ -251,7 +254,7 @@ jobs:
         run: |
           if [ "$TTS" = "voxcpm2" ]; then
             pip install --quiet torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
-            pip install --quiet voxcpm soundfile numpy
+            pip install --quiet voxcpm soundfile numpy faster-whisper
           else
             pip install --quiet torch torchaudio --index-url https://download.pytorch.org/whl/cpu
             pip install --quiet qwen-tts soundfile
@@ -288,6 +291,7 @@ jobs:
       - name: Generar voz (runner ${{ matrix.shard }})
         env:
           TTS: ${{ inputs.tts || 'voxcpm2' }}
+          TAKES: ${{ inputs.takes || '3' }}
         run: |
           v="$RUNNER_TEMP/voice"
           if [ "$TTS" = "voxcpm2" ]; then
