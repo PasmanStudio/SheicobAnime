@@ -1046,3 +1046,30 @@ Topes: 4 reels por día en total y 2 de canal oficial para que una express todav
 
 **Medir a las 2 semanas:** mediana de `yt-*` contra el resto, horas entre el video y el reel, y
 cuántas express publicaron.
+
+---
+
+## 15. Reel con datos (23-dic-2026)
+
+- **La caída no es una sanción:** el Estado del perfil (Configuración → Profile status) no marca ningún límite.
+  A igual watch time, desde el 3-dic cada reel recibe 3-5× menos views. Causa desconocida.
+- **Fin de semana:** mediana 2-4× la de lunes a viernes en 5 de 6 períodos (p≈0,001).
+- **Títulos cortados:** a la IA se le pedían hasta 30 caracteres y el render descartaba los de más de 26
+  ("DANDADAN CONFIRMA"). En 47 portadas al azar, 26 no contaban la noticia. No rindieron peor en esa muestra.
+- **Originalidad:** Instagram no cuenta como aporte bordes, logos ni texto que solo resume; sí el que "appears
+  throughout and adds new information" (help.instagram.com/1800814370401535). No menciona tráilers.
+
+**Implementado:**
+
+- **Formato "datos":** título completo, tráiler al 40 % de la pantalla (antes 32 %), tarjetas de 5 s que se
+  suceden durante todo el video y cierre sobre el tráiler, sin placa quieta. Un dato con un número o un mes que
+  no está en el material se descarta (`NewsFacts`).
+- **Se alterna con el clásico** (`Instagram__ReelFormat`: `alternar`, `datos` o `clasico`) por el último dígito
+  del id: par = clásico. El resumen de `insights-sync-cron.yml` compara los dos.
+- **Descripción, en ambos formatos:** abre con la noticia, cierra con una pregunta concreta y lleva hasta 5
+  hashtags. Afuera "Mandale esto a…" (ninguna variante movió los compartidos) y "Mirá anime gratis" (3 clics en 30 días).
+
+**Decidir con ~40 reels por formato**, contra 302 de mediana (3 → 22-dic). Con esa muestra solo se detecta una
+diferencia cercana al doble. La etiqueta de IA no corresponde mientras la IA solo escriba textos; una voz sintética sí la exige.
+
+Correcciones: la grilla del perfil recorta en 3:4, no 4:5; y desde jun-2026 la API permite agregar audio de una biblioteca autorizada.

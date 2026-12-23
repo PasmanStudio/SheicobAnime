@@ -104,7 +104,6 @@ public class NewsRewriteService(
         if (!official)
             sb.AppendLine("Si la información es escasa, podés complementarla con contexto público confiable sobre el mismo tema.");
         sb.AppendLine("Las slides del posteo muestran el titular + key_points (frases cortas). El caption es TEXTO APARTE:");
-        sb.AppendLine("Instagram permite hasta 2200 caracteres, así que el caption tiene que AHONDAR más que las slides — no repetirlas.");
         sb.AppendLine();
         sb.AppendLine($"Título de referencia: {item.Title}");
         if (!string.IsNullOrWhiteSpace(item.Summary))
@@ -136,19 +135,23 @@ public class NewsRewriteService(
         sb.AppendLine("Devolvé un JSON con exactamente estas claves:");
         sb.AppendLine("""
             {
-              "hook": "3 a 6 PALABRAS para el primer frame del video, en tipografía gigante. Máx 30 caracteres. Nombrá la obra o el hecho concreto — nada de ganchos vacíos tipo 'no vas a creer esto'. Sin punto final. Escribilo normal: el renderer lo pasa a mayúsculas. Ej: 'Jujutsu Kaisen vuelve', 'Free Fire x anime', 'Murió el creador de Berserk'.",
+              "hook": "El título del video, en tipografía gigante: OBRA + QUÉ PASÓ, y la fecha o el número si es lo importante. De 3 a 7 palabras, máx 36 caracteres. Tiene que entenderse solo: nunca solo el nombre de la obra ni un verbo sin decir qué ('Dandadan confirma' está MAL, 'Dandadan vuelve en julio de 2027' está BIEN). Sin punto final. Escribilo normal: el renderer lo pasa a mayúsculas. Ej: 'Free Fire x anime: ya hay fecha', 'Murió el creador de Berserk'.",
+              "tipo": "una de estas, la que mejor describa la noticia: TRÁILER, ESTRENO, PELÍCULA, TEMPORADA, ANUNCIO, MÚSICA, MANGA, LIVE ACTION, VIDEOJUEGO, DOBLAJE.",
+              "datos": [{"etiqueta": "máx 18 caracteres: QUÉ ANUNCIARON, CUÁNDO, DÓNDE VERLO, ESTUDIO, DOBLAJE, QUÉ ADAPTA, DE QUÉ TRATA…", "dato": "el dato, máx 28 caracteres: 'Temporada 3', 'Julio de 2027', 'Science SARU'", "detalle": "contexto que le suma, máx 48 caracteres, o null"}],
               "cuando": "CUÁNDO pasa lo que anuncia la noticia, corto y en español: '1 de julio 2026', 'enero 2027', 'otoño 2026', 'ya disponible', '20 de noviembre'. SOLO si la fecha aparece en el material de referencia. Si no aparece, null. NO la deduzcas, NO la estimes, NO uses tu conocimiento previo para completarla: una fecha equivocada es peor que ninguna.",
               "donde": "DÓNDE se va a poder ver, corto: 'Crunchyroll', 'Netflix', 'cines de Japón', 'Disney+'. Misma regla que cuando: SOLO si está en el material de referencia, si no null.",
               "resumen": "UNA frase COMPLETA de máximo 90 caracteres que se muestra sobre el video, debajo de la fecha. Tiene que entenderse sola, sin haber leído nada más, y cerrar con punto. Contá QUÉ pasó, no repitas el hook. Si no te entra en 90 caracteres, acortá la idea — NO la cortes por la mitad. Ej: 'MAPPA confirmó la cuarta temporada para el invierno de 2027.'",
               "headline": "titular original, atractivo, máx ~80 caracteres. Frase completa, SIN puntos suspensivos.",
               "lede": "una sola frase que amplíe el titular, máx ~110 caracteres. Completa, SIN puntos suspensivos.",
               "key_points": ["3 a 5 ideas cortas, autoconclusivas y bien distintas entre sí, máx ~95 caracteres cada una. Cada una es una frase COMPLETA, sin '...' ni recortes. Van en las slides."],
-              "caption": "el CUERPO de la publicación, más largo y profundo que las slides: 3 a 5 párrafos cortos que DESARROLLEN la noticia (contexto y antecedentes, detalles como estudio, staff, fechas, plataforma o formato si aparecen, y qué significa para los fans). Tiene que APORTAR datos que NO están en key_points ni en el titular — nada de repetir las frases de las slides. Terminá con una pregunta o CTA. Separá los párrafos con un salto de línea (\\n). Sin hashtags. Sin @.",
-              "hashtags": ["6 a 10 hashtags relevantes SIN el símbolo #, en minúscula y sin espacios"]
+              "caption": "la descripción de la publicación, máx 700 caracteres. PRIMERA FRASE: la noticia completa —obra, qué pasó y fecha si está— en máx 120 caracteres; es lo único que se lee sin tocar 'más'. Después 1 o 2 párrafos cortos con datos concretos que no estén en la primera frase. ÚLTIMA LÍNEA: una sola pregunta concreta sobre ESTA noticia, que un fan pueda contestar (nada de '¿qué opinás?'). PROHIBIDO abrir con 'La espera', 'Atención', 'Los fans de', 'Prepárense' o 'Grandes noticias'. PROHIBIDO pedir que etiqueten, compartan, guarden o comenten una palabra. Separá los párrafos con un salto de línea (\\n). Sin hashtags. Sin @.",
+              "hashtags": ["2 o 3 hashtags SIN el símbolo #, en minúscula y sin espacios: la obra y lo más específico de la noticia"]
             }
             """);
         sb.AppendLine();
-        sb.AppendLine("IMPORTANTE: key_points (slides) y caption (cuerpo del post) NO pueden decir lo mismo — el caption suma contexto y detalle.");
+        sb.AppendLine("SOBRE \"datos\": son tarjetas que van apareciendo durante el video y son lo que nosotros le SUMAMOS al tráiler. "
+                    + "De 3 a 6, cada una con información distinta, de la más importante a la menos. No describas lo que se ve en el video "
+                    + "ni repitas el hook. SOLO datos del material de referencia: con 2 buenos alcanza, no rellenes.");
         sb.AppendLine();
         // "cuando"/"donde" se renderizan como una línea propia sobre el video
         // ("1 DE JULIO 2026 • CRUNCHYROLL"), así que un dato equivocado queda
@@ -183,6 +186,8 @@ public class NewsRewriteService(
         if (string.IsNullOrWhiteSpace(headline) || string.IsNullOrWhiteSpace(caption))
             return null;
 
+        var material = $"{item.Title}\n{item.Summary}";
+
         var keyPoints = (dto.KeyPoints ?? [])
             .Select(Clean)
             .Where(p => !string.IsNullOrWhiteSpace(p) && p!.Length >= 15)
@@ -199,7 +204,10 @@ public class NewsRewriteService(
             .ToList();
 
         return new NewsContent(headline!, Clean(dto.Lede), keyPoints, caption!, hashtags,
-            FromAi: true, Hook: Clean(dto.Hook),
+            FromAi: true,
+            // Un gancho con un número o un mes que no está en el material se
+            // descarta: lo reemplaza el titular (ver HookTextFor).
+            Hook: Clean(dto.Hook) is { } hook && NewsFacts.IsGrounded(hook, material) ? hook : null,
             // Se capan cortos: son una línea sobre el video, no una frase. Un
             // modelo que devuelve "a partir del 1 de julio de 2026 en exclusiva
             // por Crunchyroll" en `cuando` se descarta en vez de romper el layout.
@@ -208,7 +216,10 @@ public class NewsRewriteService(
             // líneas sobre el video. Si el modelo se pasa se descarta entero —
             // recortarlo acá nos devolvería el mismo texto cortado que este
             // campo vino a evitar.
-            Resumen: ShortMeta(dto.Resumen, 90));
+            Resumen: ShortMeta(dto.Resumen, 90),
+            Tipo: NewsFacts.TypeOrDefault(dto.Tipo),
+            Datos: NewsFacts.Clean(
+                dto.Datos?.Select(d => new NewsFact(d.Etiqueta ?? "", d.Dato ?? "", d.Detalle)), material));
     }
 
     // ── Heuristic fallback (clean, but not a true rewrite) ───────────────────────
@@ -340,7 +351,14 @@ public class NewsRewriteService(
 
     private static string Truncate(string s, int max) => s.Length <= max ? s : s[..max] + "…";
 
+    private sealed record FactDto(
+        [property: JsonPropertyName("etiqueta")] string? Etiqueta,
+        [property: JsonPropertyName("dato")]     string? Dato,
+        [property: JsonPropertyName("detalle")]  string? Detalle);
+
     private sealed record RewriteDto(
+        [property: JsonPropertyName("tipo")]       string? Tipo,
+        [property: JsonPropertyName("datos")]      List<FactDto>? Datos,
         [property: JsonPropertyName("hook")]       string? Hook,
         [property: JsonPropertyName("cuando")]     string? Cuando,
         [property: JsonPropertyName("donde")]      string? Donde,

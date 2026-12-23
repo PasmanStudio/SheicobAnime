@@ -399,103 +399,33 @@ public class HookTextTests
                 With("Jujutsu Kaisen confirma su cuarta temporada para 2027", "Jujutsu Kaisen vuelve")));
 
     [Theory]
-    // Sin hook (heurística, cuota agotada, o el modelo ignoró el campo)
     [InlineData(null)]
-    [InlineData("")]
     [InlineData("   ")]
-    // Y con un hook que se fue de largo: deja de ser gancho, se descarta
-    [InlineData("Jujutsu Kaisen confirma oficialmente su cuarta temporada")]
-    public void FallsBackToTheFirstWordsOfTheHeadline(string? hook)
-    {
-        var text = AnimeNewsImageService.HookTextFor(
-            With("Jujutsu Kaisen confirma su cuarta temporada para 2027", hook));
-
-        // Las primeras palabras nombran la obra, que es lo que importa
-        Assert.StartsWith("Jujutsu Kaisen", text);
-        Assert.True(text.Length <= 30, $"gancho de {text.Length} caracteres: {text}");
-    }
-
-    [Theory]
-    // Un separador suelto al inicio dejaba el token vacío y CORTABA el loop, así
-    // que el fallback devolvía el titular entero (~80 caracteres) y WrapFit lo
-    // truncaba en seco a 2 líneas, sin puntos suspensivos.
-    [InlineData("— Confirmado: Jujutsu Kaisen vuelve en 2027", "Confirmado")]
-    // El "de" colgando se cae por la regla de conectores, como corresponde
-    [InlineData("- Nuevo tráiler de Solo Leveling", "Nuevo tráiler")]
-    public void SkipsLeadingSeparators_InsteadOfFallingBackToTheWholeHeadline(
-        string headline, string expected)
-    {
-        var text = AnimeNewsImageService.HookTextFor(With(headline, null));
-
-        Assert.Equal(expected, text);
-        Assert.True(text.Length <= 30, $"gancho de {text.Length} caracteres: {text}");
-    }
+    [InlineData("Jujutsu Kaisen confirma oficialmente que su cuarta temporada llega en 2027")]
+    public void WithoutAUsableHook_ShowsTheWholeHeadline(string? hook)
+        => Assert.Equal("Jujutsu Kaisen confirma su cuarta temporada para 2027",
+            AnimeNewsImageService.HookTextFor(
+                With("Jujutsu Kaisen confirma su cuarta temporada para 2027", hook)));
 
     [Fact]
-    public void NeverReturnsEmpty_EvenWithAOneWordHeadline()
-    {
-        Assert.Equal("Berserk", AnimeNewsImageService.HookTextFor(With("Berserk", null)));
-        // Una sola palabra larguísima no entra en el presupuesto pero igual sale
-        Assert.NotEqual("", AnimeNewsImageService.HookTextFor(
-            With("Supercalifragilisticoexpialidosisaurio", null)));
-    }
+    public void KeepsAHookOfThirtyCharacters()
+        // El caso real de dic-2026: 29 caracteres, salía "DANDADAN CONFIRMA".
+        => Assert.Equal("Dandadan confirma temporada 3",
+            AnimeNewsImageService.HookTextFor(
+                With("Dandadan confirma su temporada 3 y una película original", "Dandadan confirma temporada 3")));
 
     [Theory]
-    // La coma cierra la cláusula y ahí está el gancho — no se corta por conteo
-    [InlineData("Murió Kentaro Miura, el creador de Berserk", "Murió Kentaro Miura")]
-    [InlineData("Chainsaw Man: la película ya tiene fecha", "Chainsaw Man")]
-    // Y un conector colgando por el corte se cae ("… confirma su" → "… confirma")
-    [InlineData("Jujutsu Kaisen confirma su cuarta temporada para 2027", "Jujutsu Kaisen confirma")]
-    [InlineData("Solo Leveling estrena el tráiler de la temporada 3", "Solo Leveling estrena")]
-    // Los pronombres átonos de los verbos pronominales también cuelgan: caso real
-    // del 10-sep-2026, el gancho salía "MY HERO ACADEMIA SE"
-    [InlineData("My Hero Academia se une a la Selección Japonesa de Fútbol", "My Hero Academia")]
-    public void DerivedHookCutsAtTheClause(string headline, string expected)
+    [InlineData("Berserk", "Berserk")]
+    [InlineData("— Confirmado: Jujutsu Kaisen vuelve en 2027", "Confirmado: Jujutsu Kaisen vuelve en 2027")]
+    [InlineData("Murió Kentaro Miura, el creador de Berserk", "Murió Kentaro Miura, el creador de Berserk")]
+    // Largo: corta en la última pausa
+    [InlineData("Spy x Family tendrá cuarta temporada en octubre de 2027, y además una nueva película",
+                "Spy x Family tendrá cuarta temporada en octubre de 2027")]
+    // Largo y sin pausa: no deja colgando un conector ni un verbo que pide complemento
+    [InlineData("El estudio encargado de la nueva adaptación de Fullmetal revela su primer adelanto oficial",
+                "El estudio encargado de la nueva adaptación de Fullmetal")]
+    public void HeadlineFallback_NeverLeavesTheSentenceHanging(string headline, string expected)
         => Assert.Equal(expected, AnimeNewsImageService.HookTextFor(With(headline, null)));
-}
-
-/// <summary>
-/// El caption abre pidiendo el share, no repitiendo el titular. IG corta a ~125
-/// caracteres: ese renglón es lo único que se lee sin tocar "más", y hasta
-/// sep-2026 se gastaba en el mismo texto que ya está quemado en el cover.
-/// </summary>
-public class ShareHookTests
-{
-    [Fact]
-    public void PickShareHook_IsStableAcrossCallsAndVariesByHeadline()
-    {
-        const string a = "Jujutsu Kaisen confirma su cuarta temporada";
-        const string b = "Free Fire suma un crossover con Attack on Titan";
-
-        // Estable: la misma noticia da siempre el mismo gancho (no depende de
-        // string.GetHashCode, que .NET aleatoriza por proceso)
-        Assert.Equal(AnimeNewsPublisherService.PickShareHook(a),
-                     AnimeNewsPublisherService.PickShareHook(a));
-
-        // Y a lo largo del feed rota: 20 titulares distintos no pueden dar todos
-        // el mismo renglón de apertura
-        var variants = Enumerable.Range(0, 20)
-            .Select(i => AnimeNewsPublisherService.PickShareHook($"{a} parte {i}"))
-            .Distinct()
-            .Count();
-        Assert.True(variants > 1, "el gancho debería variar entre noticias");
-
-        Assert.NotEqual(string.Empty, AnimeNewsPublisherService.PickShareHook(b));
-    }
-
-    [Theory]
-    [InlineData("A")]
-    [InlineData("Una noticia cualquiera")]
-    [InlineData("")]
-    public void PickShareHook_AsksForTheShare_AndFitsThePreview(string seed)
-    {
-        // Los 125 caracteres del preview de IG tienen que alcanzar para el
-        // gancho entero — si se corta, el pedido no se lee.
-        var hook = AnimeNewsPublisherService.PickShareHook(seed);
-
-        Assert.True(hook.Length <= 125, $"gancho demasiado largo: {hook.Length}");
-        Assert.DoesNotContain("📰", hook);   // el titular ya está en el video
-    }
 }
 
 /// <summary>

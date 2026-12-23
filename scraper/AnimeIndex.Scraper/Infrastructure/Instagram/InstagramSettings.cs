@@ -71,6 +71,10 @@ public class InstagramSettings
     // yt-dlp falla (IP bloqueada, video region-locked), cae al slideshow.
     public bool TrailerReelEnabled { get; set; } = true;
 
+    // Diseño del reel de tráiler: "clasico", "datos" (tarjetas que cambian durante
+    // el video) o "alternar" (mitad y mitad, para comparar). Ver ReelFormat.
+    public string ReelFormat { get; set; } = "alternar";
+
     // Búsqueda ACTIVA del tráiler en YouTube cuando el artículo no embebe
     // ninguno (el caso típico): Gemini decide si la noticia amerita video
     // (anuncio de tráiler/temporada/película) y arma la query; yt-dlp busca

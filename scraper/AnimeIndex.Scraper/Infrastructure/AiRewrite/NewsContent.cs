@@ -45,7 +45,12 @@ public sealed record NewsContent(
     // caracteres) y sobre el video no entra: se cortaba a mitad de frase, que se
     // lee como un error. Esta viene con presupuesto: máx. 90 caracteres y frase
     // COMPLETA. Si no entra, no se muestra nada — mejor el hueco que el recorte.
-    string? Resumen = null)
+    string? Resumen = null,
+
+    // Etiqueta del chip ("TRÁILER", "ESTRENO"…) y los datos que van apareciendo
+    // durante el reel, ya verificados contra el material (ver NewsFacts).
+    string? Tipo = null,
+    IReadOnlyList<NewsFact>? Datos = null)
 {
     public static NewsContent Empty(string headline) =>
         new(headline, null, [], string.Empty, [], FromAi: false);

@@ -35,7 +35,7 @@ public sealed record RenderedReel(byte[] Mp4, double DurationSeconds);
 /// (p. ej. dev local en Windows) lanza FfmpegNotAvailableException y el
 /// publisher hace fallback a la story/post de imagen de siempre.
 /// </summary>
-public class InstagramVideoService(
+public partial class InstagramVideoService(
     InstagramSettings settings,
     ILogger<InstagramVideoService> logger)
 {
