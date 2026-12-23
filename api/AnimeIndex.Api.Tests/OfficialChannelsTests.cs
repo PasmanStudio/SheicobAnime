@@ -115,11 +115,66 @@ public class OfficialChannelsTests
     }
 
     [Fact]
-    public void ParseIndexList_ReadsRepeated()
+    public void ParseRepeated_ReadsPairsAndBareNumbers()
     {
-        const string response = "{\"index\": null, \"repetidas\": [1, 9, \"2\"]}";
-        Assert.Equal([1], AnimeNewsPublisherService.ParseIndexList(response, "repetidas", 4));
+        const string response =
+            "{\"index\": null, \"repetidas\": [{\"noticia\": 1, \"publicado\": 0}, {\"noticia\": 2, \"publicado\": 7}, " +
+            "{\"publicado\": 0}, 3, 9, \"2\", null]}";
+        AnimeNewsPublisherService.RepeatedClaim[] expected = [new(1, 0), new(2, null), new(3, null)];
+        Assert.Equal(expected, AnimeNewsPublisherService.ParseRepeated(response, items: 4, published: 2));
+        Assert.Empty(AnimeNewsPublisherService.ParseRepeated("{\"index\": 1}", 4, 2));
         Assert.Empty(AnimeNewsPublisherService.ParseIndexList(response, "fuera_de_tema", 4));
+    }
+
+    // Los reels publicados del 18 al 22-dic-2026.
+    private static readonly string[] Published =
+    [
+        "La tercera temporada del anime Dandadan revela su fecha de estreno",
+        "La cuarta temporada del anime SPY x FAMILY revela su fecha de estreno",
+        "Pui Pui Molcar etsrena tráiler e imagen previos a su especial",
+        "El live action de The Long Summer of August 31 suma a ocho actores",
+        "El anime Chainsaw Man: Shikaku-hen tiene un nuevo vídeo e imagen",
+        "ONE PIECE FILM GOD VALLEY anuncia su estreno en Japón para el verano",
+        "Sakamoto Days estrena tráiler de su temporada 2 con fragmento de su opening",
+        "JUJUTSU KAISEN estrenará su temporada 4 en octubre de 2027",
+        "Seven Sleeping Beauties anuncia su estreno en abril de 2027 con un tráiler",
+        "Everyday HOST CLUB anuncia la fecha de estreno de su segunda temporada",
+        "Los diarios de la boticaria temporada 3 parte 2 se estrenará en abril",
+        "El anime Kindergarten Wars se estrenará el 10 de abril de 2027",
+    ];
+
+    // Lo que la IA descartó el 23-dic-2026 sin que se hubiera publicado nunca.
+    [Theory]
+    [InlineData("La película de Medalist revela tráiler completo, imagen principal y el tema de apertura de Tatsuya Kitani")]
+    [InlineData("La película de Medalist estrena un tráiler y anuncia su canción principal, interpretada por Tatsuya Kitani")]
+    [InlineData("Medalist revela tráiler completo y tema de Tatsuya Kitani")]
+    [InlineData("Ikki Tousen Archetype Advent anuncia su estreno en 2027 con un tráiler e imagen")]
+    [InlineData("A Returner’s Magic Should Be Special | Season 3 Production Announcement")]
+    [InlineData("My Bias is Obsessed with Me estrenará anime en abril de 2027")]
+    public void IsRepeatConfirmed_RejectsWorksNeverPublished(string title)
+    {
+        Assert.False(AnimeNewsPublisherService.IsRepeatConfirmed(title, null, Published));
+        for (var p = 0; p < Published.Length; p++)
+            Assert.False(AnimeNewsPublisherService.IsRepeatConfirmed(title, p, Published), Published[p]);
+    }
+
+    [Theory]
+    [InlineData("Spy×Family confirma temporada 4 para octubre de 2027", "La cuarta temporada del anime SPY x FAMILY revela su fecha", true)]
+    [InlineData("La serie de anime Sekiro: No Defeat se estrenará el 6 de enero de 2027", "El anime de Sekiro: No Defeat revela su video principal", true)]
+    [InlineData("TVアニメ「SEKIRO: NO DEFEAT」メインPV｜2027.1.6 ON AIR", "El anime de Sekiro: No Defeat revela su video principal", true)]
+    // Uno en japonés y otro en español: no hay palabras para comparar, vale lo que dijo la IA
+    [InlineData("Isshiki-san estrena su video musical", "TVアニメ『一式さんは恋を知りたい。』本PV", true)]
+    // Los dos en japonés: tiene que coincidir el nombre entre comillas
+    [InlineData("『一式さんは恋を知りたい。』メインPV", "TVアニメ『一式さんは恋を知りたい。』本PV", true)]
+    [InlineData("TVアニメ「帰還者の魔法は特別です」メインPV", "TVアニメ『一式さんは恋を知りたい。』メインPV", false)]
+    public void IsRepeatConfirmed_ComparesTheWork(string title, string published, bool expected) =>
+        Assert.Equal(expected, AnimeNewsPublisherService.IsRepeatConfirmed(title, 0, [published]));
+
+    [Fact]
+    public void PublishedTitlesPrompt_NumbersWhatWasPublished()
+    {
+        var prompt = AnimeNewsPublisherService.PublishedTitlesPrompt(["Uno", "Dos"]);
+        Assert.Contains("P0: Uno\nP1: Dos\n", prompt);
     }
 
     [Fact]

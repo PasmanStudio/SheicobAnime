@@ -52,22 +52,31 @@ public static class OfficialProbe
         if (ai.IsConfigured)
         {
             var list = AnimeNewsPublisherService.SelectionList(items);
-            async Task<int?> AskAsync(string label, string published, bool express)
+            async Task<int?> AskAsync(string label, IReadOnlyList<string> published, bool express)
             {
                 var answer = await gemini.GenerateAsync(
-                    AnimeNewsPublisherService.SelectionPrompt("", published, express), list, useWebSearch: false, ct);
+                    AnimeNewsPublisherService.SelectionPrompt("", AnimeNewsPublisherService.PublishedTitlesPrompt(published), express), list, useWebSearch: false, ct);
                 var (index, _) = AnimeNewsPublisherService.ParseSelection(answer, items.Count);
-                var repeated = AnimeNewsPublisherService.ParseIndexList(answer, "repetidas", items.Count);
+                var repeated = AnimeNewsPublisherService.ParseRepeated(answer, items.Count, published.Count);
                 Console.WriteLine($"ELECCIÓN {label}: {(index is { } i ? items[i].Title : "ninguna")}");
-                foreach (var r in repeated) Console.WriteLine($"   repetida: {items[r].Title}");
+                foreach (var r in repeated)
+                {
+                    var confirmed = AnimeNewsPublisherService.IsRepeatConfirmed(items[r.Item].Title, r.Published, published);
+                    Console.WriteLine($"   {(confirmed ? "repetida" : "NO confirmada, sigue en carrera")}: " +
+                                      $"{items[r.Item].Title} (de P{r.Published?.ToString() ?? "?"})");
+                }
                 return index;
             }
 
-            var best = await AskAsync("fija", "", express: false);
-            await AskAsync("express", "", express: true);
+            var best = await AskAsync("fija", [], express: false);
+            await AskAsync("express", [], express: true);
             if (best is { } b)
             {
-                await AskAsync("tras publicarla", AnimeNewsPublisherService.PublishedTitlesPrompt([items[b].Title]), express: false);
+                await AskAsync("tras publicarla", [items[b].Title], express: false);
+                // Caso del 23-dic-2026: con reels publicados de OTRAS obras no se tiene que descartar nada.
+                await AskAsync("con otras obras publicadas",
+                    ["JUJUTSU KAISEN estrenará su temporada 4 en octubre de 2027", "ONE PIECE FILM GOD VALLEY anuncia su estreno en Japón",
+                     "Sakamoto Days estrena tráiler de su temporada 2"], express: false);
                 ordered = [items[b], .. items.Where((_, i) => i != b)];
             }
         }

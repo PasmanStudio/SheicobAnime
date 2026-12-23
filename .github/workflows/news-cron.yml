@@ -145,9 +145,12 @@ jobs:
       # run del 4-jul-2026). Sin este paso el reel cae a "skipped" silenciosamente
       # y el resto del pipeline (feed+story) sigue andando igual.
       # Las corridas "post" no renderizan video → se saltea (igual que yt-dlp y WARP).
+      # Sale de GitHub Releases y no de apt: el 22 y 23-dic-2026 el mirror de
+      # Ubuntu tardó hasta 20 min y dejó dos horarios sin publicar.
       - name: Install ffmpeg
         if: env.NEWS_FORMAT != 'post'
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+        timeout-minutes: 8
+        run: bash .github/scripts/install-ffmpeg.sh
 
       # yt-dlp para el reel "tráiler + titular" (busca y baja la versión en
       # español latino del tráiler). pipx viene preinstalado en el runner.

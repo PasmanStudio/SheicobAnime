@@ -248,7 +248,7 @@ public partial class AnimeNewsPublisherService(
         {
             foreach (var item in offTopic.Concat(repeated))
             {
-                var why = offTopic.Contains(item) ? "Ajena al anime" : "Repite una noticia ya publicada";
+                var why = offTopic.Contains(item) ? "Ajena al anime" : RepeatedReason;
                 item.IgPostStatus = "skipped";
                 item.ErrorMessage = why;
                 logger.LogInformation("AnimeNews: descartada ({Why}) → [{Source}] \"{Title}\"",
@@ -444,19 +444,27 @@ public partial class AnimeNewsPublisherService(
     {
         int? chosen = null;
         IReadOnlySet<int> flagged = new HashSet<int>();
-        IReadOnlySet<int> repeatedIdx = new HashSet<int>();
+        var repeatedIdx = new HashSet<int>();
         if (!string.IsNullOrWhiteSpace(aiSettings.ApiKey))
         {
             try
             {
                 var examples = await BuildPastPerformanceExamplesAsync(ct);
-                var published = PublishedTitlesPrompt(await RecentReelTitlesAsync(ct));
+                var published = await RecentReelTitlesAsync(ct);
                 var response = await gemini.GenerateAsync(
-                    SelectionPrompt(examples, published, newsSettings.IsExpressRun),
+                    SelectionPrompt(examples, PublishedTitlesPrompt(published), newsSettings.IsExpressRun),
                     SelectionList(items), useWebSearch: false, ct);
 
                 (chosen, flagged) = ParseSelection(response, items.Count);
-                if (published.Length > 0) repeatedIdx = ParseIndexList(response, "repetidas", items.Count);
+                foreach (var claim in ParseRepeated(response, items.Count, published.Count))
+                {
+                    if (IsRepeatConfirmed(items[claim.Item].Title, claim.Published, published))
+                        repeatedIdx.Add(claim.Item);
+                    else
+                        logger.LogInformation(
+                            "AnimeNews: la IA la marcó repetida pero no está entre lo publicado, sigue en carrera → [{Source}] \"{Title}\"",
+                            items[claim.Item].SourceKey, Truncate(items[claim.Item].Title, 80));
+                }
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
@@ -542,7 +550,7 @@ public partial class AnimeNewsPublisherService(
               "Latinoamérica, no se publica nada y \"index\" va en null. "
             : "") +
         "Respondé SOLO un JSON: {\"index\": <número de la lista>, \"fuera_de_tema\": [<números>], " +
-        "\"repetidas\": [<números>]}";
+        "\"repetidas\": [{\"noticia\": <número>, \"publicado\": <número P>}]}";
 
     /// <summary>Los reels de los últimos días, para que el selector reconozca un anuncio ya contado.</summary>
     private async Task<IReadOnlyList<string>> RecentReelTitlesAsync(CancellationToken ct)
@@ -555,15 +563,6 @@ public partial class AnimeNewsPublisherService(
             .Take(25)
             .ToListAsync(ct);
     }
-
-    public static string PublishedTitlesPrompt(IReadOnlyList<string> titles) =>
-        titles.Count == 0
-            ? string.Empty
-            : "\nYa publicamos estos anuncios (algunos con el título en japonés):\n" +
-              string.Concat(titles.Select(t => $"- {Truncate(t, 100)}\n")) +
-              "En \"repetidas\" listá los números de las noticias que cuentan EL MISMO anuncio que uno de esos, y no " +
-              "elijas ninguna. Otra novedad de la misma obra (un tráiler nuevo, otra fecha) NO es repetida. Ante la " +
-              "duda, no la listes.\n";
 
     /// <summary>
     /// Lee la respuesta del selector. Los índices fuera de rango se ignoran y
