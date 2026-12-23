@@ -10,6 +10,8 @@ Antes de partir, por párrafo:
   - se lleva al mismo volumen que los demás, y una ganancia lenta (~0,6 s) empareja el
     final de las frases, que cae solo. No es un compresor: no toca sílabas ni consonantes.
 
+Si el párrafo trae "paced": true (youtube/voice_rhythm.py) no se hace nada de eso: solo se parte.
+
 Uso: python voice_blocks.py <carpeta>
 Lee block_*.json ({"scenes":[1,2,3],"texts":["…"]}), escribe scene_NN.wav (24 kHz mono) y voice_blocks.json.
 """
@@ -128,7 +130,8 @@ def main():
     for path in files:
         info = json.load(open(path, encoding="utf-8"))
         x, sr = read(path[:-5] + ".wav")
-        x = even(tighten(x, sr), sr)
+        if not info.get("paced"):  # con ritmo ya puesto (youtube/voice_rhythm.py) la voz va tal cual
+            x = even(tighten(x, sr), sr)
         # wav2vec2 trabaja a 16 kHz: interpolación simple, solo para alinear.
         low = np.interp(np.arange(0, len(x), sr / wt.RATE), np.arange(len(x)), x).astype(np.float32)
         words, confidence = wt.align(model, processor, low, " ".join(info["texts"]))

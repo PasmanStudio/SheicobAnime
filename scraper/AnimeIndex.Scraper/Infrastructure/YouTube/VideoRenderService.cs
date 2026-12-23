@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 
@@ -98,6 +99,22 @@ public sealed partial class VideoRenderService(
         (Math.Abs(tempo - 1) > 0.001 ? $"atempo={tempo.ToString("0.###", CultureInfo.InvariantCulture)}," : "") +
         "afade=t=in:d=0.04,areverse,afade=t=in:d=0.04,areverse";
 
+    /// <summary>
+    /// ¿Los párrafos ya traen el ritmo final? Todos o ninguno: mezclados, unas pausas se
+    /// pondrían dos veces y otras ninguna. Público para tests.
+    /// </summary>
+    public static bool IsPaced(IEnumerable<string> blocks)
+    {
+        var flags = blocks.Select(json =>
+        {
+            using var doc = JsonDocument.Parse(json);
+            return doc.RootElement.TryGetProperty("paced", out var p) && p.ValueKind == JsonValueKind.True;
+        }).Distinct().ToList();
+        return flags.Count <= 1
+            ? flags.Count == 1 && flags[0]
+            : throw new InvalidOperationException("Hay párrafos de voz con ritmo y otros sin: pasarlos todos por youtube/voice_rhythm.py");
+    }
+
     /// <summary>Colchón al final del video, después de la última frase.</summary>
     public const double EndTailSeconds = 1.0;
 
@@ -160,6 +177,8 @@ public sealed partial class VideoRenderService(
         // Generada por párrafos (tts_shard.py): se parte en escenas que, pegadas, dan el
         // párrafo exacto. No se les recorta ni funde nada.
         var continuous = opt.UsesClonedVoice && Directory.GetFiles(dir, "block_*.json").Length > 0;
+        // Con el ritmo ya puesto (youtube/voice_rhythm.py) tampoco se agregan pausas ni se cambia la velocidad.
+        var paced = continuous && IsPaced(Directory.GetFiles(dir, "block_*.json").Select(File.ReadAllText));
         if (continuous) await SplitVoiceBlocksAsync(plan, opt, dir, ct);
         else if (opt.UsesClonedVoice) await RunQwenTtsAsync(plan, opt, dir, ct);
 
@@ -184,7 +203,7 @@ public sealed partial class VideoRenderService(
             // hacía sonar "cortado" el cambio de escena.
             var voice = Path.Combine(dir, $"voice_{n}.wav");
             await RunAsync(opt.FfmpegPath, continuous
-                ? ["-y", "-i", rawAudio, "-af", ClonedVoiceFilter(opt.VoiceTempo), "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", voice]
+                ? ["-y", "-i", rawAudio, "-af", paced ? "anull" : ClonedVoiceFilter(opt.VoiceTempo), "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", voice]
                 : TrimVoiceArgs(rawAudio, voice), dir, ct);
             var seconds = await ProbeDurationAsync(opt, voice, ct);
             // Qwen no da tiempos; con Edge, si el glosario cambió el texto, su SRT
@@ -192,7 +211,7 @@ public sealed partial class VideoRenderService(
             if (opt.UsesClonedVoice || speech != scene.Narration)
                 await File.WriteAllTextAsync(srt, EstimateSrt(scene.Narration, seconds), ct);
 
-            var gap = i == plan.Scenes.Count - 1 ? EndTailSeconds : continuous ? PauseAfter(scene.Narration) : SceneGapSeconds;
+            var gap = i == plan.Scenes.Count - 1 ? EndTailSeconds : continuous && !paced ? PauseAfter(scene.Narration) : SceneGapSeconds;
             subtitles.Add((await File.ReadAllTextAsync(srt, ct), TimeSpan.FromSeconds(elapsed)));
             voiceParts.Add(voice);
             gaps.Add(gap);

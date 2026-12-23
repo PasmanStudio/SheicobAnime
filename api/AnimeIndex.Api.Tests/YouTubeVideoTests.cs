@@ -506,6 +506,16 @@ public class YouTubeVideoTests
         Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(VideoRenderService.ClonedVoiceFilter(1.0), "afade=t=in:d=0.04").Count);
     }
 
+    [Fact]
+    public void IsPaced_NeedsEveryBlockWithTheFinalRhythm()
+    {
+        const string paced = "{\"scenes\":[1],\"paced\":true}", plain = "{\"scenes\":[2]}";
+        Assert.True(VideoRenderService.IsPaced([paced, paced]));
+        Assert.False(VideoRenderService.IsPaced([plain]));
+        Assert.False(VideoRenderService.IsPaced([]));
+        Assert.Throws<InvalidOperationException>(() => VideoRenderService.IsPaced([paced, plain]));
+    }
+
     // ── Tomas ancladas a la narración ──────────────────────────────────────
 
     [Fact]
