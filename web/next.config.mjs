@@ -1,6 +1,6 @@
 import { fileURLToPath } from "node:url";
 import path from "node:path";
-import { withSentryConfig } from "@sentry/nextjs";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -11,6 +11,9 @@ const isCloudflareBuild = !!process.env.CLOUDFLARE_BUILD;
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // `next dev` genera un web/AGENTS.md; las reglas del repo ya están en la raíz.
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   // Security headers — antes vivían en vercel.json, que Cloudflare Workers
   // IGNORA (solo Vercel lo lee). Acá los aplica el router de OpenNext en
   // cualquier hosting. Mantener vercel.json en sync si se vuelve a Vercel.

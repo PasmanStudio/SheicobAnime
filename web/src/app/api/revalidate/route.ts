@@ -40,6 +40,8 @@ export async function POST(req: NextRequest) {
     // sin body / body no-JSON → usa el tag por defecto "content"
   }
 
-  revalidateTag(tag);
+  // `expire: 0` = purga inmediata (la próxima visita regenera). El perfil "max" de
+  // Next 16 serviría una vez más el contenido viejo antes de refrescar.
+  revalidateTag(tag, { expire: 0 });
   return NextResponse.json({ revalidated: true, tag, now: Date.now() });
 }

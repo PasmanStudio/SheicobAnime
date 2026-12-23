@@ -23,7 +23,7 @@ export default function AddToTierModal({ tierListId, existingSlugs, onAdded }: P
   const [selectedTier, setSelectedTier] = useState<Tier>("B");
   const [added, setAdded] = useState<Set<string>>(new Set(existingSlugs));
   const [pending, setPending] = useState<string | null>(null);
-  const debounceRef = useRef<ReturnType<typeof setTimeout>>();
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const inputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
 

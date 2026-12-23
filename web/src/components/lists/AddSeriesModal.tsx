@@ -22,7 +22,7 @@ export default function AddSeriesModal({ listId, existingSlugs, onAdded }: Props
   const [loading, setLoading] = useState(false);
   const [added, setAdded] = useState<Set<string>>(new Set(existingSlugs));
   const [pending, setPending] = useState<string | null>(null);
-  const debounceRef = useRef<ReturnType<typeof setTimeout>>();
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const inputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
 

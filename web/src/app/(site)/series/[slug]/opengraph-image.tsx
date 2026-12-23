@@ -112,6 +112,7 @@ export default async function Image({ params }: { params: Promise<{ slug: string
             />
             <div
               style={{
+                display: "flex",
                 fontSize: 24,
                 fontWeight: 700,
                 letterSpacing: "0.14em",

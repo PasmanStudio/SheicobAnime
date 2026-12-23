@@ -34,6 +34,7 @@ const BLOCKED_BOTS = [
   "Amazonbot",
   "Applebot-Extended",
   "meta-externalagent",
+  "meta-webindexer",
 ];
 
 export default function robots(): MetadataRoute.Robots {

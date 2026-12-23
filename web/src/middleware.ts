@@ -10,6 +10,9 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
  * episodio distintas, todas frías → cada una escribe 2-4 keys en KV. Usa UA de
  * Chrome, así que el `Disallow` a meta-externalagent de robots.txt no lo frena.
  *
+ * Dic-2026: se identifica como `meta-webindexer` dentro de un UA de Chrome y
+ * generó ~99 % de los eventos del Worker en 3 días (ráfagas de hasta 48 h).
+ *
  * Se corta acá, antes del render: un 403 no toca la API ni KV. Se dejan pasar
  * los fetchers de vista previa de links (los stickers de las historias de
  * Instagram apuntan a páginas de episodio).
@@ -55,6 +58,8 @@ const CONSENT_REQUIRED = new Set([
 
 const GEO_COOKIE = "sheicob_ads_geo";
 
+// Next 16 avisa que "middleware" está deprecado en favor de proxy.ts. Se mantiene a
+// propósito: proxy.ts solo corre en Node, y en OpenNext ese modo es experimental.
 export function middleware(req: NextRequest) {
   if (isMetaCrawler(req)) {
     return new NextResponse(null, { status: 403 });
