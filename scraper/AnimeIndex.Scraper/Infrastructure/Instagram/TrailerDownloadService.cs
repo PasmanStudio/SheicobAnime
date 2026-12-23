@@ -903,7 +903,11 @@ public partial class TrailerDownloadService(
     }
 
     /// <summary>Corre yt-dlp esperando UNA línea por stdout; null si falla.</summary>
-    private async Task<string?> RunYtDlpPrintAsync(string arguments, CancellationToken ct)
+    private async Task<string?> RunYtDlpPrintAsync(string arguments, CancellationToken ct) =>
+        (await RunYtDlpLinesAsync(arguments, ct))?.FirstOrDefault();
+
+    /// <summary>Corre yt-dlp y devuelve las líneas de stdout; null si falla.</summary>
+    private async Task<string[]?> RunYtDlpLinesAsync(string arguments, CancellationToken ct)
     {
         var psi = new ProcessStartInfo
         {
@@ -940,9 +944,9 @@ public partial class TrailerDownloadService(
                 return null;
             }
 
-            var line = stdout.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .FirstOrDefault();
-            return process.ExitCode == 0 ? line : null;
+            return process.ExitCode == 0
+                ? stdout.ToString().Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                : null;
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {

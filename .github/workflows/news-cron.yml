@@ -17,6 +17,10 @@ run-name: "News — ${{ inputs.origin || github.event_name }}"
 # pasan a reel, y de paso caen en la franja 13-15 ART, que es la mejor medida
 # (mediana 795 views a las 14 contra 280-410 del resto). El formato "post" sigue
 # disponible a mano por workflow_dispatch.
+# Desde el 23-dic-2026, además, el worker de Cloudflare dispara corridas "express"
+# entre las fijas: publican solo si un canal oficial japonés acaba de subir un
+# anuncio fuerte. El tope sigue en 4 reels por día (AnimeNews__MaxReelsPerDay).
+#
 # Fast job: ~3–5 minutes total (RSS fetch + article scrape + IG API calls).
 # No Hangfire — uses the standalone --news mode that exits after one post.
 
@@ -27,7 +31,7 @@ on:
   # Cloudflare no disparó nada en las últimas 24 h (ver job `gate`).
   schedule:
     # Horarios Argentina (UTC-3) → UTC. GHA cron solo corre en UTC.
-    # Los mismos 4 que NEWS_CRON en infra/keepalive/worker.js.
+    # Los mismos 4 que NEWS_SLOTS_UTC en infra/keepalive/worker.js.
     - cron: '0 15 * * *'   # 12:00 ART
     - cron: '0 17 * * *'   # 14:00 ART  ← el mejor medido (mediana 1.157)
     - cron: '0 19 * * *'   # 16:00 ART  ← segundo (904)
@@ -41,7 +45,8 @@ on:
         # las últimas notas de Crunchyroll desde el runner (con WARP,
         # como prod). Deja solo la tabla en el log: los MP4 mueren con el
         # runner — subirlos como artifact los publicaría (repo público).
-        options: [auto, reel, post, probe]
+        # express = publica solo si un canal oficial japonés acaba de subir un anuncio fuerte.
+        options: [auto, reel, express, post, probe]
         default: auto
       origin:
         description: 'Quién dispara (lo completa el worker de Cloudflare; a mano, dejar "manual")'
@@ -231,8 +236,13 @@ jobs:
       # RUNNER_TEMP y NO se suben: el repo es público y no distribuimos video.
       - name: Video probe (no publica)
         if: env.NEWS_FORMAT == 'probe' && env.RELAUNCHED != 'true'
-        run: dotnet run --project scraper/AnimeIndex.Scraper --no-build -c Release -- --video-probe 15 "$RUNNER_TEMP/video-probe"
+        run: |
+          dotnet run --project scraper/AnimeIndex.Scraper --no-build -c Release -- --official-probe 6 "$RUNNER_TEMP/video-probe"
+          dotnet run --project scraper/AnimeIndex.Scraper --no-build -c Release -- --video-probe 15 "$RUNNER_TEMP/video-probe"
         env:
+          Ai__ApiKey:                  ${{ secrets.GEMINI_API_KEY }}
+          Ai__Model:                   "gemini-3.1-flash-lite"
+          Ai__GroundingModel:          "gemini-2.5-flash"
           Instagram__YtDlpProxy:       ${{ env.YTDLP_PROXY }}
           Instagram__YtDlpJsRuntimes:  "node"
           Instagram__FfmpegTimeoutMinutes: "5"
@@ -244,8 +254,10 @@ jobs:
           ASPNETCORE_ENVIRONMENT: Production
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           # Formato de la corrida según el horario del cron (ver "Resolver formato"):
-          # reel | post | auto. Con "auto" rige el dedup de máx. 1 reel por 24 h.
+          # reel | express | post | auto. Con "auto" rige el dedup de máx. 1 reel por 24 h.
           AnimeNews__RunFormat: ${{ env.NEWS_FORMAT }}
+          # Tope diario de reels. Una corrida a mano no lo tiene (0): si la pedís, publica.
+          AnimeNews__MaxReelsPerDay: ${{ inputs.origin == 'manual' && '0' || '4' }}
           # ── Instagram ──────────────────────────────────────────────────────
           Instagram__AccessToken:  ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
           Instagram__IgUserId:     ${{ secrets.INSTAGRAM_IG_USER_ID }}
