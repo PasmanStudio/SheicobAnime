@@ -47,7 +47,7 @@ on:
         description: 'Molde de pronunciación y entonación de voxcpm2 (los de pron.tar.gpg)'
         type: choice
         options: [pron_b, pron_g, pron_h, pron_i]
-        default: pron_b
+        default: pron_h
       brief:
         description: 'Brief del tema: youtube/briefs/<tema>.md (datos, preguntas y teorías de la gente)'
         required: false
@@ -259,7 +259,7 @@ jobs:
         run: |
           if [ "$TTS" = "voxcpm2" ]; then
             pip install --quiet torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
-            pip install --quiet voxcpm soundfile numpy faster-whisper
+            pip install --quiet voxcpm soundfile numpy faster-whisper num2words
           else
             pip install --quiet torch torchaudio --index-url https://download.pytorch.org/whl/cpu
             pip install --quiet qwen-tts soundfile
@@ -297,7 +297,7 @@ jobs:
         env:
           TTS: ${{ inputs.tts || 'voxcpm2' }}
           TAKES: ${{ inputs.takes || '3' }}
-          PRON: ${{ inputs.pron || 'pron_b' }}
+          PRON: ${{ inputs.pron || 'pron_h' }}
         run: |
           v="$RUNNER_TEMP/voice"
           if [ "$TTS" = "voxcpm2" ]; then

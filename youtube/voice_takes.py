@@ -26,6 +26,9 @@ RATE_LOW, RATE_HIGH = 12.0, 18.5  # letras por segundo, con pausas
 
 def fold(text):
     """Letras como suenan en español latino, para no castigar ortografía (Riko/Rico, Ozen/Osen)."""
+    if re.search(r"\d", text):  # Whisper escribe 1900 donde el guion dice "mil novecientos"
+        from num2words import num2words
+        text = re.sub(r"\d+(?:[.\s]\d{3})*(?!\d)", lambda m: num2words(int(re.sub(r"\D", "", m[0])), lang="es"), text)
     t = "".join(c for c in unicodedata.normalize("NFD", text.lower()) if not unicodedata.combining(c))
     for a, b in (("qu", "k"), ("ph", "f"), ("ll", "y"), ("h", ""), ("v", "b"), ("z", "s"), ("w", "u")):
         t = t.replace(a, b)
