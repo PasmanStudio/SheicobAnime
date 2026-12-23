@@ -41,8 +41,9 @@ public class NewsRewriteService(
         try
         {
             var prompt = BuildUserPrompt(item);
-            var result = await gemini.GenerateDetailedAsync(
-                SystemInstruction, prompt, settings.UseWebSearch, ct: ct);
+            var result = OfficialChannels.IsOfficialSource(item.SourceKey)
+                ? await GenerateForOfficialAsync(prompt, ct)
+                : await gemini.GenerateDetailedAsync(SystemInstruction, prompt, settings.UseWebSearch, ct: ct);
             var dto    = ParseJson(result.Text);
 
             var content = ToContent(dto, item);
@@ -72,6 +73,27 @@ public class NewsRewriteService(
         return BuildHeuristic(item);
     }
 
+    /// <summary>
+    /// Un anuncio oficial no tiene texto de respaldo en español: si la IA falla no
+    /// se publica. En las pruebas del 23-dic-2026, 2 de 9 llamadas se colgaron hasta
+    /// el timeout y las demás respondieron en segundos; por eso la espera es corta
+    /// y hay un reintento. Sin búsqueda web: solo vale lo que dice el canal.
+    /// </summary>
+    private async Task<GeminiResult> GenerateForOfficialAsync(string prompt, CancellationToken ct)
+    {
+        try
+        {
+            using var attempt = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            attempt.CancelAfter(TimeSpan.FromSeconds(30));
+            return await gemini.GenerateDetailedAsync(SystemInstruction, prompt, useWebSearch: false, ct: attempt.Token);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning("AiRewrite: falló la traducción ({Error}) — segundo intento", ex.GetType().Name);
+            return await gemini.GenerateDetailedAsync(SystemInstruction, prompt, useWebSearch: false, ct: ct);
+        }
+    }
+
     // ── Prompt ─────────────────────────────────────────────────────────────────
 
     private static string BuildUserPrompt(AnimeNewsItem item)
@@ -98,13 +120,14 @@ public class NewsRewriteService(
             // En la prueba del 23-dic-2026 el resumen de Jujutsu Kaisen 4 hablaba del
             // "arco del Incidente" y el tráiler es del Culling Game: un título solo
             // es poco material y el modelo rellenaba de memoria.
-            sb.AppendLine("- Contá SOLO lo que dice ese material: obra, qué se anuncia, fecha, formato, estudio, música, elenco. "
+            sb.AppendLine("- Contá SOLO lo que dice ese material: obra, qué se anuncia, fecha, formato, estudio. "
                         + "PROHIBIDO agregar de memoria arcos, trama, personajes, entregas anteriores o qué se ve en el video. "
                         + "Si el material es corto, el caption también: 1 o 2 párrafos alcanzan, y key_points puede traer solo 1 o 2 ideas. "
                         + "Los nombres de arcos o subtítulos van tal cual aparecen.");
             sb.AppendLine("- Nombrá la obra como se la conoce en Latinoamérica (Haikyu!!, Los diarios de la boticaria) y, si no estás "
                         + "seguro de ese nombre, con su título oficial en inglés o en romaji. No inventes una traducción.");
-            sb.AppendLine("- Los nombres de personas y estudios van en alfabeto latino solo si sabés cómo se leen. Si dudás, no los nombres.");
+            sb.AppendLine("- NO nombres personas (staff, elenco, cantantes) que en el material estén en kanji: su lectura no se puede deducir. "
+                        + "Podés nombrar las que ya aparecen en alfabeto latino, y los estudios conocidos.");
             sb.AppendLine("- Convertí las fechas japonesas (2027年6月4日 = 4 de junio de 2027). Son de Japón: decilo en el caption.");
             sb.AppendLine("- Ignorá los enlaces, los avisos legales y las redes de la descripción. \"donde\" solo si es una plataforma "
                         + "internacional o 'cines de Japón'; un canal de TV japonés no va.");
