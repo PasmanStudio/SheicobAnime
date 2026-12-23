@@ -78,7 +78,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: youtube-video-${{ github.ref }}
+  group: youtube-video-${{ github.ref }}-${{ inputs.pron }}
   cancel-in-progress: true
 
 env:
