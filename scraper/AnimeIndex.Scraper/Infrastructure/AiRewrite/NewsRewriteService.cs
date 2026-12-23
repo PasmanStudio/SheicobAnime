@@ -88,6 +88,18 @@ public class NewsRewriteService(
             sb.AppendLine("Contenido de referencia (resumilo y reescribilo, no lo copies):");
             sb.AppendLine(item.Summary);
         }
+        if (OfficialChannels.IsOfficialSource(item.SourceKey))
+        {
+            sb.AppendLine();
+            sb.AppendLine("OJO: el material es el título y la descripción que publicó el canal oficial japonés junto al video. "
+                        + "Escribí TODO en español, sin un solo carácter japonés en ningún campo, hashtags incluidos.");
+            sb.AppendLine("- Nombrá la obra como se la conoce en Latinoamérica (Haikyu!!, Los diarios de la boticaria) y, si no estás "
+                        + "seguro de ese nombre, con su título oficial en inglés o en romaji. No inventes una traducción.");
+            sb.AppendLine("- Los nombres de personas y estudios van en alfabeto latino solo si sabés cómo se leen. Si dudás, no los nombres.");
+            sb.AppendLine("- Convertí las fechas japonesas (2027年6月4日 = 4 de junio de 2027). Son de Japón: decilo en el caption.");
+            sb.AppendLine("- Ignorá los enlaces, los avisos legales y las redes de la descripción. \"donde\" solo si es una plataforma "
+                        + "internacional o 'cines de Japón'; un canal de TV japonés no va.");
+        }
         sb.AppendLine();
         sb.AppendLine("Devolvé un JSON con exactamente estas claves:");
         sb.AppendLine("""

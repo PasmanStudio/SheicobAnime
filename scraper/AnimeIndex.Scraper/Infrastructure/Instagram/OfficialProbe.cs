@@ -1,0 +1,121 @@
+using AnimeIndex.Api.Data.Entities;
+using AnimeIndex.Scraper.Infrastructure.AiRewrite;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
+
+namespace AnimeIndex.Scraper.Infrastructure.Instagram;
+
+/// <summary>
+/// Prueba de los canales oficiales sin DB ni Instagram: lee los canales, le pide
+/// a la IA que elija (como corrida fija y como express), traduce las primeras N y
+/// renderiza la elegida. No publica nada; los MP4 quedan en <c>outDir</c>.
+///
+/// Usage: dotnet run --project scraper/AnimeIndex.Scraper -- --official-probe [N] [outDir]
+/// </summary>
+public static class OfficialProbe
+{
+    public static async Task RunAsync(
+        IHttpClientFactory httpFactory, ILoggerFactory loggers, int count, string outDir, CancellationToken ct = default)
+    {
+        var config = new ConfigurationBuilder().AddEnvironmentVariables().Build();
+        var settings = new InstagramSettings { FfmpegTimeoutMinutes = 15 };
+        config.GetSection("Instagram").Bind(settings);
+        var ai = new AiSettings();
+        config.GetSection("Ai").Bind(ai);
+        var news = new AnimeNewsSettings();
+
+        var trailers = new TrailerDownloadService(settings, loggers.CreateLogger<TrailerDownloadService>());
+        var gemini = new GeminiClient(httpFactory, ai, loggers.CreateLogger<GeminiClient>());
+        var rewriter = new NewsRewriteService(ai, gemini, loggers.CreateLogger<NewsRewriteService>());
+        Directory.CreateDirectory(outDir);
+
+        var items = new List<AnimeNewsItem>();
+        foreach (var channel in news.OfficialChannels)
+        {
+            var uploads = await trailers.ListChannelAsync(channel.ChannelId, ct);
+            Console.WriteLine($"CANAL {channel.Key}: {(uploads is null ? "NO SE PUDO LEER" : $"{uploads.Count} anuncio(s)")}");
+            foreach (var u in uploads ?? [])
+            {
+                Console.WriteLine($"   {u.PublishedAt:MM-dd HH:mm} {u.DurationSeconds,4:F0}s {u.Title}");
+                items.Add(new AnimeNewsItem
+                {
+                    Id = Guid.NewGuid(), SourceKey = OfficialChannels.SourcePrefix + channel.Key, RssGuid = u.VideoId,
+                    Title = u.Title, ArticleUrl = u.Url, ImageUrl = u.ThumbnailUrl,
+                    PublishedAt = u.PublishedAt, FetchedAt = DateTime.UtcNow,
+                });
+            }
+        }
+        items = [.. items.OrderByDescending(i => i.PublishedAt).Take(35)];
+        if (items.Count == 0) return;
+
+        var ordered = items;
+        if (ai.IsConfigured)
+        {
+            var list = AnimeNewsPublisherService.SelectionList(items);
+            async Task<int?> AskAsync(string label, string published, bool express)
+            {
+                var answer = await gemini.GenerateAsync(
+                    AnimeNewsPublisherService.SelectionPrompt("", published, express), list, useWebSearch: false, ct);
+                var (index, _) = AnimeNewsPublisherService.ParseSelection(answer, items.Count);
+                var repeated = AnimeNewsPublisherService.ParseIndexList(answer, "repetidas", items.Count);
+                Console.WriteLine($"ELECCIÓN {label}: {(index is { } i ? items[i].Title : "ninguna")}");
+                foreach (var r in repeated) Console.WriteLine($"   repetida: {items[r].Title}");
+                return index;
+            }
+
+            var best = await AskAsync("fija", "", express: false);
+            await AskAsync("express", "", express: true);
+            if (best is { } b)
+            {
+                await AskAsync("tras publicarla", AnimeNewsPublisherService.PublishedTitlesPrompt([items[b].Title]), express: false);
+                ordered = [items[b], .. items.Where((_, i) => i != b)];
+            }
+        }
+
+        var video = new InstagramVideoService(settings, loggers.CreateLogger<InstagramVideoService>());
+        var images = new AnimeNewsImageService(httpFactory, loggers.CreateLogger<AnimeNewsImageService>(), settings);
+        var n = 0;
+        foreach (var item in ordered.Take(count))
+        {
+            n++;
+            Console.WriteLine($"── {n:00} {item.Title}  {item.ArticleUrl}");
+            try
+            {
+                var official = await trailers.ReadOfficialVideoAsync(item.ArticleUrl, ct);
+                if (official.Candidate is not { } candidate)
+                {
+                    Console.WriteLine($"   SIN VIDEO (legible: {official.Readable})");
+                    continue;
+                }
+                item.Summary = official.Description;
+                var content = await rewriter.RewriteAsync(item, ct);
+                Console.WriteLine($"   publicable: {AnimeNewsPublisherService.IsPublishableTranslation(content)} | {content.Hook} | " +
+                                  $"{content.Cuando ?? "-"} | {content.Donde ?? "-"}");
+                Console.WriteLine($"   {content.Resumen}\n   {content.Headline}\n   {content.Caption.Replace("\n", " / ")}\n   #{string.Join(" #", content.Hashtags)}");
+                var clip = await trailers.DownloadAsync(candidate.Url, ct);
+                if (clip is null) { Console.WriteLine("   NO BAJÓ"); continue; }
+                try
+                {
+                    Console.WriteLine($"   BAJÓ ({candidate.DurationSeconds:F0}s, {new FileInfo(clip).Length / 1048576.0:F1} MB)");
+                    if (n > 1) continue; // el render es lo caro: solo la elegida
+                    var photos = new List<string> { OfficialUpload.LargeThumbnail(item.ImageUrl!), item.ImageUrl! };
+                    var slides = await images.GenerateReelSlidesAsync(item, content, photos, maxKeyPoints: 0, ct: ct);
+                    var (hook, overlay) = images.GenerateVideoReelLayers(content);
+                    var reel = await video.GenerateTrailerReelAsync(
+                        clip, hook, overlay, slides.Skip(1).ToList(), candidate.DurationSeconds, null, ct);
+                    var file = Path.Combine(outDir, "official-probe.mp4");
+                    await File.WriteAllBytesAsync(file, reel.Mp4, ct);
+                    Console.WriteLine($"   RENDERIZÓ {reel.DurationSeconds:F1}s, {reel.Mp4.Length / 1048576.0:F1} MB → {file}");
+                }
+                finally
+                {
+                    TrailerDownloadService.CleanUp(clip);
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"   ERROR: {ex.Message}");
+            }
+        }
+    }
+}

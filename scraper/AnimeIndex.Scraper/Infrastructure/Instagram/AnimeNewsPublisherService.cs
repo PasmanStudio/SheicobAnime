@@ -110,12 +110,44 @@ public partial class AnimeNewsPublisherService(
                 return;
             }
         }
+        else
+        {
+            var now = DateTime.UtcNow;
+            var recent = (await db.AnimeNewsItems
+                    .Where(n => n.IgReelMediaId != null && n.IgPostedAt >= now.AddHours(-24))
+                    .Select(n => new { PostedAt = n.IgPostedAt!.Value, n.SourceKey })
+                    .ToListAsync(ct))
+                .Select(r => (r.PostedAt, OfficialChannels.IsOfficialSource(r.SourceKey)))
+                .ToList();
+            if (ReelRunBlock(newsSettings, recent, now) is { } reason)
+            {
+                logger.LogInformation("AnimeNews: esta corrida no publica — {Reason}", reason);
+                return;
+            }
+        }
+
+        if (newsSettings.IsExpressRun)
+        {
+            var since = DateTime.UtcNow.AddHours(-newsSettings.ExpressMaxAgeHours);
+            items = items
+                .Where(i => OfficialChannels.IsOfficialSource(i.SourceKey) && i.PublishedAt >= since)
+                .ToList();
+            if (items.Count == 0)
+            {
+                logger.LogInformation("AnimeNews: express sin anuncios oficiales nuevos — no hay nada que publicar");
+                return;
+            }
+        }
 
         var ordered = await OrderForVideoRunAsync(items, ct);
         if (ordered.Count == 0)
         {
-            logger.LogWarning(
-                "AnimeNews: CORRIDA SIN PUBLICACIÓN — las {Pool} candidatas eran ajenas al anime", items.Count);
+            if (newsSettings.IsExpressRun)
+                logger.LogInformation(
+                    "AnimeNews: express sin publicación — ninguno de los {Pool} anuncios tiene fandom suficiente", items.Count);
+            else
+                logger.LogWarning(
+                    "AnimeNews: CORRIDA SIN PUBLICACIÓN — las {Pool} candidatas eran repetidas o ajenas al anime", items.Count);
             return;
         }
 
@@ -142,6 +174,27 @@ public partial class AnimeNewsPublisherService(
             logger.LogWarning(
                 "AnimeNews: CORRIDA SIN PUBLICACIÓN — ninguna de las {Attempts} noticias probadas tuvo video usable",
                 tried);
+    }
+
+    /// <summary>
+    /// Por qué una corrida de reel no tiene que publicar, o null si puede.
+    /// <paramref name="recent"/> son los reels de las últimas 24 h; el tope se
+    /// cuenta por día de Argentina (UTC-3). Público estático para tests.
+    /// </summary>
+    public static string? ReelRunBlock(
+        AnimeNewsSettings settings, IReadOnlyList<(DateTime PostedAt, bool Official)> recent, DateTime utcNow)
+    {
+        var today = recent.Where(r => r.PostedAt.AddHours(-3).Date == utcNow.AddHours(-3).Date).ToList();
+        if (settings.MaxReelsPerDay > 0 && today.Count >= settings.MaxReelsPerDay)
+            return $"ya salieron {today.Count} reels hoy (tope {settings.MaxReelsPerDay})";
+        if (!settings.IsExpressRun) return null;
+
+        var official = today.Count(r => r.Official);
+        if (official >= settings.MaxExpressPerDay)
+            return $"ya salieron {official} anuncios oficiales hoy";
+        return recent.Any(r => r.PostedAt > utcNow.AddMinutes(-settings.ExpressMinGapMinutes))
+            ? $"hubo un reel hace menos de {settings.ExpressMinGapMinutes} min"
+            : null;
     }
 
     /// <summary>
@@ -190,20 +243,24 @@ public partial class AnimeNewsPublisherService(
     private async Task<IReadOnlyList<AnimeNewsItem>> OrderForVideoRunAsync(
         IReadOnlyList<AnimeNewsItem> items, CancellationToken ct)
     {
-        var (best, offTopic) = await PickMostRelevantAsync(items, ct);
-        if (offTopic.Count > 0)
+        var (best, offTopic, repeated) = await PickMostRelevantAsync(items, ct);
+        if (offTopic.Count > 0 || repeated.Count > 0)
         {
-            foreach (var item in offTopic)
+            foreach (var item in offTopic.Concat(repeated))
             {
+                var why = offTopic.Contains(item) ? "Ajena al anime" : "Repite una noticia ya publicada";
                 item.IgPostStatus = "skipped";
-                item.ErrorMessage = "Ajena al anime";
-                logger.LogInformation("AnimeNews: descartada por ajena al anime → [{Source}] \"{Title}\"",
-                    item.SourceKey, Truncate(item.Title, 80));
+                item.ErrorMessage = why;
+                logger.LogInformation("AnimeNews: descartada ({Why}) → [{Source}] \"{Title}\"",
+                    why, item.SourceKey, Truncate(item.Title, 80));
             }
             await db.SaveChangesAsync(ct);
-            items = items.Except(offTopic).ToList();
+            items = items.Except(offTopic).Except(repeated).ToList();
         }
-        if (items.Count == 0) return [];
+        // Sin elegida: express en la que nada vale un reel aparte.
+        if (items.Count == 0 || best is null) return [];
+        // Una express es una apuesta puntual: solo va la elegida.
+        if (newsSettings.IsExpressRun) return [best];
 
         logger.LogInformation("AnimeNews: noticia del día para el reel → \"{Title}\"", Truncate(best.Title, 80));
         return OrderFallbacks(items, best, i => i.Title, i => i.Summary, i => i.PublishedAt);
@@ -267,6 +324,14 @@ public partial class AnimeNewsPublisherService(
             // La reescritura (una llamada a Gemini) va DESPUÉS de tener el video:
             // las noticias sin video ya no gastan cuota.
             var content = await rewriter.RewriteAsync(item, ct);
+            if (OfficialChannels.IsOfficialSource(item.SourceKey) && !IsPublishableTranslation(content))
+            {
+                // Sin la IA el texto de respaldo sería el título en japonés.
+                item.IgPostStatus = "pending";
+                item.ErrorMessage = "Sin traducción al español — se reintenta en la próxima corrida";
+                logger.LogWarning("AnimeNews: \"{Title}\" quedó sin traducir — no se publica", Truncate(item.Title, 60));
+                return false;
+            }
             var reelMediaId = await PublishReelAsync(item, content, media.Images, video, allowSlideshow: false, ct);
             if (reelMediaId is null)
             {
@@ -300,6 +365,16 @@ public partial class AnimeNewsPublisherService(
             await db.SaveChangesAsync(CancellationToken.None);
         }
     }
+
+    /// <summary>
+    /// ¿El texto de un anuncio japonés salió de la IA y quedó todo en español?
+    /// Público estático para tests.
+    /// </summary>
+    public static bool IsPublishableTranslation(NewsContent content) =>
+        content.FromAi
+        && !new[] { content.Headline, content.Hook, content.Lede, content.Resumen, content.Cuando, content.Donde, content.Caption }
+            .Concat(content.KeyPoints).Concat(content.Hashtags)
+            .Any(OfficialChannels.HasJapanese);
 
     // ── Selección del batch (la más relevante primero si la corrida publica reel) ──
 
@@ -346,7 +421,7 @@ public partial class AnimeNewsPublisherService(
         if (!reelAvailable)
             return items.Take(newsSettings.MaxPerRun).ToList();
 
-        var (best, _) = await PickMostRelevantAsync(items, ct);
+        var best = (await PickMostRelevantAsync(items, ct)).Best ?? items[0];
         logger.LogInformation("AnimeNews: noticia del día para el reel → \"{Title}\"", Truncate(best.Title, 80));
 
         return items
@@ -359,67 +434,29 @@ public partial class AnimeNewsPublisherService(
     /// <summary>
     /// Gemini elige la noticia más relevante del pool y, en la misma llamada,
     /// marca las ajenas al anime. Fallback heurístico por keywords para las dos
-    /// cosas. Si TODO el pool es ajeno, Best es igual la de mayor score.
+    /// cosas. Si TODO el pool es ajeno, Best es igual la de mayor score. También
+    /// marca las que cuentan un anuncio ya publicado: el mismo tráiler llega
+    /// primero por el canal oficial y horas después por la nota en español.
+    /// Best es null solo en una express, donde sin una elegida no se publica.
     /// </summary>
-    private async Task<(AnimeNewsItem Best, IReadOnlyList<AnimeNewsItem> OffTopic)> PickMostRelevantAsync(
-        IReadOnlyList<AnimeNewsItem> items, CancellationToken ct)
+    private async Task<(AnimeNewsItem? Best, IReadOnlyList<AnimeNewsItem> OffTopic, IReadOnlyList<AnimeNewsItem> Repeated)>
+        PickMostRelevantAsync(IReadOnlyList<AnimeNewsItem> items, CancellationToken ct)
     {
         int? chosen = null;
         IReadOnlySet<int> flagged = new HashSet<int>();
+        IReadOnlySet<int> repeatedIdx = new HashSet<int>();
         if (!string.IsNullOrWhiteSpace(aiSettings.ApiKey))
         {
             try
             {
-                var list = string.Join("\n", items.Select((n, i) =>
-                    $"{i}: {n.Title}" + (string.IsNullOrWhiteSpace(n.Summary) ? "" : $" — {Truncate(n.Summary!, 120)}")));
                 var examples = await BuildPastPerformanceExamplesAsync(ct);
-                // Las prioridades salen de lo MEDIDO (docs/instagram-playbook.md
-                // §12 y §13), no de la intuición. En nov-2026 la música pasó al
-                // primer lugar por tres virales (Kyary Pamyu Pamyu 240k views,
-                // Cyberpunk Edgerunners 2 93k, Rascal Does Not Dream 43k). El
-                // corte de dic-2026 mostró que eran la excepción: los videos
-                // musicales hicieron 396 de mediana contra 940 de los anuncios
-                // de anime, y después del cambio ninguno de 12 pasó las 3.000.
-                // Los tres virales tenían artista u obra conocida: esa es la
-                // condición que quedó. "Nicho = techo bajo" sigue sin
-                // sostenerse: Date A Live (17k) o Tensura (7k) le ganaron a "El
-                // anime de ONE PIECE regresará en 2027" (17 views).
+                var published = PublishedTitlesPrompt(await RecentReelTitlesAsync(ct));
                 var response = await gemini.GenerateAsync(
-                    "Sos el editor jefe de un medio de anime en español para LATAM. De la lista, elegí LA noticia " +
-                    "con más potencial de EXPLOTAR en un reel de Instagram (no la más correcta editorialmente). " +
-                    "REGLA DURA, antes que cualquier otra cosa: la noticia TIENE que ser de ANIME o MANGA. " +
-                    "Un análisis o reseña de videojuego, una nota de cine o series occidentales, juegos de mesa, " +
-                    "LEGO, Star Trek, GTA o cualquier cosa que solo MENCIONE una marca grande NO sirve — " +
-                    "descartala aunque sea lo único del pool con una marca conocida. " +
-                    "Después de ese filtro, priorizá en este orden: " +
-                    "1) ANUNCIOS CON FECHA O MATERIAL de obras con fandom: fecha de estreno confirmada, nueva " +
-                    "temporada, película, spinoff, tráiler nuevo. Vale para obras medianas con fans fieles (Date A " +
-                    "Live, Tensura, Los diarios de la boticaria, Fate, Rascal Does Not Dream) tanto como para las " +
-                    "gigantes: ser One Piece o Pokémon NO alcanza si la noticia no trae fecha ni material. " +
-                    "2) MÚSICA con video oficial (video musical, opening o ending), SOLO si el artista es muy " +
-                    "conocido fuera de Japón (Ado, YOASOBI, Kyary Pamyu Pamyu) o la obra es muy popular. El video " +
-                    "musical de un artista poco conocido para una obra poco conocida tiene techo bajo. " +
-                    "3) CRUCES: una obra de anime que SE UNE a una audiencia masiva de afuera (Free Fire, Fortnite, " +
-                    "Star Wars, música pop global). El cruce es que la obra de anime se una a eso, no que la marca " +
-                    "exista. " +
-                    "4) Noticias de peso real: fallecimientos de figuras grandes, polémicas fuertes, aniversarios " +
-                    "o hitos de franquicias y estudios grandes. " +
-                    "Techo bajo, elegilas solo si no hay nada de lo anterior: una imagen promocional suelta sin " +
-                    "fecha, lanzamientos o reservas de videojuegos, taquilla japonesa, merchandising, cartas o " +
-                    "colecciones, eventos locales. " +
-                    "La audiencia es LATAM: una noticia marcada como de otra región (ej. un titular que " +
-                    "arranca con \"[España]\") o un evento local de un solo país tiene techo casi nulo. " +
-                    "A igual peso, preferí la que tenga material audiovisual oficial (tráiler, teaser, PV, " +
-                    "opening/ending, video musical, corto): el reel incrusta ese video y sin video no se publica. " +
-                    examples +
-                    "Además, en \"fuera_de_tema\" listá los números de TODAS las noticias que no son de anime " +
-                    "ni manga: videojuegos originales, cine o series occidentales, tecnología, promociones de " +
-                    "empresas. NO son fuera de tema: anime basado en un juego, live-action o teatro de un manga, " +
-                    "música de un anime, seiyuus, ni juegos basados en un anime. Ante la duda, no la listes. " +
-                    "Respondé SOLO un JSON: {\"index\": <número de la lista>, \"fuera_de_tema\": [<números>]}",
-                    list, useWebSearch: false, ct);
+                    SelectionPrompt(examples, published, newsSettings.IsExpressRun),
+                    SelectionList(items), useWebSearch: false, ct);
 
                 (chosen, flagged) = ParseSelection(response, items.Count);
+                if (published.Length > 0) repeatedIdx = ParseIndexList(response, "repetidas", items.Count);
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
@@ -427,15 +464,106 @@ public partial class AnimeNewsPublisherService(
             }
         }
 
+        // Los canales oficiales suben solo anime, y con el título en japonés la
+        // regla por palabras no reconoce la obra.
         var offTopic = items
-            .Where((n, i) => IsOffTopic(n.Title, n.Summary, flaggedByAi: flagged.Contains(i)))
+            .Where((n, i) => !OfficialChannels.IsOfficialSource(n.SourceKey)
+                             && IsOffTopic(n.Title, n.Summary, flaggedByAi: flagged.Contains(i)))
             .ToList();
-        if (chosen is { } c && !offTopic.Contains(items[c])) return (items[c], offTopic);
+        // La elegida nunca es repetida: si la IA se contradice, vale la elección.
+        var repeated = items
+            .Where((n, i) => repeatedIdx.Contains(i) && i != chosen && !offTopic.Contains(n))
+            .ToList();
+        if (chosen is { } c && !offTopic.Contains(items[c])) return (items[c], offTopic, repeated);
+        if (newsSettings.IsExpressRun) return (null, offTopic, repeated);
 
         // Heurística: mayor score gana; empate → la más nueva (orden de entrada)
-        var pool = offTopic.Count < items.Count ? items.Except(offTopic) : items;
-        return (pool.OrderByDescending(n => HeuristicNewsScore($"{n.Title} {n.Summary}")).First(), offTopic);
+        var pool = items.Except(offTopic).Except(repeated).ToList();
+        return ((pool.Count > 0 ? pool : items)
+            .OrderByDescending(n => HeuristicNewsScore($"{n.Title} {n.Summary}")).First(), offTopic, repeated);
     }
+
+    /// <summary>La lista numerada que ve el selector. Público para poder probarla sin publicar.</summary>
+    public static string SelectionList(IReadOnlyList<AnimeNewsItem> items) =>
+        string.Join("\n", items.Select((n, i) =>
+            $"{i}: " + (OfficialChannels.IsOfficialSource(n.SourceKey) ? "[VIDEO OFICIAL] " : "") + n.Title +
+            (string.IsNullOrWhiteSpace(n.Summary) ? "" : $" — {Truncate(n.Summary!, 120)}")));
+
+    /// <summary>Instrucciones del selector. Público para poder probarlas sin publicar.</summary>
+    public static string SelectionPrompt(string examples, string published, bool express) =>
+        // Las prioridades salen de lo MEDIDO (docs/instagram-playbook.md
+        // §12 y §13), no de la intuición. En nov-2026 la música pasó al
+        // primer lugar por tres virales (Kyary Pamyu Pamyu 240k views,
+        // Cyberpunk Edgerunners 2 93k, Rascal Does Not Dream 43k). El
+        // corte de dic-2026 mostró que eran la excepción: los videos
+        // musicales hicieron 396 de mediana contra 940 de los anuncios
+        // de anime, y después del cambio ninguno de 12 pasó las 3.000.
+        // Los tres virales tenían artista u obra conocida: esa es la
+        // condición que quedó. "Nicho = techo bajo" sigue sin
+        // sostenerse: Date A Live (17k) o Tensura (7k) le ganaron a "El
+        // anime de ONE PIECE regresará en 2027" (17 views).
+        "Sos el editor jefe de un medio de anime en español para LATAM. De la lista, elegí LA noticia " +
+        "con más potencial de EXPLOTAR en un reel de Instagram (no la más correcta editorialmente). " +
+        "REGLA DURA, antes que cualquier otra cosa: la noticia TIENE que ser de ANIME o MANGA. " +
+        "Un análisis o reseña de videojuego, una nota de cine o series occidentales, juegos de mesa, " +
+        "LEGO, Star Trek, GTA o cualquier cosa que solo MENCIONE una marca grande NO sirve — " +
+        "descartala aunque sea lo único del pool con una marca conocida. " +
+        "Después de ese filtro, priorizá en este orden: " +
+        "1) ANUNCIOS CON FECHA O MATERIAL de obras con fandom: fecha de estreno confirmada, nueva " +
+        "temporada, película, spinoff, tráiler nuevo. Vale para obras medianas con fans fieles (Date A " +
+        "Live, Tensura, Los diarios de la boticaria, Fate, Rascal Does Not Dream) tanto como para las " +
+        "gigantes: ser One Piece o Pokémon NO alcanza si la noticia no trae fecha ni material. " +
+        "2) MÚSICA con video oficial (video musical, opening o ending), SOLO si el artista es muy " +
+        "conocido fuera de Japón (Ado, YOASOBI, Kyary Pamyu Pamyu) o la obra es muy popular. El video " +
+        "musical de un artista poco conocido para una obra poco conocida tiene techo bajo. " +
+        "3) CRUCES: una obra de anime que SE UNE a una audiencia masiva de afuera (Free Fire, Fortnite, " +
+        "Star Wars, música pop global). El cruce es que la obra de anime se una a eso, no que la marca " +
+        "exista. " +
+        "4) Noticias de peso real: fallecimientos de figuras grandes, polémicas fuertes, aniversarios " +
+        "o hitos de franquicias y estudios grandes. " +
+        "Techo bajo, elegilas solo si no hay nada de lo anterior: una imagen promocional suelta sin " +
+        "fecha, lanzamientos o reservas de videojuegos, taquilla japonesa, merchandising, cartas o " +
+        "colecciones, eventos locales. " +
+        "La audiencia es LATAM: una noticia marcada como de otra región (ej. un titular que " +
+        "arranca con \"[España]\") o un evento local de un solo país tiene techo casi nulo. " +
+        "A igual peso, preferí la que tenga material audiovisual oficial (tráiler, teaser, PV, " +
+        "opening/ending, video musical, corto): el reel incrusta ese video y sin video no se publica. " +
+        examples +
+        "Además, en \"fuera_de_tema\" listá los números de TODAS las noticias que no son de anime " +
+        "ni manga: videojuegos originales, cine o series occidentales, tecnología, promociones de " +
+        "empresas. NO son fuera de tema: anime basado en un juego, live-action o teatro de un manga, " +
+        "música de un anime, seiyuus, ni juegos basados en un anime. Ante la duda, no la listes. " +
+        "Las marcadas [VIDEO OFICIAL] las acaba de subir un canal oficial japonés, con el título original: " +
+        "traen el video asegurado y todavía casi nadie las contó en español. A igual peso, preferí esas; " +
+        "si no reconocés la obra, contala como poco conocida. " +
+        published +
+        (express
+            ? "Esta es una corrida EXTRA: si ninguna es un anuncio fuerte de una obra con fandom real en " +
+              "Latinoamérica, no se publica nada y \"index\" va en null. "
+            : "") +
+        "Respondé SOLO un JSON: {\"index\": <número de la lista>, \"fuera_de_tema\": [<números>], " +
+        "\"repetidas\": [<números>]}";
+
+    /// <summary>Los reels de los últimos días, para que el selector reconozca un anuncio ya contado.</summary>
+    private async Task<IReadOnlyList<string>> RecentReelTitlesAsync(CancellationToken ct)
+    {
+        var since = DateTime.UtcNow.AddDays(-5);
+        return await db.AnimeNewsItems
+            .Where(n => n.IgReelMediaId != null && n.IgPostedAt >= since)
+            .OrderByDescending(n => n.IgPostedAt)
+            .Select(n => n.Title)
+            .Take(25)
+            .ToListAsync(ct);
+    }
+
+    public static string PublishedTitlesPrompt(IReadOnlyList<string> titles) =>
+        titles.Count == 0
+            ? string.Empty
+            : "\nYa publicamos estos anuncios (algunos con el título en japonés):\n" +
+              string.Concat(titles.Select(t => $"- {Truncate(t, 100)}\n")) +
+              "En \"repetidas\" listá los números de las noticias que cuentan EL MISMO anuncio que uno de esos, y no " +
+              "elijas ninguna. Otra novedad de la misma obra (un tráiler nuevo, otra fecha) NO es repetida. Ante la " +
+              "duda, no la listes.\n";
 
     /// <summary>
     /// Lee la respuesta del selector. Los índices fuera de rango se ignoran y
@@ -452,14 +580,21 @@ public partial class AnimeNewsPublisherService(
             && chosen.ValueKind == System.Text.Json.JsonValueKind.Number
             && !chosen.TryGetInt32(out idx))
             idx = -1;
-        var off = new HashSet<int>();
-        if (doc.RootElement.TryGetProperty("fuera_de_tema", out var list)
+        return (idx >= 0 && idx < count ? idx : null, ParseIndexList(response, "fuera_de_tema", count));
+    }
+
+    /// <summary>Una lista de índices de la respuesta del selector; vacía si falta. Público estático para tests.</summary>
+    public static IReadOnlySet<int> ParseIndexList(string response, string property, int count)
+    {
+        using var doc = System.Text.Json.JsonDocument.Parse(response);
+        var found = new HashSet<int>();
+        if (doc.RootElement.TryGetProperty(property, out var list)
             && list.ValueKind == System.Text.Json.JsonValueKind.Array)
             foreach (var e in list.EnumerateArray())
                 if (e.ValueKind == System.Text.Json.JsonValueKind.Number
                     && e.TryGetInt32(out var i) && i >= 0 && i < count)
-                    off.Add(i);
-        return (idx >= 0 && idx < count ? idx : null, off);
+                    found.Add(i);
+        return found;
     }
 
     /// <summary>
@@ -918,6 +1053,9 @@ public partial class AnimeNewsPublisherService(
         embeddedVideoUrls = freshUrls;
         articleTweetUrl = freshTweet;
 
+        if (OfficialChannels.IsOfficialSource(item.SourceKey))
+            return await AcquireOfficialVideoAsync(item, ct);
+
         // ── 1. Embebidos del artículo ─────────────────────────────────────
         var embedded = new List<TrailerCandidate>();
         foreach (var url in embeddedVideoUrls)
@@ -990,6 +1128,26 @@ public partial class AnimeNewsPublisherService(
                 plan.Kind, plan.Query, found, Truncate(item.Title, 60));
 
         return new VideoAcquisition(null, null, found);
+    }
+
+    /// <summary>
+    /// El video de un anuncio oficial ES la noticia: no se busca otro. De paso
+    /// trae la descripción del canal, que es el material para la reescritura.
+    /// Uno que YouTube no muestra (bloqueo, estreno sin emitir) cuenta como
+    /// encontrado para que quede "pending" y se reintente.
+    /// </summary>
+    private async Task<VideoAcquisition> AcquireOfficialVideoAsync(AnimeNewsItem item, CancellationToken ct)
+    {
+        var official = await trailerService.ReadOfficialVideoAsync(item.ArticleUrl, ct);
+        if (!official.Readable) return new VideoAcquisition(null, null, 1);
+        if (official.Candidate is not { } candidate) return new VideoAcquisition(null, null, 0);
+
+        if (official.Description is not null) item.Summary = official.Description;
+        if (await trailerService.DownloadSpanishSubtitlesAsync(candidate.Url, ct) is { } subs)
+            candidate = candidate with { SubtitlesPath = subs };
+
+        var got = await DownloadFirstAsync([candidate], ct);
+        return new VideoAcquisition(got?.Candidate, got?.ClipPath, 1);
     }
 
     /// <summary>Videos de los reels recientes, en formato <see cref="VideoKey"/>.</summary>
@@ -1843,6 +2001,13 @@ public partial class AnimeNewsPublisherService(
         if (!string.IsNullOrWhiteSpace(item.ImageUrl)) images.Add(item.ImageUrl!);
         if (string.IsNullOrWhiteSpace(item.ArticleUrl))
             return (images, videoUrls, null);
+
+        // El "artículo" de un canal oficial es el video mismo: no hay página que leer.
+        if (OfficialChannels.IsOfficialSource(item.SourceKey))
+        {
+            if (images.Count > 0) images.Insert(0, OfficialUpload.LargeThumbnail(images[0]));
+            return (images, [item.ArticleUrl], null);
+        }
 
         try
         {

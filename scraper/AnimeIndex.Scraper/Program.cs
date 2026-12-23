@@ -541,6 +541,7 @@ if (args.Contains("--news"))
 
         // Services
         newsBuilder.Services.AddScoped<AnimeIndex.Scraper.Infrastructure.AnimeNewsFeedService>();
+        newsBuilder.Services.AddScoped<AnimeIndex.Scraper.Infrastructure.OfficialChannelFeedService>();
         newsBuilder.Services.AddScoped<AnimeIndex.Scraper.Infrastructure.AiRewrite.GeminiClient>();
         newsBuilder.Services.AddScoped<AnimeIndex.Scraper.Infrastructure.AiRewrite.NewsRewriteService>();
         newsBuilder.Services.AddScoped<AnimeIndex.Scraper.Infrastructure.Instagram.AnimeNewsImageService>();
@@ -873,9 +874,11 @@ if (args.Contains("--import"))
 // Usage: dotnet run --project scraper/AnimeIndex.Scraper -- --images
 // ── Probar el video embebido de las notas (sin DB ni Instagram) ──────────────
 // Usage: dotnet run --project scraper/AnimeIndex.Scraper -- --video-probe [N] [outDir]
-if (args.Contains("--video-probe"))
+// --official-probe [N] [outDir]: lo mismo para los canales oficiales japoneses
+if (args.Contains("--video-probe") || args.Contains("--official-probe"))
 {
-    var idx = Array.IndexOf(args, "--video-probe");
+    var official = args.Contains("--official-probe");
+    var idx = Array.IndexOf(args, official ? "--official-probe" : "--video-probe");
     var count = args.Length > idx + 1 && int.TryParse(args[idx + 1], out var c) ? c : 10;
     // Fuera del repo por defecto: un `git add -A` no puede subir tráilers al repo público
     var outDir = args.Length > idx + 2 ? args[idx + 2] : Path.Combine(Path.GetTempPath(), "video-probe");
@@ -885,8 +888,12 @@ if (args.Contains("--video-probe"))
         .AddHttpClient()
         .BuildServiceProvider();
 
-    await AnimeIndex.Scraper.Infrastructure.Instagram.VideoProbe.RunAsync(
-        sp.GetRequiredService<IHttpClientFactory>(), sp.GetRequiredService<ILoggerFactory>(), count, outDir);
+    var probeHttp = sp.GetRequiredService<IHttpClientFactory>();
+    var probeLogs = sp.GetRequiredService<ILoggerFactory>();
+    if (official)
+        await AnimeIndex.Scraper.Infrastructure.Instagram.OfficialProbe.RunAsync(probeHttp, probeLogs, count, outDir);
+    else
+        await AnimeIndex.Scraper.Infrastructure.Instagram.VideoProbe.RunAsync(probeHttp, probeLogs, count, outDir);
     return;
 }
 
@@ -1417,6 +1424,7 @@ try
     builder.Services.AddScoped<InstagramPublisherService>();
 
     // ─── Anime news RSS + Instagram news pipeline ─────────
+    builder.Services.AddScoped<AnimeIndex.Scraper.Infrastructure.OfficialChannelFeedService>();
     builder.Services.AddScoped<AnimeIndex.Scraper.Infrastructure.AnimeNewsFeedService>();
     builder.Services.AddScoped<AnimeIndex.Scraper.Infrastructure.AiRewrite.GeminiClient>();
     builder.Services.AddScoped<AnimeIndex.Scraper.Infrastructure.AiRewrite.NewsRewriteService>();
