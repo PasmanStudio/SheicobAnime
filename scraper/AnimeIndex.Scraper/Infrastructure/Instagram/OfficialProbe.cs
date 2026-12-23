@@ -58,18 +58,15 @@ public static class OfficialProbe
                 var answer = await gemini.GenerateAsync(
                     AnimeNewsPublisherService.SelectionPrompt("", AnimeNewsPublisherService.PublishedTitlesPrompt(published), express), list, useWebSearch: false, ct);
                 var (index, _) = AnimeNewsPublisherService.ParseSelection(answer, items.Count);
-                var repeated = AnimeNewsPublisherService.ParseRepeated(answer, items.Count, published.Count);
+                var repeated = AnimeNewsPublisherService.ParseIndexList(answer, "repetidas", items.Count);
                 Console.WriteLine($"ELECCIÓN {label}: {(index is { } i ? items[i].Title : "ninguna")}");
                 var confirmed = await AnimeNewsPublisherService.ConfirmRepeatsAsync(items, repeated, published, AskGemini);
                 foreach (var r in repeated)
-                {
-                    Console.WriteLine($"   {(confirmed.Contains(r.Item) ? "repetida" : "NO confirmada, sigue en carrera")}: " +
-                                      $"{items[r.Item].Title} (de P{r.Published?.ToString() ?? "?"})");
-                }
+                    Console.WriteLine($"   {(confirmed.Contains(r) ? "repetida" : "NO confirmada, sigue en carrera")}: {items[r].Title}");
                 return index;
             }
 
-            // Casos reales del 23-dic-2026: solo la 0 y la 1 son la misma obra que su publicada.
+            // Casos reales del 23-dic-2026: solo la 0 y la 1 son obras ya publicadas.
             string[] titles =
             [
                 "My Bias is Obsessed with Me estrenará anime en abril de 2027",
@@ -85,7 +82,7 @@ public static class OfficialProbe
             ];
             var known = titles.Select(t => new AnimeNewsItem { SourceKey = "x", RssGuid = t, Title = t, ArticleUrl = "" }).ToList();
             var same = await AnimeNewsPublisherService.ConfirmRepeatsAsync(
-                known, [new(0, 0), new(1, 1), new(2, 2), new(3, 3)], posted, AskGemini);
+                known, new HashSet<int> { 0, 1, 2, 3 }, posted, AskGemini);
             Console.WriteLine($"CONTROL DE REPETIDAS (esperado 0,1): {string.Join(',', same.Order())}");
 
             var best = await AskAsync("fija", [], express: false);

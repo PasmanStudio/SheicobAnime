@@ -456,13 +456,13 @@ public partial class AnimeNewsPublisherService(
                     SelectionList(items), useWebSearch: false, ct);
 
                 (chosen, flagged) = ParseSelection(response, items.Count);
-                var claims = ParseRepeated(response, items.Count, published.Count);
-                repeatedIdx = await ConfirmRepeatsAsync(items, claims, published,
+                var suspects = ParseIndexList(response, "repetidas", items.Count);
+                repeatedIdx = await ConfirmRepeatsAsync(items, suspects, published,
                     (system, user) => gemini.GenerateAsync(system, user, useWebSearch: false, ct));
-                foreach (var claim in claims.Where(r => !repeatedIdx.Contains(r.Item)))
+                foreach (var item in suspects.Except(repeatedIdx).Select(i => items[i]))
                     logger.LogInformation(
                         "AnimeNews: la IA la marcó repetida pero no está entre lo publicado, sigue en carrera → [{Source}] \"{Title}\"",
-                        items[claim.Item].SourceKey, Truncate(items[claim.Item].Title, 80));
+                        item.SourceKey, Truncate(item.Title, 80));
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
@@ -548,7 +548,7 @@ public partial class AnimeNewsPublisherService(
               "Latinoamérica, no se publica nada y \"index\" va en null. "
             : "") +
         "Respondé SOLO un JSON: {\"index\": <número de la lista>, \"fuera_de_tema\": [<números>], " +
-        "\"repetidas\": [{\"noticia\": <número>, \"publicado\": <número P>}]}";
+        "\"repetidas\": [<números>]}";
 
     /// <summary>Los reels de los últimos días, para que el selector reconozca un anuncio ya contado.</summary>
     private async Task<IReadOnlyList<string>> RecentReelTitlesAsync(CancellationToken ct)

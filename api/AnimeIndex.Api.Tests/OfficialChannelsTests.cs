@@ -116,14 +116,10 @@ public class OfficialChannelsTests
     }
 
     [Fact]
-    public void ParseRepeated_ReadsPairsAndBareNumbers()
+    public void ParseIndexList_ReadsRepeated()
     {
-        const string response =
-            "{\"index\": null, \"repetidas\": [{\"noticia\": 1, \"publicado\": 0}, {\"noticia\": 2, \"publicado\": 7}, " +
-            "{\"publicado\": 0}, 3, 9, \"2\", null]}";
-        AnimeNewsPublisherService.RepeatedClaim[] expected = [new(1, 0), new(2, null), new(3, null)];
-        Assert.Equal(expected, AnimeNewsPublisherService.ParseRepeated(response, items: 4, published: 2));
-        Assert.Empty(AnimeNewsPublisherService.ParseRepeated("{\"index\": 1}", 4, 2));
+        const string response = "{\"index\": null, \"repetidas\": [1, 9, \"2\"]}";
+        Assert.Equal([1], AnimeNewsPublisherService.ParseIndexList(response, "repetidas", 4));
         Assert.Empty(AnimeNewsPublisherService.ParseIndexList(response, "fuera_de_tema", 4));
     }
 
@@ -152,23 +148,17 @@ public class OfficialChannelsTests
     [InlineData("Ikki Tousen Archetype Advent anuncia su estreno en 2027 con un tráiler e imagen")]
     [InlineData("A Returner’s Magic Should Be Special | Season 3 Production Announcement")]
     [InlineData("My Bias is Obsessed with Me estrenará anime en abril de 2027")]
-    public void IsRepeat_NeverConfirmsWorksNotPublished(string title)
-    {
-        Assert.False(AnimeNewsPublisherService.IsRepeat(title, null, Published));
-        for (var p = 0; p < Published.Length; p++)
-            Assert.Null(AnimeNewsPublisherService.IsRepeat(title, p, Published));
-    }
+    public void NamesSameWork_FalseForWorksNeverPublished(string title) =>
+        Assert.DoesNotContain(Published, p => AnimeNewsPublisherService.NamesSameWork(title, p));
 
     [Theory]
     [InlineData("Spy×Family confirma temporada 4 para octubre de 2027", "La cuarta temporada del anime SPY x FAMILY revela su fecha", true)]
     [InlineData("La serie de anime Sekiro: No Defeat se estrenará el 6 de enero de 2027", "El anime de Sekiro: No Defeat revela su video principal", true)]
     [InlineData("TVアニメ「SEKIRO: NO DEFEAT」メインPV｜2027.1.6 ON AIR", "El anime de Sekiro: No Defeat revela su video principal", true)]
     [InlineData("『一式さんは恋を知りたい。』メインPV", "TVアニメ『一式さんは恋を知りたい。』本PV", true)]
-    // La misma obra con otro nombre no se puede decidir por las palabras
-    [InlineData("Isshiki-san estrena su video musical", "TVアニメ『一式さんは恋を知りたい。』本PV", null)]
-    [InlineData("TVアニメ「帰還者の魔法は特別です」メインPV", "TVアニメ『一式さんは恋を知りたい。』メインPV", null)]
-    public void IsRepeat_ComparesTheWork(string title, string published, bool? expected) =>
-        Assert.Equal(expected, AnimeNewsPublisherService.IsRepeat(title, 0, [published]));
+    [InlineData("TVアニメ「帰還者の魔法は特別です」メインPV", "TVアニメ『一式さんは恋を知りたい。』メインPV", false)]
+    public void NamesSameWork_ComparesTheWork(string a, string b, bool expected) =>
+        Assert.Equal(expected, AnimeNewsPublisherService.NamesSameWork(a, b));
 
     [Fact]
     public async Task ConfirmRepeats_AsksOnlyAboutTheDoubtfulOnes()
@@ -176,36 +166,32 @@ public class OfficialChannelsTests
         string[] titles =
         [
             "Sakamoto Days confirma su segunda temporada", "Medalist revela tráiler completo",
-            "My Bias is Obsessed with Me estrenará anime", "Ikki Tousen anuncia su estreno",
+            "Ikki Tousen anuncia su estreno", "My Bias is Obsessed with Me estrenará anime",
         ];
         var items = titles.Select(t => new AnimeNewsItem { Title = t }).ToList();
         string[] published = ["Sakamoto Days estrena tráiler", "Oshi no Ichizu Sugiru tendrá anime"];
-        AnimeNewsPublisherService.RepeatedClaim[] claims = [new(0, 0), new(1, 0), new(2, 1), new(3, null)];
+        var flagged = new HashSet<int> { 0, 1, 3 };
 
         var asked = "";
-        var confirmed = await AnimeNewsPublisherService.ConfirmRepeatsAsync(items, claims, published, (_, pairs) =>
+        var confirmed = await AnimeNewsPublisherService.ConfirmRepeatsAsync(items, flagged, published, (_, question) =>
         {
-            asked = pairs;
-            return Task.FromResult("{\"misma_obra\": [1, 8]}");
+            asked = question;
+            return Task.FromResult("{\"ya_publicadas\": [1, 8]}");
         });
-
-        Assert.Equal([0, 2], confirmed.Order());
-        Assert.StartsWith("0: A = Medalist", asked);
-        Assert.Contains("\n1: A = My Bias", asked);
+        Assert.Equal([0, 3], confirmed.Order());
+        Assert.Contains("\n0: Medalist", asked);
+        Assert.Contains("\n1: My Bias", asked);
         Assert.DoesNotContain("Sakamoto Days confirma", asked);
         Assert.DoesNotContain("Ikki", asked);
 
         // Si la segunda consulta falla, valen solo las confirmadas por el nombre
         confirmed = await AnimeNewsPublisherService.ConfirmRepeatsAsync(
-            items, claims, published, (_, _) => throw new HttpRequestException("503"));
+            items, flagged, published, (_, _) => throw new HttpRequestException("503"));
         Assert.Equal([0], confirmed);
-    }
 
-    [Fact]
-    public void PublishedTitlesPrompt_NumbersWhatWasPublished()
-    {
-        var prompt = AnimeNewsPublisherService.PublishedTitlesPrompt(["Uno", "Dos"]);
-        Assert.Contains("P0: Uno\nP1: Dos\n", prompt);
+        // Sin nada publicado no hay repetidas ni consulta
+        Assert.Empty(await AnimeNewsPublisherService.ConfirmRepeatsAsync(
+            items, flagged, [], (_, _) => throw new InvalidOperationException()));
     }
 
     [Fact]
