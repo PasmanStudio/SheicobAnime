@@ -21,6 +21,11 @@
     { "binding": "NEXT_INC_CACHE_KV", "id": "04a3953b73b94c67abdc0dd9c4cb87b1" },
     { "binding": "NEXT_TAG_CACHE_KV", "id": "04a3953b73b94c67abdc0dd9c4cb87b1" }
   ],
+  // El Worker se llama a sí mismo para regenerar páginas ISR vencidas (queue de
+  // open-next.config.ts). `service` tiene que ser igual a "name".
+  "services": [
+    { "binding": "WORKER_SELF_REFERENCE", "service": "sheicobanime" }
+  ],
   "observability": {
     "enabled": true
   },
