@@ -3,6 +3,7 @@ import RankNumber from "@/components/ui/RankNumber";
 import SectionHeader from "@/components/ui/SectionHeader";
 import type { RankingEntry } from "@/app/api/ranking/route";
 import type { Metadata } from "next";
+import { unstable_cache } from "next/cache";
 import Image from "next/image";
 import Link from "next/link";
 
@@ -22,8 +23,11 @@ export const metadata: Metadata = {
   },
 };
 
-async function getRanking(): Promise<RankingEntry[]> {
-  try {
+// La página lee Postgres directo, sin fetch, así que no tenía ningún tag y la purga
+// de "content" no la alcanzaba. Importa sobre todo tras un deploy: el build no tiene
+// acceso a la base, prerenderiza el ranking vacío y así quedaba hasta 1 h.
+const queryRanking = unstable_cache(
+  async (): Promise<RankingEntry[]> => {
     // Import getDb directly — server component, same process
     const { getDb } = await import("@/lib/db");
     const db = getDb();
@@ -49,6 +53,15 @@ async function getRanking(): Promise<RankingEntry[]> {
       cover_url: r.cover_url,
       like_count: parseInt(r.like_count, 10),
     }));
+  },
+  ["ranking"],
+  { revalidate: 3600, tags: ["content"] },
+);
+
+async function getRanking(): Promise<RankingEntry[]> {
+  try {
+    // El catch va afuera del cache: un error de la base no se guarda como "vacío".
+    return await queryRanking();
   } catch {
     return [];
   }
