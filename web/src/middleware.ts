@@ -58,6 +58,8 @@ const CONSENT_REQUIRED = new Set([
 
 const GEO_COOKIE = "sheicob_ads_geo";
 
+// Next 16 avisa que "middleware" está deprecado en favor de proxy.ts. Se mantiene a
+// propósito: proxy.ts solo corre en Node, y en OpenNext ese modo es experimental.
 export function middleware(req: NextRequest) {
   if (isMetaCrawler(req)) {
     return new NextResponse(null, { status: 403 });
