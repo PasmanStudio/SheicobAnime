@@ -38,7 +38,7 @@ on:
         description: 'Formato a publicar (auto = máx. 1 reel por 24 h, como antes)'
         type: choice
         # probe = NO publica: prueba bajar y renderizar el video embebido de
-        # las últimas notas de Crunchyroll desde el runner (con WARP y cookies,
+        # las últimas notas de Crunchyroll desde el runner (con WARP,
         # como prod). Deja solo la tabla en el log: los MP4 mueren con el
         # runner — subirlos como artifact los publicaría (repo público).
         options: [auto, reel, post, probe]
@@ -177,13 +177,12 @@ jobs:
 
       # YouTube bloquea por IP a los runners ("Sign in to confirm you're not a
       # bot"), así que yt-dlp sale por Cloudflare WARP. El script prueba la IP con
-      # un video real y la rota hasta dar con una sana, con y sin cookies. El
+      # varios videos reales y la rota hasta dar con una sana. El
       # perfil WireGuard se registró UNA vez fuera de CI (wgcf da 429 en el runner).
       - name: Buscar una IP que YouTube no bloquee
         if: env.NEWS_FORMAT != 'post'
         env:
           WARP_WIREGUARD_CONFIG: ${{ secrets.WARP_WIREGUARD_CONFIG }}
-          YOUTUBE_COOKIES: ${{ secrets.YOUTUBE_COOKIES }}
         run: bash .github/scripts/youtube-egress.sh
 
       # Cada runner sale por otra IP: entre el 15 y el 22-dic-2026, 9 de 28
@@ -236,7 +235,6 @@ jobs:
         env:
           Instagram__YtDlpProxy:       ${{ env.YTDLP_PROXY }}
           Instagram__YtDlpJsRuntimes:  "node"
-          Instagram__YtDlpCookiesPath: ${{ env.YTDLP_COOKIES }}
           Instagram__FfmpegTimeoutMinutes: "5"
 
       - name: Run news pipeline
@@ -260,9 +258,6 @@ jobs:
           # "Install Deno"). Sin runtime, los clientes por defecto solo devuelven
           # imágenes. deno lo toma solo; node va explícito como respaldo.
           Instagram__YtDlpJsRuntimes: "node"
-          # Cookies de YouTube (ver el mismo paso) — vacío si no
-          # hay secret. Solo se mandan a YouTube, nunca a bilibili ni a X.
-          Instagram__YtDlpCookiesPath: ${{ env.YTDLP_COOKIES }}
           # ── Cloudinary (host de imágenes preferido — key-auth, sin throttle de IP) ──
           Instagram__CloudinaryCloudName:  ${{ secrets.CLOUDINARY_CLOUD_NAME }}
           Instagram__CloudinaryApiKey:     ${{ secrets.CLOUDINARY_API_KEY }}
