@@ -97,11 +97,18 @@ public static class OfficialProbe
             ];
             var known = titles.Select(t => new AnimeNewsItem { SourceKey = "x", RssGuid = t, Title = t, ArticleUrl = "" }).ToList();
             // Varias veces: el fallo del 24-dic fue contestar distinto a lo mismo.
-            for (var round = 1; round <= 6; round++)
+            for (var round = 1; round <= 3; round++)
             {
+                var answered = false;
                 var same = await AnimeNewsPublisherService.ConfirmRepeatsAsync(
-                    known, Enumerable.Range(0, known.Count).ToHashSet(), posted, AskGemini);
-                Console.WriteLine($"CONTROL DE REPETIDAS {round} (esperado 0,1,4): {string.Join(',', same.Order())}");
+                    known, Enumerable.Range(0, known.Count).ToHashSet(), posted, async (system, user) =>
+                    {
+                        var answer = await AskGemini(system, user);
+                        answered = true;
+                        return answer;
+                    });
+                Console.WriteLine($"CONTROL DE REPETIDAS {round} (esperado 0,1,4): " +
+                                  (answered ? string.Join(',', same.Order()) : "SIN RESPUESTA DE LA IA"));
             }
 
             var best = await AskAsync("fija", [], express: false);

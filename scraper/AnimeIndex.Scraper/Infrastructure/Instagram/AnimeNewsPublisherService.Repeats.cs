@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using AnimeIndex.Api.Data.Entities;
+using AnimeIndex.Scraper.Infrastructure.AiRewrite;
 
 namespace AnimeIndex.Scraper.Infrastructure.Instagram;
 
@@ -40,7 +41,7 @@ public partial class AnimeNewsPublisherService
     /// obra ya publicada. Si los títulos no comparten el nombre se le pregunta de
     /// nuevo a la IA solo por esas, porque la misma obra puede venir en japonés,
     /// en romaji o en inglés ("My Bias is Obsessed with Me" es "Oshi no Ichizu
-    /// Sugiru Shuuchaku wo…"). Si esa consulta falla, cada dudosa queda como
+    /// Sugiru Shuuchaku wo…"). Si esa consulta falla o no la contesta, cada dudosa queda como
     /// estaba: la nueva sigue en carrera y la descartada, descartada.
     /// </summary>
     public static async Task<IReadOnlySet<int>> ConfirmRepeatsAsync(
@@ -60,16 +61,16 @@ public partial class AnimeNewsPublisherService
             "NOTICIAS:\n" + string.Join("\n", doubtful.Select((d, n) =>
                 $"{n}: {items[d].Title}" +
                 (string.IsNullOrWhiteSpace(items[d].Summary) ? "" : $" — {Truncate(items[d].Summary!, 200)}")));
+        IReadOnlyDictionary<int, bool> answers = new Dictionary<int, bool>();
         try
         {
-            foreach (var n in ParseSameWork(await ask(SameWorkPrompt, question), doubtful.Count, published.Count))
-                confirmed.Add(doubtful[n]);
+            answers = ParseSameWork(await ask(SameWorkPrompt, question), doubtful.Count, published.Count);
         }
         catch (Exception) when (!ct.IsCancellationRequested)
         {
             // Incluye el timeout de HttpClient, que llega como TaskCanceledException.
-            confirmed.UnionWith(doubtful.Where(discarded.Contains));
         }
+        confirmed.UnionWith(doubtful.Where((d, n) => answers.TryGetValue(n, out var same) ? same : discarded.Contains(d)));
         return confirmed;
     }
 
@@ -86,30 +87,40 @@ public partial class AnimeNewsPublisherService
         "{\"noticias\": [{\"n\": <número de NOTICIAS>, \"japones\": \"...\", \"traduccion\": \"...\", " +
         "\"publicada\": <número de PUBLICADAS, sin la P, o null>}]}";
 
-    /// <summary>Las noticias que la IA emparejó con una publicada que existe. Público estático para tests.</summary>
-    public static IReadOnlySet<int> ParseSameWork(string response, int newsCount, int publishedCount)
+    /// <summary>
+    /// Por número de noticia, si la IA la emparejó con una publicada (true) o dijo
+    /// que no es ninguna (false, solo con un null explícito). Las que no contestó
+    /// o contestó con un número que no existe no figuran. Público estático para tests.
+    /// </summary>
+    public static IReadOnlyDictionary<int, bool> ParseSameWork(string response, int newsCount, int publishedCount)
     {
-        using var doc = JsonDocument.Parse(response);
-        if (doc.RootElement.ValueKind != JsonValueKind.Object
-            || !doc.RootElement.TryGetProperty("noticias", out var list) || list.ValueKind != JsonValueKind.Array)
-            throw new JsonException("La respuesta no trae \"noticias\"");
-        return list.EnumerateArray()
-            .Where(e => IndexOf(e, "publicada", publishedCount) is not null)
-            .Select(e => IndexOf(e, "n", newsCount))
-            .OfType<int>()
-            .ToHashSet();
+        var answers = new Dictionary<int, bool>();
+        using var doc = JsonDocument.Parse(GeminiClient.ExtractJsonObject(response));
+        if (!doc.RootElement.TryGetProperty("noticias", out var list) || list.ValueKind != JsonValueKind.Array)
+            return answers;
+        foreach (var e in list.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.Object))
+        {
+            if (!e.TryGetProperty("n", out var n) || IndexOf(n, newsCount) is not { } index
+                || !e.TryGetProperty("publicada", out var match))
+                continue;
+            if (match.ValueKind == JsonValueKind.Null) answers.TryAdd(index, false);
+            else if (IndexOf(match, publishedCount) is not null) answers[index] = true;
+        }
+        return answers;
     }
 
-    private static int? IndexOf(JsonElement e, string property, int count) =>
-        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(property, out var v)
-        && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) && i >= 0 && i < count
+    // Acepta 0, "0" y "P0": la lista de publicadas va numerada con la P.
+    private static int? IndexOf(JsonElement e, int count) =>
+        e.ValueKind is JsonValueKind.Number or JsonValueKind.String
+        && int.TryParse(e.ToString().Trim().TrimStart('P'), out var i) && i >= 0 && i < count
             ? i
             : null;
 
     /// <summary>
-    /// ¿Los dos títulos nombran la misma obra sin lugar a dudas? Tienen que
-    /// compartir más de la mitad del nombre más corto. Con una sola palabra en
-    /// común alcanzaba, y "Otherworldly Munchkin suma dos voces" quedó descartada
+    /// ¿Los dos títulos nombran la misma obra sin lugar a dudas? El nombre más
+    /// corto tiene que estar entero en el otro y ser más de la mitad de él (si no,
+    /// "Oshi no Ko" sería "Oshi no Ichizu…"). Antes alcanzaba con una palabra en
+    /// común, y "Otherworldly Munchkin suma dos voces" quedó descartada
     /// contra "The Long Summer of August 31 suma a ocho" (24-dic-2026). Un false no
     /// descarta nada: esos títulos se le preguntan a la IA. Público estático para tests.
     /// </summary>
@@ -117,7 +128,8 @@ public partial class AnimeNewsPublisherService
     {
         if (QuotedNames(a).Intersect(QuotedNames(b)).Any()) return true;
         var (x, y) = (WorkWords(a), WorkWords(b));
-        return x.Intersect(y).Count() * 2 > Math.Min(x.Count, y.Count);
+        var shared = x.Intersect(y).Count();
+        return shared == Math.Min(x.Count, y.Count) && shared * 2 > Math.Max(x.Count, y.Count);
     }
 
     // El nombre de la obra va con mayúscula o con número; los verbos y

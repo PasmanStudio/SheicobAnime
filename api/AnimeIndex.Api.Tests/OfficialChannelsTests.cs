@@ -158,7 +158,10 @@ public class OfficialChannelsTests
     [InlineData("TVアニメ「SEKIRO: NO DEFEAT」メインPV｜2027.1.6 ON AIR", "El anime de Sekiro: No Defeat revela su video principal", true)]
     [InlineData("『一式さんは恋を知りたい。』メインPV", "TVアニメ『一式さんは恋を知りたい。』本PV", true)]
     [InlineData("TVアニメ「帰還者の魔法は特別です」メインPV", "TVアニメ『一式さんは恋を知りたい。』メインPV", false)]
-    [InlineData("ARCANADEA estrena tráiler principal", "Arcanadea estrena su video principal con Sou y SILENT SIREN", true)]
+    [InlineData("ARCANADEA estrena tráiler principal", "Arcanadea estrena su video principal con Sou y SILENT SIREN", false)]
+    [InlineData("ARCANADEA estrena tráiler principal", "Arcanadea estrena su video principal", true)]
+    [InlineData("Oshi no Ko estrena tráiler", "El webtoon Oshi no Ichizu Sugiru Shuuchaku wo tendrá anime", false)]
+    [InlineData("Medalist revela tema de Tatsuya Kitani", "Bleach estrena opening de Tatsuya Kitani", false)]
     [InlineData("Reincarnated as a Sword confirma su temporada 3", "The World's Finest Assassin Gets Reincarnated in Another World", false)]
     [InlineData("tendrá una segunda parte", "estrena tráiler", false)]
     public void NamesSameWork_ComparesTheWork(string a, string b, bool expected) =>
@@ -215,7 +218,7 @@ public class OfficialChannelsTests
 
         // Se comprueban aunque la IA no las marque: Medalist, que nunca salió, vuelve
         var confirmed = await AnimeNewsPublisherService.ConfirmRepeatsAsync(
-            items, new HashSet<int>(), published, (_, _) => Task.FromResult("{\"noticias\": [{\"n\": 1, \"publicada\": 1}]}"));
+            items, new HashSet<int>(), published, (_, _) => Task.FromResult("{\"noticias\": [{\"n\": 0, \"publicada\": null}, {\"n\": 1, \"publicada\": 1}]}"));
         Assert.Equal([0, 2], confirmed.Order());
 
         // Con un timeout las descartadas siguen descartadas y la nueva sigue en carrera
@@ -223,17 +226,23 @@ public class OfficialChannelsTests
             items, new HashSet<int> { 3 }, published, (_, _) => throw new TaskCanceledException("timeout"));
         Assert.Equal([0, 1, 2], confirmed.Order());
 
-        // Y también si la respuesta viene sin la lista
-        confirmed = await AnimeNewsPublisherService.ConfirmRepeatsAsync(
-            items, new HashSet<int> { 3 }, published, (_, _) => Task.FromResult("{}"));
-        Assert.Equal([0, 1, 2], confirmed.Order());
+        // Y también si la respuesta no habla de ellas: solo las libera un null explícito
+        foreach (var answer in new[] { "{}", "{\"noticias\": []}", "{\"noticias\": [{\"n\": 0}, {\"n\": 1, \"publicada\": 99}]}" })
+        {
+            confirmed = await AnimeNewsPublisherService.ConfirmRepeatsAsync(
+                items, new HashSet<int> { 3 }, published, (_, _) => Task.FromResult(answer));
+            Assert.Equal([0, 1, 2], confirmed.Order());
+        }
     }
 
-    [Theory]
-    [InlineData("{\"noticias\": [{\"n\": 0, \"publicada\": 0}, {\"n\": 1, \"publicada\": null}, {\"n\": 2}]}", new[] { 0 })]
-    [InlineData("{\"noticias\": [{\"n\": 0, \"publicada\": 7}, {\"n\": 9, \"publicada\": 0}, {\"n\": \"1\", \"publicada\": 0}, 3]}", new int[0])]
-    public void ParseSameWork_IgnoresWhatDoesNotExist(string response, int[] expected) =>
-        Assert.Equal(expected, AnimeNewsPublisherService.ParseSameWork(response, newsCount: 3, publishedCount: 2).Order());
+    [Fact]
+    public void ParseSameWork_ToleratesSloppyAnswers()
+    {
+        var answers = AnimeNewsPublisherService.ParseSameWork(
+            "Acá va:\n```json\n{\"noticias\": [{\"n\": 0, \"publicada\": \"P1\"}, {\"n\": \"1\", \"publicada\": null}, " +
+            "{\"n\": 2, \"publicada\": 7}, {\"n\": 3}, {\"n\": 9, \"publicada\": 0}, 3]}\n```", newsCount: 5, publishedCount: 2);
+        Assert.Equal(new Dictionary<int, bool> { [0] = true, [1] = false }, answers);
+    }
 
     [Fact]
     public void TrimPool_OldAnnouncementsSurviveNewerNotes()

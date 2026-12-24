@@ -299,7 +299,6 @@ public partial class AnimeNewsPublisherService(
         items
             .Where(i => OfficialChannels.IsOfficialSource(i.SourceKey) || !IsOffTopic(i.Title, i.Summary, flaggedByAi: false))
             .OrderByDescending(i => OfficialChannels.IsOfficialSource(i.SourceKey))
-            .ThenByDescending(i => HasAudiovisualSignal(i.Title))
             .ThenByDescending(i => HeuristicNewsScore($"{i.Title} {i.Summary}"))
             .ThenByDescending(i => i.PublishedAt)
             .Take(max)
