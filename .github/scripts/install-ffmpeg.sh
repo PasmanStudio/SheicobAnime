@@ -54,7 +54,8 @@ for attempt in 1 2; do
   echo "::warning::No se pudo usar el ffmpeg del release (intento $attempt)"
 done
 
-if timeout -k 10 "$APT_MAX_SECONDS" sudo bash -c 'apt-get update && apt-get install -y ffmpeg' \
+# El tope va dentro de sudo: sin root, timeout no puede cortar procesos de root.
+if sudo timeout -k 10 "$APT_MAX_SECONDS" bash -c 'apt-get update && apt-get install -y ffmpeg' \
    && usable ffmpeg ffprobe; then
   echo "ffmpeg listo en ${SECONDS}s (apt)"
   exit 0

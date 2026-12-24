@@ -381,6 +381,9 @@ public partial class AnimeNewsPublisherService(
     private async Task<IReadOnlyList<AnimeNewsItem>> SelectBatchAsync(
         IReadOnlyList<AnimeNewsItem> items, CancellationToken ct)
     {
+        // Estas corridas no comprueban repetidas: las ya descartadas quedan afuera.
+        items = items.Where(i => i.ErrorMessage != RepeatedReason).ToList();
+
         if (newsSettings.IsPostRun)
         {
             // Corrida de carrusel común (sin video): las noticias que anuncian
@@ -444,7 +447,8 @@ public partial class AnimeNewsPublisherService(
     {
         int? chosen = null;
         IReadOnlySet<int> flagged = new HashSet<int>();
-        IReadOnlySet<int> repeatedIdx = new HashSet<int>();
+        var discardedBefore = DiscardedAsRepeated(items);
+        var repeatedIdx = discardedBefore;
         if (!string.IsNullOrWhiteSpace(aiSettings.ApiKey))
         {
             try
@@ -458,11 +462,15 @@ public partial class AnimeNewsPublisherService(
                 (chosen, flagged) = ParseSelection(response, items.Count);
                 var suspects = ParseIndexList(response, "repetidas", items.Count);
                 repeatedIdx = await ConfirmRepeatsAsync(items, suspects, published,
-                    (system, user) => gemini.GenerateAsync(system, user, useWebSearch: false, ct));
-                foreach (var item in suspects.Except(repeatedIdx).Select(i => items[i]))
+                    (system, user) => gemini.GenerateAsync(system, user, useWebSearch: false, ct), ct);
+                foreach (var item in suspects.Union(discardedBefore).Except(repeatedIdx).Select(i => items[i]))
+                {
+                    if (item.ErrorMessage == RepeatedReason)
+                        (item.IgPostStatus, item.ErrorMessage) = ("pending", null);
                     logger.LogInformation(
-                        "AnimeNews: la IA la marcó repetida pero no está entre lo publicado, sigue en carrera → [{Source}] \"{Title}\"",
+                        "AnimeNews: marcada como repetida pero no está entre lo publicado, sigue en carrera → [{Source}] \"{Title}\"",
                         item.SourceKey, Truncate(item.Title, 80));
+                }
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
@@ -476,11 +484,13 @@ public partial class AnimeNewsPublisherService(
             .Where((n, i) => !OfficialChannels.IsOfficialSource(n.SourceKey)
                              && IsOffTopic(n.Title, n.Summary, flaggedByAi: flagged.Contains(i)))
             .ToList();
-        // La elegida nunca es repetida: si la IA se contradice, vale la elección.
+        // Si la IA elige una que marcó repetida se contradice, y vale la elección;
+        // salvo que ya viniera descartada de antes: esa no sale.
         var repeated = items
-            .Where((n, i) => repeatedIdx.Contains(i) && i != chosen && !offTopic.Contains(n))
+            .Where((n, i) => repeatedIdx.Contains(i) && (i != chosen || discardedBefore.Contains(i)) && !offTopic.Contains(n))
             .ToList();
-        if (chosen is { } c && !offTopic.Contains(items[c])) return (items[c], offTopic, repeated);
+        if (chosen is { } c && !offTopic.Contains(items[c]) && !repeated.Contains(items[c]))
+            return (items[c], offTopic, repeated);
         if (newsSettings.IsExpressRun) return (null, offTopic, repeated);
 
         // Heurística: mayor score gana; empate → la más nueva (orden de entrada)

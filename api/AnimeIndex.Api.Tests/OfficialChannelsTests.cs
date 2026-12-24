@@ -195,6 +195,30 @@ public class OfficialChannelsTests
     }
 
     [Fact]
+    public async Task ConfirmRepeats_RechecksTheOnesDiscardedBefore()
+    {
+        string[] titles =
+        [
+            "Sakamoto Days confirma su segunda temporada", "Medalist revela tráiler completo",
+            "My Bias is Obsessed with Me estrenará anime", "Ikki Tousen anuncia su estreno",
+        ];
+        var items = titles.Select(t => new AnimeNewsItem { Title = t }).ToList();
+        foreach (var item in items.Take(3)) item.ErrorMessage = AnimeNewsPublisherService.RepeatedReason;
+        string[] published = ["Sakamoto Days estrena tráiler", "Oshi no Ichizu Sugiru tendrá anime"];
+        Assert.Equal([0, 1, 2], AnimeNewsPublisherService.DiscardedAsRepeated(items).Order());
+
+        // Se comprueban aunque la IA no las marque: Medalist, que nunca salió, vuelve
+        var confirmed = await AnimeNewsPublisherService.ConfirmRepeatsAsync(
+            items, new HashSet<int>(), published, (_, _) => Task.FromResult("{\"ya_publicadas\": [1]}"));
+        Assert.Equal([0, 2], confirmed.Order());
+
+        // Con un timeout las descartadas siguen descartadas y la nueva sigue en carrera
+        confirmed = await AnimeNewsPublisherService.ConfirmRepeatsAsync(
+            items, new HashSet<int> { 3 }, published, (_, _) => throw new TaskCanceledException("timeout"));
+        Assert.Equal([0, 1, 2], confirmed.Order());
+    }
+
+    [Fact]
     public void SelectionPrompt_OnlyExpressMayChooseNothing()
     {
         Assert.Contains("corrida EXTRA", AnimeNewsPublisherService.SelectionPrompt("", "", express: true));

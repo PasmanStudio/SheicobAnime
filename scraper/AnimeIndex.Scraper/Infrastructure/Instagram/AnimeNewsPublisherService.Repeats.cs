@@ -26,21 +26,32 @@ public partial class AnimeNewsPublisherService
               "duda, no la listes.\n";
 
     /// <summary>
-    /// De las que la IA marcó como repetidas, las que de verdad lo son: tienen
-    /// que hablar de una obra ya publicada. Si los títulos no comparten el nombre
-    /// se le pregunta de nuevo a la IA solo por esas, porque la misma obra puede
-    /// venir en japonés, en romaji o en inglés ("My Bias is Obsessed with Me" es
-    /// "Oshi no Ichizu Sugiru Shuuchaku wo…"). Si esa consulta falla, la noticia
-    /// sigue en carrera: el mismo video igual no se publica dos veces.
+    /// Las que una corrida anterior descartó por repetidas. Sin una respuesta de la
+    /// IA que las libere siguen descartadas: la heurística no sabe qué se publicó.
+    /// Público estático para tests.
+    /// </summary>
+    public static IReadOnlySet<int> DiscardedAsRepeated(IReadOnlyList<AnimeNewsItem> items) =>
+        Enumerable.Range(0, items.Count).Where(i => items[i].ErrorMessage == RepeatedReason).ToHashSet();
+
+    /// <summary>
+    /// De las que la IA marcó como repetidas (y las descartadas antes, que se
+    /// comprueban siempre), las que de verdad lo son: tienen que hablar de una
+    /// obra ya publicada. Si los títulos no comparten el nombre se le pregunta de
+    /// nuevo a la IA solo por esas, porque la misma obra puede venir en japonés,
+    /// en romaji o en inglés ("My Bias is Obsessed with Me" es "Oshi no Ichizu
+    /// Sugiru Shuuchaku wo…"). Si esa consulta falla, cada dudosa queda como
+    /// estaba: la nueva sigue en carrera y la descartada, descartada.
     /// </summary>
     public static async Task<IReadOnlySet<int>> ConfirmRepeatsAsync(
         IReadOnlyList<AnimeNewsItem> items, IReadOnlySet<int> flagged, IReadOnlyList<string> published,
-        Func<string, string, Task<string>> ask)
+        Func<string, string, Task<string>> ask, CancellationToken ct = default)
     {
         if (published.Count == 0) return new HashSet<int>();
 
-        var confirmed = flagged.Where(i => published.Any(p => NamesSameWork(items[i].Title, p))).ToHashSet();
-        var doubtful = flagged.Except(confirmed).Order().ToList();
+        var discarded = DiscardedAsRepeated(items);
+        var suspects = flagged.Union(discarded).ToList();
+        var confirmed = suspects.Where(i => published.Any(p => NamesSameWork(items[i].Title, p))).ToHashSet();
+        var doubtful = suspects.Except(confirmed).Order().ToList();
         if (doubtful.Count == 0) return confirmed;
 
         var question =
@@ -53,9 +64,10 @@ public partial class AnimeNewsPublisherService
             foreach (var n in ParseIndexList(await ask(SameWorkPrompt, question), "ya_publicadas", doubtful.Count))
                 confirmed.Add(doubtful[n]);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception) when (!ct.IsCancellationRequested)
         {
-            // Sin la segunda respuesta quedan solo las que se confirmaron por el nombre.
+            // Incluye el timeout de HttpClient, que llega como TaskCanceledException.
+            confirmed.UnionWith(doubtful.Where(discarded.Contains));
         }
         return confirmed;
     }
