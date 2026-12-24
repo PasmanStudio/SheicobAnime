@@ -76,24 +76,41 @@ public static class OfficialProbe
                 return index;
             }
 
-            // Casos reales del 23-dic-2026: solo la 0 y la 1 son obras ya publicadas.
+            // Casos reales del 23 y 24-dic-2026: solo la 0, la 1 y la 4 son obras ya publicadas.
             string[] titles =
             [
                 "My Bias is Obsessed with Me estrenará anime en abril de 2027",
                 "Isshiki-san Wants to Know Love muestra fragmento de su ending en un nuevo tráiler",
                 "Medalist revela tráiler completo y tema de Tatsuya Kitani",
                 "TVアニメ「帰還者の魔法は特別です」第三期制作決定キャストメッセージ",
+                "The Demons Are Planning Something Good anuncia su estreno en abril de 2027 con un tráiler",
+                "Fall in Love, You False Angels se estrenará en abril de 2027",
+                "Otherworldly Munchkin suma dos voces y reajusta su equipo",
             ];
             string[] posted =
             [
                 "El webtoon Oshi no Ichizu Sugiru Shuuchaku wo, Watashi wa Mada Shiranai tendrá una adaptación al anime",
                 "TVアニメ『一式さんは恋を知りたい。』本PV", "Sakamoto Days estrena tráiler de su temporada 2",
                 "JUJUTSU KAISEN estrenará su temporada 4 en octubre de 2027",
+                "TVアニメ『魔のものたちは企てる』ティザーPV｜《2027年4月放送開始！》",
+                "El live action de The Long Summer of August 31 suma a ocho actores",
             ];
             var known = titles.Select(t => new AnimeNewsItem { SourceKey = "x", RssGuid = t, Title = t, ArticleUrl = "" }).ToList();
-            var same = await AnimeNewsPublisherService.ConfirmRepeatsAsync(
-                known, new HashSet<int> { 0, 1, 2, 3 }, posted, AskGemini);
-            Console.WriteLine($"CONTROL DE REPETIDAS (esperado 0,1): {string.Join(',', same.Order())}");
+            // Varias veces: el fallo del 24-dic fue contestar distinto a lo mismo.
+            for (var round = 1; round <= 3; round++)
+            {
+                var answered = false;
+                var same = await AnimeNewsPublisherService.ConfirmRepeatsAsync(
+                    known, Enumerable.Range(0, known.Count).ToHashSet(), posted, async (system, user) =>
+                    {
+                        var answer = await AskGemini(system, user);
+                        answered = true;
+                        if (round == 1) Console.WriteLine($"   respuesta: {answer.ReplaceLineEndings(" ")}");
+                        return answer;
+                    });
+                Console.WriteLine($"CONTROL DE REPETIDAS {round} (esperado 0,1,4): " +
+                                  (answered ? string.Join(',', same.Order()) : "SIN RESPUESTA DE LA IA"));
+            }
 
             var best = await AskAsync("fija", [], express: false);
             await AskAsync("express", [], express: true);

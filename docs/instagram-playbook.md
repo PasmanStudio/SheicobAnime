@@ -1073,3 +1073,33 @@ cuántas express publicaron.
 diferencia cercana al doble. La etiqueta de IA no corresponde mientras la IA solo escriba textos; una voz sintética sí la exige.
 
 Correcciones: la grilla del perfil recorta en 3:4, no 4:5; y desde jun-2026 la API permite agregar audio de una biblioteca autorizada.
+
+---
+
+## 16. Balance y selección de noticias (24-dic-2026)
+
+| Etapa | Reels | Mediana de views |
+|---|---|---|
+| Antes de los sprints | 309 | 364 |
+| Sprints 1-3 (11-sep) | 162 | 590 |
+| Solo con video (6-oct) | 165 | 751 |
+| Prioridad a la música (12-nov) | 68 | 940 |
+| Caída (3-dic) | 51 | 297 |
+| Horarios y solo anime (15-dic) | 18 | 364 |
+
+- **Lo que hicimos mejoró el reel, no el alcance:** los de menos de 5 s de watch bajaron de 58 % a 35 %, pero a igual
+  watch (5-8 s) se pasó de ~1.300 a ~300 views. El cambio 297 → 364 no es significativo (p=0,26).
+- **No le pasó a todos:** @isekai.feed cayó el mismo 3-dic (1.662 → 306); @animenewsnetwork y @animeargentina1, no.
+- **Que la obra sea conocida casi no se relaciona con las views** (popularidad en AniList: rho 0,15 y 0,10 en 91 reels).
+  No filtrar por eso.
+- **Casi todas las views llegan el primer día:** pasado ese día, un reel suma menos del 5 %.
+
+**Fallas de selección corregidas:**
+
+- El selector veía solo las 35 notas más nuevas y la lista estaba siempre llena. Medalist, Ikki Tousen y A Returner's
+  Magic nunca volvieron a competir. Ahora parte de todas las vigentes (48 h), saca las ajenas al anime y ve hasta 80.
+- Una sola palabra en común daba una noticia por repetida: "Otherworldly Munchkin **suma** dos voces" contra "The Long
+  Summer of August 31 **suma** a ocho". Ahora los dos títulos tienen que nombrar la misma obra; si no
+  es evidente, lo decide la IA.
+- La IA contestaba distinto a lo mismo con títulos en japonés: *The Demons Are Planning Something Good* (la misma que
+  『魔のものたちは企てる』) quedó descartada a las 12 y habilitada a las 14. Ahora traduce cada título antes de comparar.

@@ -1,5 +1,7 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using AnimeIndex.Api.Data.Entities;
+using AnimeIndex.Scraper.Infrastructure.AiRewrite;
 
 namespace AnimeIndex.Scraper.Infrastructure.Instagram;
 
@@ -39,7 +41,7 @@ public partial class AnimeNewsPublisherService
     /// obra ya publicada. Si los títulos no comparten el nombre se le pregunta de
     /// nuevo a la IA solo por esas, porque la misma obra puede venir en japonés,
     /// en romaji o en inglés ("My Bias is Obsessed with Me" es "Oshi no Ichizu
-    /// Sugiru Shuuchaku wo…"). Si esa consulta falla, cada dudosa queda como
+    /// Sugiru Shuuchaku wo…"). Si esa consulta falla o no la contesta, cada dudosa queda como
     /// estaba: la nueva sigue en carrera y la descartada, descartada.
     /// </summary>
     public static async Task<IReadOnlySet<int>> ConfirmRepeatsAsync(
@@ -55,42 +57,94 @@ public partial class AnimeNewsPublisherService
         if (doubtful.Count == 0) return confirmed;
 
         var question =
-            "PUBLICADAS:\n" + string.Concat(published.Select(p => $"- {Truncate(p, 150)}\n")) +
+            "PUBLICADAS:\n" + string.Concat(published.Select((p, n) => $"P{n}: {Truncate(p, 150)}\n")) +
             "NOTICIAS:\n" + string.Join("\n", doubtful.Select((d, n) =>
                 $"{n}: {items[d].Title}" +
                 (string.IsNullOrWhiteSpace(items[d].Summary) ? "" : $" — {Truncate(items[d].Summary!, 200)}")));
+        IReadOnlyDictionary<int, bool> answers = new Dictionary<int, bool>();
         try
         {
-            foreach (var n in ParseIndexList(await ask(SameWorkPrompt, question), "ya_publicadas", doubtful.Count))
-                confirmed.Add(doubtful[n]);
+            answers = ParseSameWork(await ask(SameWorkPrompt, question), doubtful.Count, published.Count);
         }
         catch (Exception) when (!ct.IsCancellationRequested)
         {
             // Incluye el timeout de HttpClient, que llega como TaskCanceledException.
-            confirmed.UnionWith(doubtful.Where(discarded.Contains));
         }
+        confirmed.UnionWith(doubtful.Where((d, n) => answers.TryGetValue(n, out var same) ? same : discarded.Contains(d)));
         return confirmed;
     }
 
+    // Pide traducir cada título ANTES de decidir: con una lista pelada de números
+    // la respuesta cambiaba de una corrida a otra. El 24-dic-2026 "The Demons Are
+    // Planning Something Good" (『魔のものたちは企てる』, publicada a las 8) quedó
+    // descartada a las 12 y de vuelta en carrera a las 14.
     private const string SameWorkPrompt =
         "Decí cuáles de las NOTICIAS hablan de una obra de anime que ya aparece en PUBLICADAS. La misma obra puede " +
-        "estar con su título en japonés, en romaji, en inglés o en español: traducí los títulos antes de comparar. " +
-        "Que coincidan la fecha, el tipo de anuncio o el género no alcanza. Si no estás seguro, no la listes. " +
-        "Respondé SOLO un JSON: {\"ya_publicadas\": [<números de NOTICIAS>]}";
+        "estar con su título en japonés, en romaji, en inglés o en español. Para cada noticia escribí primero el " +
+        "nombre de la obra en japonés y su traducción literal al español, traducí también los nombres de PUBLICADAS " +
+        "y recién ahí compará. Que coincidan la fecha, el tipo de anuncio o el género no alcanza. Si ninguna es la " +
+        "misma obra, o no estás seguro, \"publicada\" va en null. Respondé SOLO un JSON con todas las noticias: " +
+        "{\"noticias\": [{\"n\": <número de NOTICIAS>, \"japones\": \"...\", \"traduccion\": \"...\", " +
+        "\"publicada\": <número de PUBLICADAS, sin la P, o null>}]}";
 
-    /// <summary>¿Los dos títulos nombran la misma obra? Público estático para tests.</summary>
-    public static bool NamesSameWork(string a, string b) => WorkWords(a).Overlaps(WorkWords(b));
-
-    private static HashSet<string> WorkWords(string title)
+    /// <summary>
+    /// Por número de noticia, si la IA la emparejó con una publicada (true) o dijo
+    /// que no es ninguna (false, solo con un null explícito). Las que no contestó
+    /// o contestó con un número que no existe no figuran. Público estático para tests.
+    /// </summary>
+    public static IReadOnlyDictionary<int, bool> ParseSameWork(string response, int newsCount, int publishedCount)
     {
-        var words = TrailerDownloadService.SignificantWords(title)
-            .Select(TrailerDownloadService.Normalize)
-            .Where(w => !HeadlineWords.Contains(w) && !OfficialChannels.HasJapanese(w));
-        // El japonés no separa palabras (y "メインPV" lo llevan todos): vale solo
-        // el nombre de la obra, que va entre 「」 o 『』.
-        var quoted = JapaneseTitleRegex().Matches(title).Select(m => m.Groups[1].Value.Trim());
-        return [.. words, .. quoted];
+        var answers = new Dictionary<int, bool>();
+        using var doc = JsonDocument.Parse(GeminiClient.ExtractJsonObject(response));
+        if (!doc.RootElement.TryGetProperty("noticias", out var list) || list.ValueKind != JsonValueKind.Array)
+            return answers;
+        foreach (var e in list.EnumerateArray().Where(e => e.ValueKind == JsonValueKind.Object))
+        {
+            if (!e.TryGetProperty("n", out var n) || IndexOf(n, newsCount) is not { } index
+                || !e.TryGetProperty("publicada", out var match))
+                continue;
+            if (match.ValueKind == JsonValueKind.Null) answers.TryAdd(index, false);
+            else if (IndexOf(match, publishedCount) is not null) answers[index] = true;
+        }
+        return answers;
     }
+
+    // Acepta 0, "0" y "P0": la lista de publicadas va numerada con la P.
+    private static int? IndexOf(JsonElement e, int count) =>
+        e.ValueKind is JsonValueKind.Number or JsonValueKind.String
+        && int.TryParse(e.ToString().Trim().TrimStart('P'), out var i) && i >= 0 && i < count
+            ? i
+            : null;
+
+    /// <summary>
+    /// ¿Los dos títulos nombran la misma obra sin lugar a dudas? El nombre más
+    /// corto tiene que estar entero en el otro y ser más de la mitad de él (si no,
+    /// "Oshi no Ko" sería "Oshi no Ichizu…"). Antes alcanzaba con una palabra en
+    /// común, y "Otherworldly Munchkin suma dos voces" quedó descartada
+    /// contra "The Long Summer of August 31 suma a ocho" (24-dic-2026). Un false no
+    /// descarta nada: esos títulos se le preguntan a la IA. Público estático para tests.
+    /// </summary>
+    public static bool NamesSameWork(string a, string b)
+    {
+        if (QuotedNames(a).Intersect(QuotedNames(b)).Any()) return true;
+        var (x, y) = (WorkWords(a), WorkWords(b));
+        var shared = x.Intersect(y).Count();
+        return shared == Math.Min(x.Count, y.Count) && shared * 2 > Math.Max(x.Count, y.Count);
+    }
+
+    // El nombre de la obra va con mayúscula o con número; los verbos y
+    // sustantivos del titular, no.
+    private static HashSet<string> WorkWords(string title) =>
+        TrailerDownloadService.SignificantWords(title)
+            .Where(w => !char.IsLower(w[0]))
+            .Select(TrailerDownloadService.Normalize)
+            .Where(w => !HeadlineWords.Contains(w) && !OfficialChannels.HasJapanese(w))
+            .ToHashSet();
+
+    // El japonés no separa palabras (y "メインPV" lo llevan todos): vale solo
+    // el nombre de la obra, que va entre 「」 o 『』.
+    private static IEnumerable<string> QuotedNames(string title) =>
+        JapaneseTitleRegex().Matches(title).Select(m => m.Groups[1].Value.Trim());
 
     // Palabras de titular que se repiten entre obras distintas y que el
     // extractor de la búsqueda de video no filtra.
