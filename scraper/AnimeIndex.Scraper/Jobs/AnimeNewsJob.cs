@@ -55,13 +55,14 @@ public class AnimeNewsJob(
         // corrida de carrusel no los usa: la noticia es el video.
         if (!settings.IsPostRun) await officialChannels.FetchAndInsertAsync(ct);
 
-        // Step 2: get pending candidates. Se pide un pool más grande que MaxPerRun:
-        // cuando el Reel del día está disponible, el publisher elige la noticia
-        // MÁS RELEVANTE del pool (IA/heurística) en vez de la más nueva, y el
-        // resto queda pendiente para las corridas siguientes. 20 y no 10 desde que
-        // las corridas bajaron de 7 a 4 por día: cada una elige entre más notas.
-        // 35 desde que se suman los canales oficiales, para que no las tapen.
-        var candidates = await feedService.GetPendingItemsAsync(ct, take: Math.Max(settings.MaxPerRun, 35));
+        // Step 2: get pending candidates. Se piden TODAS las vigentes (el tope es
+        // solo un resguardo: entran unas 100 por día) porque el publisher elige la
+        // más relevante, no la más nueva; el resto queda para las corridas
+        // siguientes. TrimPool las deja en un tamaño que el selector pueda leer.
+        var pending = await feedService.GetPendingItemsAsync(ct, take: 400);
+        var candidates = AnimeNewsPublisherService.TrimPool(pending);
+        logger.LogInformation("AnimeNewsJob: {Pool} candidatas de {Pending} noticias vigentes",
+            candidates.Count, pending.Count);
         // Sin video no hay noticia: un anuncio oficial nunca sale como carrusel.
         if (settings.IsPostRun)
             candidates.RemoveAll(c => OfficialChannels.IsOfficialSource(c.SourceKey));

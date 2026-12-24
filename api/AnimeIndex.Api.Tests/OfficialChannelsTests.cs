@@ -148,6 +148,7 @@ public class OfficialChannelsTests
     [InlineData("Ikki Tousen Archetype Advent anuncia su estreno en 2027 con un tráiler e imagen")]
     [InlineData("A Returner’s Magic Should Be Special | Season 3 Production Announcement")]
     [InlineData("My Bias is Obsessed with Me estrenará anime en abril de 2027")]
+    [InlineData("Otherworldly Munchkin suma dos voces y reajusta su equipo")]
     public void NamesSameWork_FalseForWorksNeverPublished(string title) =>
         Assert.DoesNotContain(Published, p => AnimeNewsPublisherService.NamesSameWork(title, p));
 
@@ -157,6 +158,9 @@ public class OfficialChannelsTests
     [InlineData("TVアニメ「SEKIRO: NO DEFEAT」メインPV｜2027.1.6 ON AIR", "El anime de Sekiro: No Defeat revela su video principal", true)]
     [InlineData("『一式さんは恋を知りたい。』メインPV", "TVアニメ『一式さんは恋を知りたい。』本PV", true)]
     [InlineData("TVアニメ「帰還者の魔法は特別です」メインPV", "TVアニメ『一式さんは恋を知りたい。』メインPV", false)]
+    [InlineData("ARCANADEA estrena tráiler principal", "Arcanadea estrena su video principal con Sou y SILENT SIREN", true)]
+    [InlineData("Reincarnated as a Sword confirma su temporada 3", "The World's Finest Assassin Gets Reincarnated in Another World", false)]
+    [InlineData("tendrá una segunda parte", "estrena tráiler", false)]
     public void NamesSameWork_ComparesTheWork(string a, string b, bool expected) =>
         Assert.Equal(expected, AnimeNewsPublisherService.NamesSameWork(a, b));
 
@@ -176,11 +180,13 @@ public class OfficialChannelsTests
         var confirmed = await AnimeNewsPublisherService.ConfirmRepeatsAsync(items, flagged, published, (_, question) =>
         {
             asked = question;
-            return Task.FromResult("{\"ya_publicadas\": [1, 8]}");
+            return Task.FromResult(
+                "{\"noticias\": [{\"n\": 0, \"publicada\": null}, {\"n\": 1, \"publicada\": 1}, {\"n\": 8, \"publicada\": 0}]}");
         });
         Assert.Equal([0, 3], confirmed.Order());
         Assert.Contains("\n0: Medalist", asked);
         Assert.Contains("\n1: My Bias", asked);
+        Assert.Contains("\nP1: Oshi no Ichizu", asked);
         Assert.DoesNotContain("Sakamoto Days confirma", asked);
         Assert.DoesNotContain("Ikki", asked);
 
@@ -209,13 +215,43 @@ public class OfficialChannelsTests
 
         // Se comprueban aunque la IA no las marque: Medalist, que nunca salió, vuelve
         var confirmed = await AnimeNewsPublisherService.ConfirmRepeatsAsync(
-            items, new HashSet<int>(), published, (_, _) => Task.FromResult("{\"ya_publicadas\": [1]}"));
+            items, new HashSet<int>(), published, (_, _) => Task.FromResult("{\"noticias\": [{\"n\": 1, \"publicada\": 1}]}"));
         Assert.Equal([0, 2], confirmed.Order());
 
         // Con un timeout las descartadas siguen descartadas y la nueva sigue en carrera
         confirmed = await AnimeNewsPublisherService.ConfirmRepeatsAsync(
             items, new HashSet<int> { 3 }, published, (_, _) => throw new TaskCanceledException("timeout"));
         Assert.Equal([0, 1, 2], confirmed.Order());
+
+        // Y también si la respuesta viene sin la lista
+        confirmed = await AnimeNewsPublisherService.ConfirmRepeatsAsync(
+            items, new HashSet<int> { 3 }, published, (_, _) => Task.FromResult("{}"));
+        Assert.Equal([0, 1, 2], confirmed.Order());
+    }
+
+    [Theory]
+    [InlineData("{\"noticias\": [{\"n\": 0, \"publicada\": 0}, {\"n\": 1, \"publicada\": null}, {\"n\": 2}]}", new[] { 0 })]
+    [InlineData("{\"noticias\": [{\"n\": 0, \"publicada\": 7}, {\"n\": 9, \"publicada\": 0}, {\"n\": \"1\", \"publicada\": 0}, 3]}", new int[0])]
+    public void ParseSameWork_IgnoresWhatDoesNotExist(string response, int[] expected) =>
+        Assert.Equal(expected, AnimeNewsPublisherService.ParseSameWork(response, newsCount: 3, publishedCount: 2).Order());
+
+    [Fact]
+    public void TrimPool_OldAnnouncementsSurviveNewerNotes()
+    {
+        var t0 = new DateTime(2026, 12, 24, 15, 0, 0, DateTimeKind.Utc);
+        AnimeNewsItem Item(string source, string title, int hoursOld) =>
+            new() { SourceKey = source, Title = title, PublishedAt = t0.AddHours(-hoursOld) };
+
+        var medalist = Item("crunchyroll", "Medalist revela tráiler completo y tema de Tatsuya Kitani", 26);
+        var official = Item("yt-toho", "TVアニメ「帰還者の魔法は特別です」第三期制作決定", 22);
+        var game = Item("anmosugoi", "Nintendo Download: Big Hops Together, único de Switch 2", 1);
+        var notes = Enumerable.Range(2, 5).Select(h => Item("anmosugoi", $"Encuesta de la semana {h}", h)).ToList();
+
+        var pool = AnimeNewsPublisherService.TrimPool([game, .. notes, official, medalist], max: 4);
+
+        Assert.Equal([notes[0], notes[1], official, medalist], pool);
+        // Sin recorte solo salen las ajenas seguras
+        Assert.Equal(7, AnimeNewsPublisherService.TrimPool([game, .. notes, official, medalist]).Count);
     }
 
     [Fact]

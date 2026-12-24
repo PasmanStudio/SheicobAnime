@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using AnimeIndex.Api.Data.Entities;
 
@@ -55,13 +56,13 @@ public partial class AnimeNewsPublisherService
         if (doubtful.Count == 0) return confirmed;
 
         var question =
-            "PUBLICADAS:\n" + string.Concat(published.Select(p => $"- {Truncate(p, 150)}\n")) +
+            "PUBLICADAS:\n" + string.Concat(published.Select((p, n) => $"P{n}: {Truncate(p, 150)}\n")) +
             "NOTICIAS:\n" + string.Join("\n", doubtful.Select((d, n) =>
                 $"{n}: {items[d].Title}" +
                 (string.IsNullOrWhiteSpace(items[d].Summary) ? "" : $" — {Truncate(items[d].Summary!, 200)}")));
         try
         {
-            foreach (var n in ParseIndexList(await ask(SameWorkPrompt, question), "ya_publicadas", doubtful.Count))
+            foreach (var n in ParseSameWork(await ask(SameWorkPrompt, question), doubtful.Count, published.Count))
                 confirmed.Add(doubtful[n]);
         }
         catch (Exception) when (!ct.IsCancellationRequested)
@@ -72,25 +73,66 @@ public partial class AnimeNewsPublisherService
         return confirmed;
     }
 
+    // Pide traducir cada título ANTES de decidir: con una lista pelada de números
+    // la respuesta cambiaba de una corrida a otra. El 24-dic-2026 "The Demons Are
+    // Planning Something Good" (『魔のものたちは企てる』, publicada a las 8) quedó
+    // descartada a las 12 y de vuelta en carrera a las 14.
     private const string SameWorkPrompt =
         "Decí cuáles de las NOTICIAS hablan de una obra de anime que ya aparece en PUBLICADAS. La misma obra puede " +
-        "estar con su título en japonés, en romaji, en inglés o en español: traducí los títulos antes de comparar. " +
-        "Que coincidan la fecha, el tipo de anuncio o el género no alcanza. Si no estás seguro, no la listes. " +
-        "Respondé SOLO un JSON: {\"ya_publicadas\": [<números de NOTICIAS>]}";
+        "estar con su título en japonés, en romaji, en inglés o en español. Para cada noticia escribí primero el " +
+        "nombre de la obra en japonés y su traducción literal al español, traducí también los nombres de PUBLICADAS " +
+        "y recién ahí compará. Que coincidan la fecha, el tipo de anuncio o el género no alcanza. Si ninguna es la " +
+        "misma obra, o no estás seguro, \"publicada\" va en null. Respondé SOLO un JSON con todas las noticias: " +
+        "{\"noticias\": [{\"n\": <número de NOTICIAS>, \"japones\": \"...\", \"traduccion\": \"...\", " +
+        "\"publicada\": <número de PUBLICADAS, sin la P, o null>}]}";
 
-    /// <summary>¿Los dos títulos nombran la misma obra? Público estático para tests.</summary>
-    public static bool NamesSameWork(string a, string b) => WorkWords(a).Overlaps(WorkWords(b));
-
-    private static HashSet<string> WorkWords(string title)
+    /// <summary>Las noticias que la IA emparejó con una publicada que existe. Público estático para tests.</summary>
+    public static IReadOnlySet<int> ParseSameWork(string response, int newsCount, int publishedCount)
     {
-        var words = TrailerDownloadService.SignificantWords(title)
-            .Select(TrailerDownloadService.Normalize)
-            .Where(w => !HeadlineWords.Contains(w) && !OfficialChannels.HasJapanese(w));
-        // El japonés no separa palabras (y "メインPV" lo llevan todos): vale solo
-        // el nombre de la obra, que va entre 「」 o 『』.
-        var quoted = JapaneseTitleRegex().Matches(title).Select(m => m.Groups[1].Value.Trim());
-        return [.. words, .. quoted];
+        using var doc = JsonDocument.Parse(response);
+        if (doc.RootElement.ValueKind != JsonValueKind.Object
+            || !doc.RootElement.TryGetProperty("noticias", out var list) || list.ValueKind != JsonValueKind.Array)
+            throw new JsonException("La respuesta no trae \"noticias\"");
+        return list.EnumerateArray()
+            .Where(e => IndexOf(e, "publicada", publishedCount) is not null)
+            .Select(e => IndexOf(e, "n", newsCount))
+            .OfType<int>()
+            .ToHashSet();
     }
+
+    private static int? IndexOf(JsonElement e, string property, int count) =>
+        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(property, out var v)
+        && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var i) && i >= 0 && i < count
+            ? i
+            : null;
+
+    /// <summary>
+    /// ¿Los dos títulos nombran la misma obra sin lugar a dudas? Tienen que
+    /// compartir más de la mitad del nombre más corto. Con una sola palabra en
+    /// común alcanzaba, y "Otherworldly Munchkin suma dos voces" quedó descartada
+    /// contra "The Long Summer of August 31 suma a ocho" (24-dic-2026). Un false no
+    /// descarta nada: esos títulos se le preguntan a la IA. Público estático para tests.
+    /// </summary>
+    public static bool NamesSameWork(string a, string b)
+    {
+        if (QuotedNames(a).Intersect(QuotedNames(b)).Any()) return true;
+        var (x, y) = (WorkWords(a), WorkWords(b));
+        return x.Intersect(y).Count() * 2 > Math.Min(x.Count, y.Count);
+    }
+
+    // El nombre de la obra va con mayúscula o con número; los verbos y
+    // sustantivos del titular, no.
+    private static HashSet<string> WorkWords(string title) =>
+        TrailerDownloadService.SignificantWords(title)
+            .Where(w => !char.IsLower(w[0]))
+            .Select(TrailerDownloadService.Normalize)
+            .Where(w => !HeadlineWords.Contains(w) && !OfficialChannels.HasJapanese(w))
+            .ToHashSet();
+
+    // El japonés no separa palabras (y "メインPV" lo llevan todos): vale solo
+    // el nombre de la obra, que va entre 「」 o 『』.
+    private static IEnumerable<string> QuotedNames(string title) =>
+        JapaneseTitleRegex().Matches(title).Select(m => m.Groups[1].Value.Trim());
 
     // Palabras de titular que se repiten entre obras distintas y que el
     // extractor de la búsqueda de video no filtra.

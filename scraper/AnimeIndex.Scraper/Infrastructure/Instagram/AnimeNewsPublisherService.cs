@@ -284,6 +284,28 @@ public partial class AnimeNewsPublisherService(
             .ThenByDescending(publishedAt)
             .ToList();
 
+    /// <summary>Cuántas noticias ve el selector como máximo.</summary>
+    public const int SelectionPoolSize = 80;
+
+    /// <summary>
+    /// Las candidatas que ve el selector, de la más nueva a la más vieja. Antes
+    /// eran las 35 más nuevas y la lista estaba siempre llena: el 24-dic-2026 diez
+    /// eran ajenas al anime, y Medalist, Ikki Tousen y A Returner's Magic quedaron
+    /// afuera todavía vigentes. Las ajenas seguras ya no ocupan lugar y, si aun así
+    /// sobran, se cae la de menos chances de ser reel, no la más vieja. Los canales
+    /// oficiales entran siempre. Público estático para tests.
+    /// </summary>
+    public static List<AnimeNewsItem> TrimPool(IReadOnlyList<AnimeNewsItem> items, int max = SelectionPoolSize) =>
+        items
+            .Where(i => OfficialChannels.IsOfficialSource(i.SourceKey) || !IsOffTopic(i.Title, i.Summary, flaggedByAi: false))
+            .OrderByDescending(i => OfficialChannels.IsOfficialSource(i.SourceKey))
+            .ThenByDescending(i => HasAudiovisualSignal(i.Title))
+            .ThenByDescending(i => HeuristicNewsScore($"{i.Title} {i.Summary}"))
+            .ThenByDescending(i => i.PublishedAt)
+            .Take(max)
+            .OrderByDescending(i => i.PublishedAt)
+            .ToList();
+
     /// <summary>
     /// Consigue el video de la noticia y, solo si lo consiguió, la reescribe y
     /// publica reel + story. Devuelve true si el reel salió.
