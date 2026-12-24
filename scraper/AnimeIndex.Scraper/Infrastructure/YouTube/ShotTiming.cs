@@ -25,6 +25,12 @@ public enum ShotKind
     KeyArt,
     /// <summary>Un plano del catálogo de la serie, por id ("plano: s1-trailer-012"). Lo elige el <see cref="ShotDirector"/>.</summary>
     Plano,
+    /// <summary>
+    /// Imagen ya elegida, por ruta ("image: ia/elegidas/carta.jpg", relativa a la carpeta del
+    /// render o absoluta): escenas que ningún video oficial muestra y que se generaron y
+    /// revisaron a mano. A diferencia de "ai:", con catálogo no se reemplaza por metraje.
+    /// </summary>
+    Image,
 }
 
 /// <summary>
@@ -65,6 +71,7 @@ public sealed partial record ShotReference(ShotKind Kind, string Value, string? 
             case "ai": return new(ShotKind.Ai, rest);
             case "keyart": return new(ShotKind.KeyArt, rest);
             case "plano": return new(ShotKind.Plano, rest);
+            case "image": return new(ShotKind.Image, rest);
             case "card":
                 var parts = rest.Split('|', StringSplitOptions.TrimEntries);
                 var image = parts.Skip(1).FirstOrDefault(p => Prefix().IsMatch(p));
@@ -93,7 +100,7 @@ public sealed partial record ShotReference(ShotKind Kind, string Value, string? 
         return string.Join(" + ", names);
     }
 
-    [GeneratedRegex(@"^(poster|logo|card|character|photo|scene|ai|keyart|plano)\s*:", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^(poster|logo|card|character|photo|scene|ai|keyart|plano|image)\s*:", RegexOptions.IgnoreCase)]
     private static partial Regex Prefix();
 }
 

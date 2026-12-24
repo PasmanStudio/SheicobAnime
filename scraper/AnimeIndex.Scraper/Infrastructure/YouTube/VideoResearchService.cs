@@ -28,7 +28,7 @@ public sealed partial class VideoResearchService(
     IHttpClientFactory httpFactory,
     ILogger<VideoResearchService> logger)
 {
-    private const int MaxCharsPerSource = 12_000;
+    private const int MaxCharsPerSource = 30_000;
 
     public async Task<VideoResearch> GatherAsync(
         string topic, string? anime, IReadOnlyList<string> urls, CancellationToken ct)

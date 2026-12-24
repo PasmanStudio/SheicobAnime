@@ -35,6 +35,29 @@ on:
         description: 'Solo la voz de plan_file, cifrada para el render local (youtube/voice/render-local.asc)'
         type: boolean
         default: false
+      tts:
+        description: 'Modelo de voz: voxcpm2 (timbre de ref_largo + pronunciación de pron_b) o qwen3'
+        type: choice
+        options: [voxcpm2, qwen3]
+        default: voxcpm2
+      takes:
+        description: 'Tomas por párrafo con voxcpm2 (queda la mejor, youtube/voice_takes.py)'
+        default: '3'
+      pron:
+        description: 'Molde de pronunciación y entonación de voxcpm2 (los de pron.tar.gpg)'
+        type: choice
+        options: [pron_b, pron_g, pron_h, pron_i]
+        default: pron_h
+      brief:
+        description: 'Brief del tema: youtube/briefs/<tema>.md (datos, preguntas y teorías de la gente)'
+        required: false
+      model:
+        description: 'Modelo de Gemini para el guion (vacío = el del código)'
+        required: false
+      script_only:
+        description: 'Solo el guion (artifact plan), sin voz ni video: para pulirlo'
+        type: boolean
+        default: false
       upload:
         description: 'Subir el video al canal de YouTube'
         type: boolean
@@ -55,7 +78,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: youtube-video-${{ github.ref }}
+  group: youtube-video-${{ github.ref }}-${{ inputs.pron }}
   cancel-in-progress: true
 
 env:
@@ -64,7 +87,7 @@ env:
 jobs:
   plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     outputs:
       shards: ${{ steps.shards.outputs.list }}
       total: ${{ steps.shards.outputs.total }}
@@ -92,6 +115,7 @@ jobs:
         env:
           IN_TOPIC: ${{ inputs.topic }}
           IN_VOICE_ONLY: ${{ inputs.voice_only }}
+          IN_BRIEF: ${{ inputs.brief }}
           IN_ANIME: ${{ inputs.anime }}
           IN_MINUTES: ${{ inputs.minutes }}
           IN_RUNNERS: ${{ inputs.runners }}
@@ -111,6 +135,8 @@ jobs:
               "ANIME": val("anime", "IN_ANIME", "Frieren"),
               "MINUTES": val("minutes", "IN_MINUTES", "10"),
               "RUNNERS": val("runners", "IN_RUNNERS", "3"),
+              # Brief: enfoque, datos verificados y lo que pregunta y discute la gente.
+              "BRIEF": val("brief", "IN_BRIEF"),
               "IG_MEDIA": str(req.get("igMediaId", "")),
               "CLIP": str(req.get("clip", "")),
               # Catálogo de planos de la serie (slug): el director elige las tomas con él.
@@ -167,10 +193,17 @@ jobs:
         if: env.TOPIC != ''
         env:
           Ai__ApiKey: ${{ secrets.GEMINI_API_KEY }}
+          IN_MODEL: ${{ inputs.model }}
         run: |
           extra=()
           while IFS= read -r url; do [ -n "$url" ] && extra+=(--source "$url"); done < "$RUNNER_TEMP/sources.txt"
           [ -f "$RUNNER_TEMP/plan/comments.json" ] && extra+=(--comments "$RUNNER_TEMP/plan/comments.json")
+          [ -n "$IN_MODEL" ] && extra+=(--model "$IN_MODEL")
+          if [ -n "$BRIEF" ]; then
+            case "$BRIEF" in youtube/briefs/*.md) ;; *) echo "brief inválido: $BRIEF"; exit 1;; esac
+            [ -f "$BRIEF" ] || { echo "no existe $BRIEF"; exit 1; }
+            extra+=(--brief "$GITHUB_WORKSPACE/$BRIEF")
+          fi
           # Con catálogo, el director elige el plano de cada frase (queda en plan.json).
           [ -n "${CATALOG_DIR:-}" ] && extra+=(--catalog "$CATALOG_DIR")
           dotnet run --project scraper/AnimeIndex.Scraper -c Release -- --youtube --plan-only \
@@ -204,6 +237,7 @@ jobs:
 
   voice:
     needs: plan
+    if: ${{ !inputs.script_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 300
     strategy:
@@ -215,43 +249,68 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ (inputs.tts || 'voxcpm2') == 'voxcpm2' && '3.11' || '3.12' }}
 
       # torch CPU primero: si no, qwen-tts arrastra la build con CUDA (~2.5 GB).
-      - name: Instalar Qwen3-TTS (CPU)
+      # VoxCPM2 necesita torch 2.8: las versiones nuevas ya no traen torch.jit.script.
+      - name: Instalar el modelo de voz (CPU)
+        env:
+          TTS: ${{ inputs.tts || 'voxcpm2' }}
         run: |
-          pip install --quiet torch torchaudio --index-url https://download.pytorch.org/whl/cpu
-          pip install --quiet qwen-tts soundfile
+          if [ "$TTS" = "voxcpm2" ]; then
+            pip install --quiet torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+            pip install --quiet voxcpm soundfile numpy faster-whisper num2words
+          else
+            pip install --quiet torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+            pip install --quiet qwen-tts soundfile
+          fi
 
       - name: Cache del modelo
         uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface
-          key: hf-qwen3-tts-1.7b-base
+          key: hf-${{ inputs.tts || 'voxcpm2' }}
 
       - uses: actions/download-artifact@v4
         with:
           name: plan
           path: ${{ runner.temp }}/plan
 
+      # pron.tar.gpg (molde de pronunciación de VoxCPM2) tiene su propia clave.
       - name: Descifrar la referencia de voz
         env:
           VOICE_REF_PASSPHRASE: ${{ secrets.VOICE_REF_PASSPHRASE }}
+          VOICE_PRON_PASSPHRASE: ${{ secrets.VOICE_PRON_PASSPHRASE }}
         run: |
           mkdir -p "$RUNNER_TEMP/voice"
           gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 0 \
             -d youtube/voice/ref.tar.gpg <<< "$VOICE_REF_PASSPHRASE" | tar -x -C "$RUNNER_TEMP/voice"
+          if [ -n "$VOICE_PRON_PASSPHRASE" ] && [ -f youtube/voice/pron.tar.gpg ]; then
+            gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 0 \
+              -d youtube/voice/pron.tar.gpg <<< "$VOICE_PRON_PASSPHRASE" | tar -x -C "$RUNNER_TEMP/voice"
+          fi
 
-      # Molde de la voz: ref_voz (12 s de voz ya clonada, pareja; con ella no se
-      # notan los cortes entre escenas — prueba del 27-nov-2026). Si el tar todavía
-      # no la trae, la grabación original. ref_largo.txt sigue guiando el guion.
+      # Qwen3: molde ref_voz (12 s de voz ya clonada, pareja; con ella no se notan los
+      # cortes entre escenas — prueba del 27-nov-2026), o la grabación original.
+      # VoxCPM2 (receta F, 18-dic-2026): timbre de ref_largo y pronunciación/ritmo de pron_b.
       - name: Generar voz (runner ${{ matrix.shard }})
+        env:
+          TTS: ${{ inputs.tts || 'voxcpm2' }}
+          TAKES: ${{ inputs.takes || '3' }}
+          PRON: ${{ inputs.pron || 'pron_h' }}
         run: |
-          v="$RUNNER_TEMP/voice"; ref=ref_voz; [ -f "$v/ref_voz.wav" ] || ref=ref_largo
-          echo "Molde de voz: $ref"
+          v="$RUNNER_TEMP/voice"
+          if [ "$TTS" = "voxcpm2" ]; then
+            ref=ref_largo; model=voxcpm2
+            if [ -f "$v/$PRON.wav" ]; then export PRON_WAV="$v/$PRON.wav" PRON_TXT="$v/$PRON.txt"
+            elif [ "$PRON" != pron_b ]; then echo "pron.tar.gpg no trae $PRON"; exit 1; fi
+          else
+            ref=ref_voz; [ -f "$v/ref_voz.wav" ] || ref=ref_largo; model=1.7B
+          fi
+          echo "Modelo: $model | timbre: $ref | pronunciación: ${PRON_WAV:-el mismo molde}"
           python youtube/tts_shard.py "$RUNNER_TEMP/plan/plan.json" \
             "$v/$ref.wav" "$v/$ref.txt" \
-            "$RUNNER_TEMP/out" ${{ matrix.shard }} ${{ needs.plan.outputs.total }} 1.7B
+            "$RUNNER_TEMP/out" ${{ matrix.shard }} ${{ needs.plan.outputs.total }} $model
 
       - name: Cifrar las voces
         env:
@@ -274,13 +333,13 @@ jobs:
           path: |
             voice.tar.gpg
             voice.local.gpg
-          retention-days: 3
+          retention-days: 7
 
   # Audio de control: cada término extranjero del guion dicho por la voz, para
   # revisar la pronunciación. Corre en paralelo con la voz; no frena el video.
   terms:
     needs: plan
-    if: ${{ !inputs.voice_only }}
+    if: ${{ !inputs.voice_only && !inputs.script_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

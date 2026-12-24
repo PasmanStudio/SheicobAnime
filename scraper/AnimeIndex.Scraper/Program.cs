@@ -163,7 +163,11 @@ if (args.Contains("--youtube"))
         var ytAi = new AnimeIndex.Scraper.Infrastructure.AiRewrite.AiSettings();
         ytBuilder.Configuration.GetSection("Ai").Bind(ytAi);
         // El guion largo necesita el modelo bueno; flash-lite (el default de las noticias) se queda corto.
-        ytAi.Model = YtArg(args, "--model") ?? "gemini-2.5-flash";
+        // gemini-2.5-flash está dado de baja y Google lo redirige a 3.5-flash-lite (docs, 16-dic-2026):
+        // respondía en 3 s y resumía. Comparados con el mismo brief el 17-dic-2026 (corridas 49968601841 y
+        // 49970372406), 4-hydrogen respeta mejor el tono y el orden de las pistas. Los dos son gratis.
+        ytAi.Model = YtArg(args, "--model") ?? "gemini-4-hydrogen";
+        ytAi.FallbackModel = "gemini-3.8-flash";
         ytBuilder.Services.AddSingleton(ytAi);
 
         ytBuilder.Services.AddHttpClient("gemini", c => c.Timeout = TimeSpan.FromMinutes(8));
@@ -189,7 +193,10 @@ if (args.Contains("--youtube"))
 
         await using var ytScope = ytBuilder.Build().Services.CreateAsyncScope();
         var sp = ytScope.ServiceProvider;
-        using var ytCts = new CancellationTokenSource(TimeSpan.FromMinutes(60));
+        // --timeout <min>: tope de la corrida entera (60 por defecto). Un video de 10 min
+        // con el montaje dinámico se pasa en local: 30 min de montaje más el mux final.
+        var ytTimeout = int.TryParse(YtArg(args, "--timeout"), out var tm) ? Math.Clamp(tm, 10, 360) : 60;
+        using var ytCts = new CancellationTokenSource(TimeSpan.FromMinutes(ytTimeout));
 
         var topic = YtArg(args, "--topic");
         var anime = YtArg(args, "--anime");
@@ -269,7 +276,9 @@ if (args.Contains("--youtube"))
                     wordsPerMinute: voiceRef is not null ? 200 : 150,
                     comments: comments,
                     // --guide youtube/GUIA_VIDEO.md: reglas aprendidas revisando videos.
-                    guide: TextOrFile(YtArg(args, "--guide")));
+                    guide: TextOrFile(YtArg(args, "--guide")),
+                    // --brief youtube/briefs/<tema>.md: enfoque, datos y lo que discute la gente.
+                    brief: TextOrFile(YtArg(args, "--brief")));
         }
         if (clipUrl is not null)
             found = (found ?? new AnimeIndex.Scraper.Infrastructure.YouTube.VideoResearch(topic ?? anime ?? "", [], null, null))
@@ -392,7 +401,11 @@ if (args.Contains("--youtube"))
                 : double.TryParse(YtArg(args, "--music-volume"), System.Globalization.NumberStyles.Float,
                     System.Globalization.CultureInfo.InvariantCulture, out var musicVol)
                     ? Math.Clamp(musicVol, 0, 1) : AnimeIndex.Scraper.Infrastructure.YouTube.VideoMusic.DefaultVolume,
-            Catalog: catalog);
+            Catalog: catalog,
+            // --voice-tempo 0.92: velocidad de la voz clonada (atempo, sin cambiar el tono).
+            // Qwen lee a ~204 palabras/min; para explicar con calma, ~185.
+            VoiceTempo: double.TryParse(YtArg(args, "--voice-tempo"), System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out var tempo) ? Math.Clamp(tempo, 0.8, 1.1) : 1.0);
         await sp.GetRequiredService<AnimeIndex.Scraper.Infrastructure.YouTube.VideoRenderService>()
             .RenderAsync(plan, found, options, ytCts.Token);
     }

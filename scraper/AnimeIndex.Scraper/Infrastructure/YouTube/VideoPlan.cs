@@ -32,6 +32,12 @@ public sealed class VideoPlan
     /// </summary>
     public string? Catalog { get; set; }
 
+    /// <summary>
+    /// Las imágenes ya se revisaron a mano, frase por frase: <see cref="ShotDirector.Revalidate"/>
+    /// no cambia ninguna (un plano repetido a propósito se queda) y solo avisa si algo no existe.
+    /// </summary>
+    public bool ShotsReviewed { get; set; }
+
     /// <summary>De qué habla cada tramo y con qué material se muestra (ver <see cref="ShotFocus"/>).</summary>
     public List<VideoTopic>? Topics { get; set; }
 
@@ -129,7 +135,7 @@ public sealed class VideoPlan
     public const int ClosingScenes = 2;
 
     private static readonly System.Text.RegularExpressions.Regex CallToAction = new(
-        @"suscr[ií]b|me gusta|\blikes?\b|campanita|Sheicob",
+        @"suscr[ií]b|me gusta|\blikes?\b|campanita|Sheicob\s+Anime",
         System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     /// <summary>

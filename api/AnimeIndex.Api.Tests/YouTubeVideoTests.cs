@@ -194,6 +194,67 @@ public class YouTubeVideoTests
     public void JapaneseRespeller_FollowsSpanishPhoneticRules(string romaji, string expected) =>
         Assert.Equal(expected, JapaneseRespeller.Respell(romaji));
 
+    [Theory]
+    [InlineData("""{ "script": [ { "section": "gancho", "narration": "Hola a todos" }, { "section": "cierre", "narration": "¿Quién fue?" } ] }""", 5)]
+    [InlineData("""{ "script": [ { "section": "gancho", "narration": "Hola" }, { "section": "cierre" } ] }""", null)] // corrida 49946850918
+    [InlineData("""{ "script": [ { "section": "gancho", "narration": "  " } ] }""", null)]
+    [InlineData("""{ "script": [] }""", null)]
+    [InlineData("""{ "facts": [] }""", null)]
+    public void NarrationWords_CountsOnlyACompleteScript(string json, int? expected) =>
+        Assert.Equal(expected, VideoScriptService.NarrationWords(json));
+
+    [Fact]
+    public void ApplyFixes_ReplacesOnlyExactSentences()
+    {
+        const string script = """{ "question": "¿Quién?", "script": [ { "section": "precio", "narration": "Faputa vio cómo destruían su aldea. Después siguió." } ] }""";
+        const string fixes = """
+            { "fixes": [
+                { "wrong": "Faputa vio cómo destruían su aldea.", "right": "Faputa destruyó su propia aldea.", "why": "fue ella" },
+                { "wrong": "Una frase que no está en el guion.", "right": "Otra." } ] }
+            """;
+
+        var (fixedScript, applied) = VideoScriptService.ApplyFixes(script, fixes);
+
+        Assert.Contains("Faputa destruyó su propia aldea. Después siguió.", fixedScript);
+        Assert.Contains("¿Quién?", fixedScript); // sin escapar tildes ni signos
+        Assert.Single(applied);
+    }
+
+    [Fact]
+    public void ApplyFixes_SkipsTheOnesThatWouldShortenTheScript()
+    {
+        var longSentence = string.Join(" ", Enumerable.Repeat("palabra", 30)) + ".";
+        var script = $$"""{ "script": [ { "section": "giro", "narration": "{{longSentence}} Cierra acá." } ] }""";
+        var fixes = $$"""{ "fixes": [ { "wrong": "{{longSentence}}", "right": "Corta." } ] }""";
+
+        var (fixedScript, applied) = VideoScriptService.ApplyFixes(script, fixes);
+
+        Assert.Empty(applied);
+        Assert.Contains(longSentence, fixedScript);
+    }
+
+    [Theory]
+    [InlineData("gancho", "regla", true)]
+    [InlineData("pista", "giro", false)] // corrida 49956803400: se salteó el gancho
+    public void HasSections_RejectsAPartWithOtherBlocks(string first, string second, bool expected)
+    {
+        var json = $$"""{ "script": [ { "section": "{{first}}", "narration": "a" }, { "section": "{{second}}", "narration": "b" } ] }""";
+
+        Assert.Equal(expected, VideoScriptService.HasSections(json, ["gancho", "regla"]));
+    }
+
+    [Fact]
+    public void Outline_SharesAllTheWordsBetweenTheBlocks()
+    {
+        var outline = VideoScriptService.Outline(2000);
+
+        var total = System.Text.RegularExpressions.Regex.Matches(outline, @"~(\d+) palabras").Sum(m => int.Parse(m.Groups[1].Value));
+        Assert.Equal(2000, total);
+        Assert.StartsWith("1. saludo", outline);
+        Assert.Contains("2. gancho", outline);
+        Assert.EndsWith("comentar.", outline);
+    }
+
     [Fact]
     public void PronunciationsFrom_RespellsJapaneseByRulesAndKeepsGeminiForEnglish()
     {
@@ -429,6 +490,40 @@ public class YouTubeVideoTests
         Assert.Equal(0, VideoRenderService.SceneGapSeconds);
     }
 
+    [Theory]
+    [InlineData("¿Quién llamó a Riko?", 0.5)]
+    [InlineData("Ozen le dijo algo muy distinto.", 0.22)]
+    [InlineData("Decía: «te espero en el fondo».", 0.22)]
+    [InlineData("Y entonces", 0)]
+    public void PauseAfter_GivesQuestionsMoreRoomThanSentences(string narration, double pause) =>
+        Assert.Equal(pause, VideoRenderService.PauseAfter(narration));
+
+    [Fact]
+    public void ClonedVoiceFilter_SlowsWithoutTouchingPitchAndFadesBothEdges()
+    {
+        Assert.StartsWith("atempo=0.92,", VideoRenderService.ClonedVoiceFilter(0.92));
+        Assert.DoesNotContain("atempo", VideoRenderService.ClonedVoiceFilter(1.0));
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(VideoRenderService.ClonedVoiceFilter(1.0), "afade=t=in:d=0.04").Count);
+    }
+
+    [Fact]
+    public void IsPaced_NeedsEveryBlockWithTheFinalRhythm()
+    {
+        const string paced = "{\"scenes\":[1],\"paced\":true}", plain = "{\"scenes\":[2]}";
+        Assert.True(VideoRenderService.IsPaced([paced, paced]));
+        Assert.False(VideoRenderService.IsPaced([plain]));
+        Assert.False(VideoRenderService.IsPaced([]));
+        Assert.Throws<InvalidOperationException>(() => VideoRenderService.IsPaced([paced, plain]));
+    }
+
+    [Fact]
+    public void StripCallToAction_KeepsTheGreetingToTheCommunity()
+    {
+        var plan = new VideoPlan { Scenes = [new() { Narration = "Los leo, Sheicobs. ¿Quién fue? Suscríbanse a Sheicob Anime." }] };
+        plan.StripCallToAction();
+        Assert.Equal("Los leo, Sheicobs. ¿Quién fue?", plan.Scenes[0].Narration);
+    }
+
     // ── Tomas ancladas a la narración ──────────────────────────────────────
 
     [Fact]
@@ -443,8 +538,31 @@ public class YouTubeVideoTests
         Assert.Equal(new ShotReference(ShotKind.Card, "10 episodios", null, null), ShotReference.Parse("card: 10 episodios"));
         Assert.Equal(ShotKind.Character, ShotReference.Parse("Character: Lucy").Kind);
         Assert.Equal(ShotKind.KeyArt, ShotReference.Parse("keyart").Kind);
+        Assert.Equal(new ShotReference(ShotKind.Image, "ia/elegidas/carta.jpg"), ShotReference.Parse("image: ia/elegidas/carta.jpg"));
         // Sin prefijo: descripción de escena, como los planes viejos.
         Assert.Equal(new ShotReference(ShotKind.Scene, "a city at night"), ShotReference.Parse("a city at night"));
+    }
+
+    [Fact]
+    public void ImagePath_ResolvesRelativeToTheRenderFolderAndRejectsMissingOrNonImages()
+    {
+        var dir = Directory.CreateTempSubdirectory("image-shot").FullName;
+        try
+        {
+            Directory.CreateDirectory(Path.Join(dir, "ia"));
+            File.WriteAllBytes(Path.Join(dir, "ia", "carta.jpg"), [0xFF, 0xD8]);
+            File.WriteAllText(Path.Join(dir, "ia", "notas.txt"), "x");
+
+            Assert.Equal(Path.Join(dir, "ia", "carta.jpg"), VideoRenderService.ImagePath("ia/carta.jpg", dir));
+            Assert.Equal(Path.Join(dir, "ia", "carta.jpg"), VideoRenderService.ImagePath(Path.Join(dir, "ia", "carta.jpg"), dir));
+            Assert.Null(VideoRenderService.ImagePath("ia/falta.jpg", dir));
+            Assert.Null(VideoRenderService.ImagePath("ia/notas.txt", dir));
+            Assert.Null(VideoRenderService.ImagePath("  ", dir));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
     }
 
     [Fact]

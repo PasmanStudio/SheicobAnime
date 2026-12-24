@@ -59,3 +59,29 @@ concreta para comentarios ("¿Crees que Weak sabía lo de Talia?"). Nada de "dal
 me gusta", "suscribite", "activá la campanita" ni el nombre del canal: los
 últimos 15 s del video quedan con imagen limpia para la pantalla final de
 YouTube, que hace ese trabajo (se carga a mano en Studio: la API no la expone).
+
+## 5. La gente entra en el guion
+
+Antes de escribir se arma un brief en `youtube/briefs/<tema>.md`: qué pregunta la
+gente, qué teorías tiene, qué da por claro, qué entiende mal y qué discute. Sale de
+comentarios de YouTube, foros, wikis de teorías y blogs, también en japonés.
+
+- La duda más repetida se responde en el video, en el momento en que surge.
+- Las teorías compiten entre sí, con lo que las apoya y lo que las debilita, y el
+  canal elige una con pistas que ya mostró (Made in Abyss, 16-dic-2026: «¿quién
+  escribió la carta?», con cuatro respuestas posibles).
+- Son opiniones, no datos: se avisa, y no se copian frases ni usuarios.
+- Los spoilers de lo que todavía no se animó quedan afuera.
+
+## 6. Duración: 9 minutos como mínimo
+
+La voz dice unas 194 palabras por minuto (medido en el video de Edgerunners 2:
+1.830 palabras, 9:42). Nueve minutos son 1.750 palabras; se apunta a 1.900 o más.
+Se llega con escenas contadas y teorías, nunca con relleno.
+
+## 7. Tranquilo, no solemne
+
+El canal cuenta como un amigo que sabe mucho. «Riko se despide y baja» pesa más que
+«Riko se lanza a un descenso despiadado». La tensión la pone el dato y la pregunta
+que deja, no los adjetivos (Made in Abyss, 17-dic-2026: el borrador decía «herida
+colosal» y «cobro despiadado»; gustó la versión que lo decía simple).

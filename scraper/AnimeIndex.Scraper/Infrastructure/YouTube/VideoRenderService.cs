@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
 
@@ -28,7 +29,8 @@ public sealed record VideoRenderOptions(
     bool RequireWordTimes = false,
     double ShotSeconds = 3.5,
     double MusicVolume = VideoMusic.DefaultVolume,
-    SeriesCatalog? Catalog = null)
+    SeriesCatalog? Catalog = null,
+    double VoiceTempo = 1.0)
 {
     public bool UsesClonedVoice => !string.IsNullOrWhiteSpace(CloneRef);
 }
@@ -73,6 +75,45 @@ public sealed partial class VideoRenderService(
     /// <see cref="TrimVoiceArgs"/> (0,10 + 0,15 s con el aire de la voz). Rellenar con
     /// silencio digital hacía que ese aire se cortara y volviera en cada empalme (clicks).
     public const double SceneGapSeconds = 0;
+
+    /// <summary>
+    /// Pausa después de una escena con la voz clonada, según cómo termina: el párrafo de
+    /// Qwen dejaba 0,15-0,30 s entre frases y sonaba acelerado (17-dic-2026: la grabación
+    /// del usuario pausa 0,44 s después del saludo). Después de una pregunta, más: es el
+    /// momento en que el espectador piensa. 18-dic-2026: 0,75/0,35 se oían largas; quedaron
+    /// 0,5/0,22, las mismas que pone youtube/tts_shard.py entre frases de una escena. Público para tests.
+    /// </summary>
+    public static double PauseAfter(string narration)
+    {
+        var t = narration.TrimEnd().TrimEnd('"', '»', '”', ')');
+        if (t.EndsWith('?')) return 0.5;
+        if (t.EndsWith('.') || t.EndsWith('!') || t.EndsWith('…') || t.EndsWith(':')) return 0.22;
+        return 0;
+    }
+
+    /// <summary>
+    /// Filtro de una escena de la voz clonada: velocidad (atempo no cambia el tono) y un
+    /// fundido de 40 ms en cada borde para que la pausa no corte el aire de la voz. Público para tests.
+    /// </summary>
+    public static string ClonedVoiceFilter(double tempo) =>
+        (Math.Abs(tempo - 1) > 0.001 ? $"atempo={tempo.ToString("0.###", CultureInfo.InvariantCulture)}," : "") +
+        "afade=t=in:d=0.04,areverse,afade=t=in:d=0.04,areverse";
+
+    /// <summary>
+    /// ¿Los párrafos ya traen el ritmo final? Todos o ninguno: mezclados, unas pausas se
+    /// pondrían dos veces y otras ninguna. Público para tests.
+    /// </summary>
+    public static bool IsPaced(IEnumerable<string> blocks)
+    {
+        var flags = blocks.Select(json =>
+        {
+            using var doc = JsonDocument.Parse(json);
+            return doc.RootElement.TryGetProperty("paced", out var p) && p.ValueKind == JsonValueKind.True;
+        }).Distinct().ToList();
+        return flags.Count <= 1
+            ? flags.Count == 1 && flags[0]
+            : throw new InvalidOperationException("Hay párrafos de voz con ritmo y otros sin: pasarlos todos por youtube/voice_rhythm.py");
+    }
 
     /// <summary>Colchón al final del video, después de la última frase.</summary>
     public const double EndTailSeconds = 1.0;
@@ -136,6 +177,8 @@ public sealed partial class VideoRenderService(
         // Generada por párrafos (tts_shard.py): se parte en escenas que, pegadas, dan el
         // párrafo exacto. No se les recorta ni funde nada.
         var continuous = opt.UsesClonedVoice && Directory.GetFiles(dir, "block_*.json").Length > 0;
+        // Con el ritmo ya puesto (youtube/voice_rhythm.py) tampoco se agregan pausas ni se cambia la velocidad.
+        var paced = continuous && IsPaced(Directory.GetFiles(dir, "block_*.json").Select(File.ReadAllText));
         if (continuous) await SplitVoiceBlocksAsync(plan, opt, dir, ct);
         else if (opt.UsesClonedVoice) await RunQwenTtsAsync(plan, opt, dir, ct);
 
@@ -160,7 +203,7 @@ public sealed partial class VideoRenderService(
             // hacía sonar "cortado" el cambio de escena.
             var voice = Path.Combine(dir, $"voice_{n}.wav");
             await RunAsync(opt.FfmpegPath, continuous
-                ? ["-y", "-i", rawAudio, "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", voice]
+                ? ["-y", "-i", rawAudio, "-af", paced ? "anull" : ClonedVoiceFilter(opt.VoiceTempo), "-ar", "24000", "-ac", "1", "-c:a", "pcm_s16le", voice]
                 : TrimVoiceArgs(rawAudio, voice), dir, ct);
             var seconds = await ProbeDurationAsync(opt, voice, ct);
             // Qwen no da tiempos; con Edge, si el glosario cambió el texto, su SRT
@@ -168,7 +211,7 @@ public sealed partial class VideoRenderService(
             if (opt.UsesClonedVoice || speech != scene.Narration)
                 await File.WriteAllTextAsync(srt, EstimateSrt(scene.Narration, seconds), ct);
 
-            var gap = i == plan.Scenes.Count - 1 ? EndTailSeconds : SceneGapSeconds;
+            var gap = i == plan.Scenes.Count - 1 ? EndTailSeconds : continuous && !paced ? PauseAfter(scene.Narration) : SceneGapSeconds;
             subtitles.Add((await File.ReadAllTextAsync(srt, ct), TimeSpan.FromSeconds(elapsed)));
             voiceParts.Add(voice);
             gaps.Add(gap);
@@ -213,7 +256,7 @@ public sealed partial class VideoRenderService(
         var popTimes = new List<(PopSpec Pop, int Scene, double At)>(); // carteles encima del metraje
         PopPlanner.ClearBehind(plan);
         var shots = anchored
-            ? await PlanAnchoredAsync(plan, voiceParts, spans, words, popTimes, opt, dir, ct)
+            ? await PlanAnchoredAsync(plan, voiceParts, spans, gaps, words, popTimes, opt, dir, ct)
             : PlanShots(spans, opt.ShotSeconds);
         var shotFiles = new List<string>();
         // De qué fuentes sale el metraje de cada escena, y qué ya se presentó: lo
@@ -292,7 +335,9 @@ public sealed partial class VideoRenderService(
                     // Relleno con director: la frase sigue. El plano siguiente del mismo
                     // video (la misma escena del tráiler) o el mismo plano con otro
                     // movimiento; nunca uno cualquiera.
-                    pick = PickRelated(footage, catalog, focus!, shot, previous, out var following);
+                    var following = false;
+                    // Tomas revisadas a mano: sigue la misma, con otro encuadre. Nada que nadie eligió.
+                    pick = plan.ShotsReviewed ? Reframed(previous) : PickRelated(footage, catalog, focus!, shot, previous, out following);
                     continued = following ? $"continúa {previous.Segment.Id}" : pick?.Again == true ? "vuelve, con otro encuadre" : "continúa: otro plano del tema";
                     pick ??= previous with { AsClip = false };
                     source = pick.AsClip ? ShotSource.TrailerClip : ShotSource.TrailerStill;
@@ -301,7 +346,10 @@ public sealed partial class VideoRenderService(
                 else if (catalog is not null && (spec is null || spec.Kind is ShotKind.Card or ShotKind.Scene or ShotKind.KeyArt or ShotKind.Ai))
                 {
                     // Un dato no es una placa quieta: va animado encima de un plano del tema.
-                    pick = PickRelated(footage, catalog, focus!, shot, lastPick, out _);
+                    // Con tomas revisadas, el fondo del dato es el plano que sigue en la escena (o el que venía).
+                    pick = !plan.ShotsReviewed ? PickRelated(footage, catalog, focus!, shot, lastPick, out _)
+                        : NextPlano(intro.Specs[shot.Scene], shot.Slot) is { } next ? footage.PickShot(next, shot.Duration)
+                        : lastPick is null ? null : Reframed(lastPick);
                     if (pick is not null)
                     {
                         source = pick.AsClip ? ShotSource.TrailerClip : ShotSource.TrailerStill;
@@ -342,7 +390,9 @@ public sealed partial class VideoRenderService(
                     {
                         source = ShotSource.Portrait;
                         resolved = true;
-                        gentle = true; // placas, logos, pósters y retratos: sin paneos que corten el texto
+                        // placas, logos, pósters y retratos: sin paneos que corten el texto.
+                        // Una imagen sin texto ("image:") sí se mueve: no es un cuadro quieto.
+                        gentle = spec.Kind != ShotKind.Image;
                         lastPortrait = portrait;
                     }
                     else logger.LogWarning("Toma {K}: sin imagen para \"{Show}\" — va un clip", k + 1, IntroductionLedger.Describe(spec));
@@ -412,11 +462,11 @@ public sealed partial class VideoRenderService(
                     var lasts = Math.Max(MinPieceFrames, (int)(pick.Length / (focus!.IsStory(shot.Scene) ? 0.65 : 0.8) * Fps));
                     footage.Seen(pick, Math.Min(pick.Length, entry.Frames / (double)Fps));
                     var rest = entry.Frames - lasts;
-                    var story = focus.IsStory(shot.Scene);
+                    var story = plan.ShotsReviewed || focus.IsStory(shot.Scene);
                     if (rest < (story ? Math.Max(StoryHoldFrames, (int)(entry.Frames * 0.45)) : MinPieceFrames)) break;
                     // En una historia, lo que sigue es lo que pasa enseguida en el video o el mismo
                     // momento más de cerca: otro plano cualquiera se adelanta a lo que se cuenta.
-                    var more = story
+                    var more = plan.ShotsReviewed ? Reframed(pick) : story
                         ? footage.PickFollowing(pick, rest / (double)Fps, window: 4, allowed: id => catalog.Find(id) is { } c && focus.Rank(shot.Scene, c) == ShotFocus.OnTopic)
                           ?? pick with { Offset = 0, Again = !pick.Again }
                         : PickRelated(footage, catalog, focus, shot with { Duration = rest / (double)Fps }, pick, out _);
@@ -915,6 +965,13 @@ public sealed partial class VideoRenderService(
             ?? footage.PickAgain(Up(ShotFocus.SameWorld), shot.Duration, 12);
     }
 
+    /// <summary>El mismo plano desde el principio, con el otro encuadre: se lee como un corte, no como un cuadro congelado.</summary>
+    public static FootagePick Reframed(FootagePick pick) => pick with { Offset = 0, Again = !pick.Again };
+
+    /// <summary>El próximo plano que eligió el director en la escena, después de <paramref name="slot"/>. Público para tests.</summary>
+    public static string? NextPlano(IReadOnlyList<ShotReference?> specs, int slot) =>
+        specs.Skip(slot + 1).FirstOrDefault(s => s is { Kind: ShotKind.Plano })?.Value;
+
     /// <summary>Una toma ya resuelta → su entrada en la línea de tiempo del editor.</summary>
     private async Task<EditShot> EditShotAsync(VideoShot shot, int frameCount, int seed, ShotSource source, FootagePick? pick, string image,
         ShotReference? spec, SeriesCatalog catalog, IReadOnlyList<string> keyArt, string narration, CutoutCache cutouts, string dir, CancellationToken ct)
@@ -1139,7 +1196,7 @@ public sealed partial class VideoRenderService(
     /// segundo, palabras, qué se muestra) para revisar la sincronía sin ver el video.
     /// </summary>
     private async Task<List<VideoShot>> PlanAnchoredAsync(VideoPlan plan, IReadOnlyList<string> voiceParts,
-        IReadOnlyList<double> spans, List<(string Word, double Start, double End)> words, List<(PopSpec Pop, int Scene, double At)> pops,
+        IReadOnlyList<double> spans, IReadOnlyList<double> gaps, List<(string Word, double Start, double End)> words, List<(PopSpec Pop, int Scene, double At)> pops,
         VideoRenderOptions opt, string dir, CancellationToken ct)
     {
         // Lo que la voz LEYÓ (con el glosario aplicado), no la narración: es lo que suena.
@@ -1152,7 +1209,7 @@ public sealed partial class VideoRenderService(
         for (var i = 0; i < plan.Scenes.Count; i++)
         {
             var scene = plan.Scenes[i];
-            var seconds = spans[i] - (i == plan.Scenes.Count - 1 ? EndTailSeconds : SceneGapSeconds);
+            var seconds = spans[i] - gaps[i];
             var starts = ShotTiming.WordStarts(scene.Narration, heard.GetValueOrDefault(voiceParts[i]) ?? [], seconds);
             var list = new List<double?>();
             var from = 0;
@@ -1178,7 +1235,8 @@ public sealed partial class VideoRenderService(
             ? ShotTiming.PlanAnchoredShots(spans, anchors, opt.ShotSeconds)
             : ShotTiming.PlanAnchoredShots(spans, anchors, EditFillerSeconds, EditMaxHoldSeconds, EditMinShotSeconds,
                 // Una historia respira: se ve lo que se cuenta, sin un corte cada segundo y medio.
-                s => plan.Topics?.Any(t => t.Story && s + 1 >= t.From && s + 1 <= t.To) == true ? (3.0, 4.6, 1.9) : null);
+                // Con las tomas revisadas a mano, cada una dura hasta la siguiente: sin rellenos en el medio.
+                s => plan.ShotsReviewed ? (EditFillerSeconds, double.MaxValue, EditMinShotSeconds) : plan.Topics?.Any(t => t.Story && s + 1 >= t.From && s + 1 <= t.To) == true ? (3.0, 4.6, 1.9) : null);
         logger.LogInformation("Tomas ancladas: {Shots} ({Named} con referencia, {Missing} anclas no encontradas, tiempos {Src})",
             shots.Count, shots.Count(s => s.Slot >= 0), missing, heard.Count > 0 ? "alineados con la voz" : "estimados por letras");
         return shots;
@@ -1269,6 +1327,16 @@ public sealed partial class VideoRenderService(
                     if (raw is null) return null;
                     await RunAsync(opt.FfmpegPath, FrameArgs(raw, frame, isAiImage: true), dir, ct);
                     return frame;
+                case ShotKind.Image:
+                    var file = ImagePath(r.Value, dir);
+                    if (file is null)
+                    {
+                        logger.LogWarning("Toma \"image: {Value}\": no existe el archivo", r.Value);
+                        return null;
+                    }
+                    // Las elegidas a mano vienen de Pollinations: se recorta su marca de agua.
+                    await RunAsync(opt.FfmpegPath, FrameArgs(file, frame, isAiImage: true), dir, ct);
+                    return frame;
                 default:
                     var picture = await RawMentionImageAsync(r, keyArt, dir, ct);
                     if (picture is null) return null;
@@ -1281,6 +1349,19 @@ public sealed partial class VideoRenderService(
             logger.LogWarning("Toma \"{Kind}: {Value}\" falló: {Msg}", r.Kind, r.Value, ex.Message);
             return null;
         }
+    }
+
+    /// <summary>
+    /// Ruta de una toma "image:": absoluta, o relativa a la carpeta del render. Null si
+    /// no existe o no es una imagen. Público para tests.
+    /// </summary>
+    public static string? ImagePath(string value, string dir)
+    {
+        var v = value.Trim().Trim('"');
+        if (v.Length == 0) return null;
+        var path = Path.GetFullPath(Path.IsPathRooted(v) ? v : Path.Join(dir, v));
+        var ext = Path.GetExtension(path).ToLowerInvariant();
+        return ext is ".jpg" or ".jpeg" or ".png" or ".webp" && File.Exists(path) ? path : null;
     }
 
     /// <summary>Póster, personaje o arte oficial → la imagen tal cual (sin componer).</summary>
@@ -1977,7 +2058,10 @@ public sealed partial class VideoRenderService(
         catch (OperationCanceledException)
         {
             try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
-            throw new InvalidOperationException($"{file} no terminó en {(limit ?? TimeSpan.FromMinutes(10)).TotalMinutes:F0} minutos");
+            // Si lo cortó el tope de la corrida (--timeout), no fue este proceso el que tardó de más.
+            throw new InvalidOperationException(ct.IsCancellationRequested
+                ? $"{file} cortado: se agotó el tope de la corrida (--timeout)"
+                : $"{file} no terminó en {(limit ?? TimeSpan.FromMinutes(10)).TotalMinutes:F0} minutos");
         }
 
         if (process.ExitCode != 0)

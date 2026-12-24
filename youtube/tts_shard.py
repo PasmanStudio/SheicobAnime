@@ -10,7 +10,13 @@ una y la siguiente arrancaba ~2,8 dB más fuerte, justo donde cambia la imagen
 (medido el 15-dic-2026 en 156 empalmes). Scripts/voice_blocks.py parte después cada
 párrafo en escenas sin perder una muestra.
 
-Uso: python tts_shard.py <plan.json> <ref.wav> <ref.txt> <out_dir> <shard> <shards> [modelo=1.7B]
+Con modelo=voxcpm2 (receta "F" elegida el 18-dic-2026): VoxCPM2 toma el TIMBRE de <ref.wav>
+y copia la pronunciación y el ritmo del molde PRON_WAV/PRON_TXT (variables de entorno; si
+faltan, el mismo ref). También va por párrafos: frase por frase cada una salía en otro
+registro. De cada párrafo se hacen TAKES tomas (3) y voice_takes.py elige la mejor; las
+demás quedan como alt_NNN_K.wav y los puntajes en takes_NNN.json.
+
+Uso: python tts_shard.py <plan.json> <ref.wav> <ref.txt> <out_dir> <shard> <shards> [modelo=1.7B|voxcpm2]
 Escribe out_dir/block_NNN.wav + block_NNN.json ({"scenes": [1, 2, 3], "texts": [...]}).
 Un párrafo ya generado con el mismo texto no se repite.
 """
@@ -68,6 +74,74 @@ def for_speech(text, pron):
     return text
 
 
+def trim(wav, sr):
+    """Saca el silencio de las puntas y suaviza los bordes para que no hagan clic."""
+    import numpy as np
+    hop = int(sr * 0.01)
+    n = len(wav) // hop
+    if n == 0:
+        return wav
+    rms = np.sqrt(np.mean(wav[: n * hop].reshape(n, hop) ** 2, axis=1))
+    voiced = np.where(rms > rms.max() * 0.03)[0]
+    if len(voiced) == 0:
+        return wav
+    out = wav[max(0, (voiced[0] - 8) * hop): min(len(wav), (voiced[-1] + 12) * hop)].copy()
+    fade = min(int(sr * 0.005), len(out) // 2)
+    out[:fade] *= np.linspace(0, 1, fade)
+    out[-fade:] *= np.linspace(1, 0, fade)
+    return out
+
+
+def qwen3_voice(size, ref_wav, ref_text):
+    import torch
+    from qwen_tts import Qwen3TTSModel
+    model = Qwen3TTSModel.from_pretrained(
+        f"Qwen/Qwen3-TTS-12Hz-{size}-Base", device_map="cpu", dtype=torch.float32, attn_implementation="sdpa")
+    prompt = model.create_voice_clone_prompt(ref_audio=ref_wav, ref_text=ref_text, x_vector_only_mode=False)
+
+    def say(texts, stem):
+        wavs, sr = model.generate_voice_clone(text=" ".join(texts), language="Spanish", voice_clone_prompt=prompt)
+        return wavs[0], sr
+    return say
+
+
+def voxcpm2_voice(timbre_wav, pron_wav, pron_text):
+    import numpy as np
+    import soundfile as sf
+    import torch
+    from faster_whisper import WhisperModel
+    from voxcpm import VoxCPM
+    import voice_takes
+    model = VoxCPM.from_pretrained("openbmb/VoxCPM2", load_denoiser=False)
+    asr = WhisperModel("small", device="cpu", compute_type="int8")
+    sr = model.tts_model.sample_rate
+    takes = max(1, int(os.environ.get("TAKES") or 3))
+
+    def say(texts, stem):
+        text, seed, done = " ".join(texts), torch.initial_seed(), []
+        for k in range(takes):
+            torch.manual_seed(seed + 7919 * k)
+            wav = trim(np.asarray(model.generate(
+                text=text, prompt_wav_path=pron_wav, prompt_text=pron_text, reference_wav_path=timbre_wav,
+                cfg_value=2.0, inference_timesteps=10), dtype=np.float32), sr)
+            n = int(len(wav) * 16000 / sr)
+            heard = " ".join(p.text for p in asr.transcribe(
+                np.interp(np.arange(n) * (sr / 16000), np.arange(len(wav)), wav).astype(np.float32),
+                language="es", beam_size=2, condition_on_previous_text=False)[0])
+            points, detail = voice_takes.score(wav, sr, text, heard)
+            done.append((points, k, wav, {**detail, "oido": heard.strip()}))
+            print(f"  toma {k + 1}: {points:.1f} {detail}", flush=True)
+        done.sort(key=lambda d: d[:2])
+        folder, name = os.path.split(stem)
+        number = name.split("_")[-1]
+        with open(os.path.join(folder, f"takes_{number}.json"), "w", encoding="utf-8") as f:
+            json.dump([{"toma": k + 1, "puntaje": round(p, 1), **d} for p, k, _, d in done], f, ensure_ascii=False, indent=1)
+        for p, k, wav, _ in done[1:]:
+            sf.write(os.path.join(folder, f"alt_{number}_{k + 1}.wav"), wav, sr)
+        return done[0][2], sr
+    return say
+
+
 def main():
     plan_path, ref_wav, ref_txt, out_dir = sys.argv[1:5]
     shard, shards = int(sys.argv[5]), int(sys.argv[6])
@@ -89,15 +163,14 @@ def main():
 
     import soundfile as sf
     import torch
-    from qwen_tts import Qwen3TTSModel
 
     torch.set_num_threads(os.cpu_count() or 4)
     os.makedirs(out_dir, exist_ok=True)
     t0 = time.time()
-    model = Qwen3TTSModel.from_pretrained(
-        f"Qwen/Qwen3-TTS-12Hz-{size}-Base", device_map="cpu", dtype=torch.float32, attn_implementation="sdpa")
-    prompt = model.create_voice_clone_prompt(
-        ref_audio=ref_wav, ref_text=open(ref_txt, encoding="utf-8").read().strip(), x_vector_only_mode=False)
+    vox = size == "voxcpm2"
+    with open((os.environ.get("PRON_TXT") if vox else None) or ref_txt, encoding="utf-8") as f:
+        text = f.read().strip()
+    say = voxcpm2_voice(ref_wav, os.environ.get("PRON_WAV") or ref_wav, text) if vox else qwen3_voice(size, ref_wav, text)
     print(f"modelo {size} + molde de voz listos en {time.time() - t0:.0f}s", flush=True)
 
     for b in mine:
@@ -107,10 +180,10 @@ def main():
             continue
         t = time.time()
         torch.manual_seed(1000 + b)
-        wavs, sr = model.generate_voice_clone(text=" ".join(info["texts"]), language="Spanish", voice_clone_prompt=prompt)
-        sf.write(stem + ".wav", wavs[0], sr)
+        wav, sr = say(info["texts"], stem)
+        sf.write(stem + ".wav", wav, sr)
         json.dump(info, open(stem + ".json", "w", encoding="utf-8"), ensure_ascii=False)
-        audio = len(wavs[0]) / sr
+        audio = len(wav) / sr
         print(f"párrafo {b + 1} (escenas {info['scenes'][0]}-{info['scenes'][-1]}): "
               f"{audio:.1f}s de audio en {time.time() - t:.0f}s", flush=True)
 

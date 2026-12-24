@@ -1,0 +1,8 @@
+{
+  "_comentario": "Textos de prueba para comparar modelos de voz (ritmo, pausas, preguntas, nombres en inglés y japonés). Sin glosario: se prueba la pronunciación nativa de cada modelo.",
+  "items": [
+    {"id": "1-saludo", "text": "Muy, pero muy buen día, Sheicobs. Hoy vamos a meternos en una de las preguntas más raras de Made in Abyss: ¿quién escribió la carta que hizo bajar a Riko?"},
+    {"id": "2-relato", "text": "Riko esperaba que Ozen le confirmara que su madre seguía viva. Ozen le dijo algo muy distinto. Le aseguró, sin rodeos, que esa letra no era de Lyza. ¿Entonces quién la escribió? Y, sobre todo, ¿por qué alguien querría que una niña de doce años bajara hasta el fondo?"},
+    {"id": "3-nombres", "text": "La nueva película, Awakening Mystery, llega en dos mil veintisiete. Vuelven Faputa, Bondrewd y Nanachi, y el estudio Kinema Citrus promete más de la sexta capa. ¿Será que Lyza sigue viva en el fondo del Abismo?"}
+  ]
+}

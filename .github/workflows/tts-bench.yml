@@ -1,0 +1,91 @@
+# Comparación de modelos de voz con la voz clonada del canal (youtube/tts-bench/).
+# Un job por modelo, en CPU. La referencia llega cifrada y los audios salen
+# CIFRADOS (youtube/voice/render-local.asc): el repo es público.
+# Se dispara a mano.
+name: tts-bench
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tts-bench-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3ª pasada: los demás ya salieron (runs 50199364798 y 50201115537).
+        model: [cosyvoice3]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.model == 'cosyvoice3' && '3.10' || '3.11' }}
+
+      - name: Instalar ${{ matrix.model }} (CPU)
+        run: |
+          sudo apt-get install -y -qq sox libsox-dev > /dev/null
+          # torch 2.8: el más nuevo ya no trae torch.jit.script (lo usa VoxCPM2).
+          case "${{ matrix.model }}" in
+            voxcpm2|cosyvoice3) pip install --quiet torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu ;;
+            *) pip install --quiet torch torchaudio --index-url https://download.pytorch.org/whl/cpu ;;
+          esac
+          pip install --quiet soundfile numpy huggingface_hub safetensors
+          case "${{ matrix.model }}" in
+            qwen3) pip install --quiet qwen-tts ;;
+            voxcpm2) pip install --quiet voxcpm ;;
+            chatterbox-*) pip install --quiet chatterbox-tts ;;
+            cosyvoice3)
+              git clone --quiet --recursive https://github.com/FunAudioLLM/CosyVoice.git "$RUNNER_TEMP/CosyVoice"
+              # Sin los paquetes de GPU (onnxruntime-gpu, deepspeed, tensorrt): en CPU no hacen falta.
+              grep -viE "onnxruntime-gpu|deepspeed|tensorrt|openai-whisper|^torch|^torchaudio" "$RUNNER_TEMP/CosyVoice/requirements.txt" > "$RUNNER_TEMP/req.txt"
+              # openai-whisper se compila con pkg_resources, que setuptools 81 ya no trae.
+              pip install --quiet "setuptools<81" wheel
+              pip install --quiet --no-build-isolation openai-whisper
+              pip install --quiet -r "$RUNNER_TEMP/req.txt" onnxruntime
+              python -c "from huggingface_hub import snapshot_download; snapshot_download('FunAudioLLM/Fun-CosyVoice3-0.5B-2512', local_dir='$RUNNER_TEMP/cv3')"
+              echo "COSYVOICE_DIR=$RUNNER_TEMP/CosyVoice" >> "$GITHUB_ENV"
+              echo "COSYVOICE_MODEL=$RUNNER_TEMP/cv3" >> "$GITHUB_ENV"
+              ;;
+          esac
+
+      - name: Descifrar la referencia de voz
+        env:
+          VOICE_REF_PASSPHRASE: ${{ secrets.VOICE_REF_PASSPHRASE }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/voice"
+          gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 0 \
+            -d youtube/voice/ref.tar.gpg <<< "$VOICE_REF_PASSPHRASE" | tar -x -C "$RUNNER_TEMP/voice"
+          ls "$RUNNER_TEMP/voice"
+
+      # Molde: ref_largo (la voz real del usuario, ~26 s), el mismo para todos los modelos.
+      - name: Generar
+        run: |
+          python youtube/tts-bench/bench.py "${{ matrix.model }}" \
+            "$RUNNER_TEMP/voice/ref_largo.wav" "$RUNNER_TEMP/voice/ref_largo.txt" \
+            youtube/tts-bench/textos.json "$RUNNER_TEMP/out"
+          cat "$RUNNER_TEMP/out/${{ matrix.model }}/tiempos.json"
+
+      - name: Cifrar los audios
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          tar -C "$RUNNER_TEMP/out" -cf bench.tar .
+          gpg --batch --quiet --trust-model always --recipient-file youtube/voice/render-local.asc \
+            --encrypt -o bench.local.gpg bench.tar
+          rm -rf bench.tar "$RUNNER_TEMP/voice"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-${{ matrix.model }}
+          path: bench.local.gpg
+          retention-days: 3
