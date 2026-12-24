@@ -1,3 +1,4 @@
+using AnimeIndex.Api.Data.Entities;
 using AnimeIndex.Scraper.Infrastructure;
 using AnimeIndex.Scraper.Infrastructure.AiRewrite;
 using AnimeIndex.Scraper.Infrastructure.Instagram;
@@ -120,6 +121,101 @@ public class OfficialChannelsTests
         const string response = "{\"index\": null, \"repetidas\": [1, 9, \"2\"]}";
         Assert.Equal([1], AnimeNewsPublisherService.ParseIndexList(response, "repetidas", 4));
         Assert.Empty(AnimeNewsPublisherService.ParseIndexList(response, "fuera_de_tema", 4));
+    }
+
+    // Los reels publicados del 18 al 22-dic-2026.
+    private static readonly string[] Published =
+    [
+        "La tercera temporada del anime Dandadan revela su fecha de estreno",
+        "La cuarta temporada del anime SPY x FAMILY revela su fecha de estreno",
+        "Pui Pui Molcar etsrena tráiler e imagen previos a su especial",
+        "El live action de The Long Summer of August 31 suma a ocho actores",
+        "El anime Chainsaw Man: Shikaku-hen tiene un nuevo vídeo e imagen",
+        "ONE PIECE FILM GOD VALLEY anuncia su estreno en Japón para el verano",
+        "Sakamoto Days estrena tráiler de su temporada 2 con fragmento de su opening",
+        "JUJUTSU KAISEN estrenará su temporada 4 en octubre de 2027",
+        "Seven Sleeping Beauties anuncia su estreno en abril de 2027 con un tráiler",
+        "Everyday HOST CLUB anuncia la fecha de estreno de su segunda temporada",
+        "Los diarios de la boticaria temporada 3 parte 2 se estrenará en abril",
+        "El anime Kindergarten Wars se estrenará el 10 de abril de 2027",
+    ];
+
+    // Lo que la IA descartó el 23-dic-2026 sin que se hubiera publicado nunca.
+    [Theory]
+    [InlineData("La película de Medalist revela tráiler completo, imagen principal y el tema de apertura de Tatsuya Kitani")]
+    [InlineData("La película de Medalist estrena un tráiler y anuncia su canción principal, interpretada por Tatsuya Kitani")]
+    [InlineData("Medalist revela tráiler completo y tema de Tatsuya Kitani")]
+    [InlineData("Ikki Tousen Archetype Advent anuncia su estreno en 2027 con un tráiler e imagen")]
+    [InlineData("A Returner’s Magic Should Be Special | Season 3 Production Announcement")]
+    [InlineData("My Bias is Obsessed with Me estrenará anime en abril de 2027")]
+    public void NamesSameWork_FalseForWorksNeverPublished(string title) =>
+        Assert.DoesNotContain(Published, p => AnimeNewsPublisherService.NamesSameWork(title, p));
+
+    [Theory]
+    [InlineData("Spy×Family confirma temporada 4 para octubre de 2027", "La cuarta temporada del anime SPY x FAMILY revela su fecha", true)]
+    [InlineData("La serie de anime Sekiro: No Defeat se estrenará el 6 de enero de 2027", "El anime de Sekiro: No Defeat revela su video principal", true)]
+    [InlineData("TVアニメ「SEKIRO: NO DEFEAT」メインPV｜2027.1.6 ON AIR", "El anime de Sekiro: No Defeat revela su video principal", true)]
+    [InlineData("『一式さんは恋を知りたい。』メインPV", "TVアニメ『一式さんは恋を知りたい。』本PV", true)]
+    [InlineData("TVアニメ「帰還者の魔法は特別です」メインPV", "TVアニメ『一式さんは恋を知りたい。』メインPV", false)]
+    public void NamesSameWork_ComparesTheWork(string a, string b, bool expected) =>
+        Assert.Equal(expected, AnimeNewsPublisherService.NamesSameWork(a, b));
+
+    [Fact]
+    public async Task ConfirmRepeats_AsksOnlyAboutTheDoubtfulOnes()
+    {
+        string[] titles =
+        [
+            "Sakamoto Days confirma su segunda temporada", "Medalist revela tráiler completo",
+            "Ikki Tousen anuncia su estreno", "My Bias is Obsessed with Me estrenará anime",
+        ];
+        var items = titles.Select(t => new AnimeNewsItem { Title = t }).ToList();
+        string[] published = ["Sakamoto Days estrena tráiler", "Oshi no Ichizu Sugiru tendrá anime"];
+        var flagged = new HashSet<int> { 0, 1, 3 };
+
+        var asked = "";
+        var confirmed = await AnimeNewsPublisherService.ConfirmRepeatsAsync(items, flagged, published, (_, question) =>
+        {
+            asked = question;
+            return Task.FromResult("{\"ya_publicadas\": [1, 8]}");
+        });
+        Assert.Equal([0, 3], confirmed.Order());
+        Assert.Contains("\n0: Medalist", asked);
+        Assert.Contains("\n1: My Bias", asked);
+        Assert.DoesNotContain("Sakamoto Days confirma", asked);
+        Assert.DoesNotContain("Ikki", asked);
+
+        // Si la segunda consulta falla, valen solo las confirmadas por el nombre
+        confirmed = await AnimeNewsPublisherService.ConfirmRepeatsAsync(
+            items, flagged, published, (_, _) => throw new HttpRequestException("503"));
+        Assert.Equal([0], confirmed);
+
+        // Sin nada publicado no hay repetidas ni consulta
+        Assert.Empty(await AnimeNewsPublisherService.ConfirmRepeatsAsync(
+            items, flagged, [], (_, _) => throw new InvalidOperationException()));
+    }
+
+    [Fact]
+    public async Task ConfirmRepeats_RechecksTheOnesDiscardedBefore()
+    {
+        string[] titles =
+        [
+            "Sakamoto Days confirma su segunda temporada", "Medalist revela tráiler completo",
+            "My Bias is Obsessed with Me estrenará anime", "Ikki Tousen anuncia su estreno",
+        ];
+        var items = titles.Select(t => new AnimeNewsItem { Title = t }).ToList();
+        foreach (var item in items.Take(3)) item.ErrorMessage = AnimeNewsPublisherService.RepeatedReason;
+        string[] published = ["Sakamoto Days estrena tráiler", "Oshi no Ichizu Sugiru tendrá anime"];
+        Assert.Equal([0, 1, 2], AnimeNewsPublisherService.DiscardedAsRepeated(items).Order());
+
+        // Se comprueban aunque la IA no las marque: Medalist, que nunca salió, vuelve
+        var confirmed = await AnimeNewsPublisherService.ConfirmRepeatsAsync(
+            items, new HashSet<int>(), published, (_, _) => Task.FromResult("{\"ya_publicadas\": [1]}"));
+        Assert.Equal([0, 2], confirmed.Order());
+
+        // Con un timeout las descartadas siguen descartadas y la nueva sigue en carrera
+        confirmed = await AnimeNewsPublisherService.ConfirmRepeatsAsync(
+            items, new HashSet<int> { 3 }, published, (_, _) => throw new TaskCanceledException("timeout"));
+        Assert.Equal([0, 1, 2], confirmed.Order());
     }
 
     [Fact]

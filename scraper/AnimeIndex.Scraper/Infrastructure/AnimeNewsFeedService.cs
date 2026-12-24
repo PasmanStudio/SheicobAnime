@@ -135,13 +135,16 @@ public partial class AnimeNewsFeedService(
     /// <paramref name="take"/> overrides MaxPerRun — el publisher pide un pool
     /// más grande cuando el Reel del día está disponible, para elegir la
     /// noticia más relevante (no la más nueva) y procesarla primero.
+    /// Las descartadas por repetidas también vuelven mientras sigan vigentes: ese
+    /// descarte lo decide la IA y puede equivocarse.
     /// </summary>
     public async Task<List<AnimeNewsItem>> GetPendingItemsAsync(
         CancellationToken ct = default, int? take = null)
     {
         var cutoff = DateTime.UtcNow.AddHours(-settings.MaxAgeHours);
         return await db.AnimeNewsItems
-            .Where(n => n.IgPostStatus == "pending"
+            .Where(n => (n.IgPostStatus == "pending"
+                         || (n.IgPostStatus == "skipped" && n.ErrorMessage == Instagram.AnimeNewsPublisherService.RepeatedReason))
                      && n.PublishedAt >= cutoff
                      && n.ImageUrl != null)
             .OrderByDescending(n => n.PublishedAt)

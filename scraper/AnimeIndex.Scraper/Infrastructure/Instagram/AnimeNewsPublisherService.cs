@@ -248,7 +248,7 @@ public partial class AnimeNewsPublisherService(
         {
             foreach (var item in offTopic.Concat(repeated))
             {
-                var why = offTopic.Contains(item) ? "Ajena al anime" : "Repite una noticia ya publicada";
+                var why = offTopic.Contains(item) ? "Ajena al anime" : RepeatedReason;
                 item.IgPostStatus = "skipped";
                 item.ErrorMessage = why;
                 logger.LogInformation("AnimeNews: descartada ({Why}) → [{Source}] \"{Title}\"",
@@ -381,6 +381,9 @@ public partial class AnimeNewsPublisherService(
     private async Task<IReadOnlyList<AnimeNewsItem>> SelectBatchAsync(
         IReadOnlyList<AnimeNewsItem> items, CancellationToken ct)
     {
+        // Estas corridas no comprueban repetidas: las ya descartadas quedan afuera.
+        items = items.Where(i => i.ErrorMessage != RepeatedReason).ToList();
+
         if (newsSettings.IsPostRun)
         {
             // Corrida de carrusel común (sin video): las noticias que anuncian
@@ -444,19 +447,30 @@ public partial class AnimeNewsPublisherService(
     {
         int? chosen = null;
         IReadOnlySet<int> flagged = new HashSet<int>();
-        IReadOnlySet<int> repeatedIdx = new HashSet<int>();
+        var discardedBefore = DiscardedAsRepeated(items);
+        var repeatedIdx = discardedBefore;
         if (!string.IsNullOrWhiteSpace(aiSettings.ApiKey))
         {
             try
             {
                 var examples = await BuildPastPerformanceExamplesAsync(ct);
-                var published = PublishedTitlesPrompt(await RecentReelTitlesAsync(ct));
+                var published = await RecentReelTitlesAsync(ct);
                 var response = await gemini.GenerateAsync(
-                    SelectionPrompt(examples, published, newsSettings.IsExpressRun),
+                    SelectionPrompt(examples, PublishedTitlesPrompt(published), newsSettings.IsExpressRun),
                     SelectionList(items), useWebSearch: false, ct);
 
                 (chosen, flagged) = ParseSelection(response, items.Count);
-                if (published.Length > 0) repeatedIdx = ParseIndexList(response, "repetidas", items.Count);
+                var suspects = ParseIndexList(response, "repetidas", items.Count);
+                repeatedIdx = await ConfirmRepeatsAsync(items, suspects, published,
+                    (system, user) => gemini.GenerateAsync(system, user, useWebSearch: false, ct), ct);
+                foreach (var item in suspects.Union(discardedBefore).Except(repeatedIdx).Select(i => items[i]))
+                {
+                    if (item.ErrorMessage == RepeatedReason)
+                        (item.IgPostStatus, item.ErrorMessage) = ("pending", null);
+                    logger.LogInformation(
+                        "AnimeNews: marcada como repetida pero no está entre lo publicado, sigue en carrera → [{Source}] \"{Title}\"",
+                        item.SourceKey, Truncate(item.Title, 80));
+                }
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
@@ -470,11 +484,13 @@ public partial class AnimeNewsPublisherService(
             .Where((n, i) => !OfficialChannels.IsOfficialSource(n.SourceKey)
                              && IsOffTopic(n.Title, n.Summary, flaggedByAi: flagged.Contains(i)))
             .ToList();
-        // La elegida nunca es repetida: si la IA se contradice, vale la elección.
+        // Si la IA elige una que marcó repetida se contradice, y vale la elección;
+        // salvo que ya viniera descartada de antes: esa no sale.
         var repeated = items
-            .Where((n, i) => repeatedIdx.Contains(i) && i != chosen && !offTopic.Contains(n))
+            .Where((n, i) => repeatedIdx.Contains(i) && (i != chosen || discardedBefore.Contains(i)) && !offTopic.Contains(n))
             .ToList();
-        if (chosen is { } c && !offTopic.Contains(items[c])) return (items[c], offTopic, repeated);
+        if (chosen is { } c && !offTopic.Contains(items[c]) && !repeated.Contains(items[c]))
+            return (items[c], offTopic, repeated);
         if (newsSettings.IsExpressRun) return (null, offTopic, repeated);
 
         // Heurística: mayor score gana; empate → la más nueva (orden de entrada)
@@ -555,15 +571,6 @@ public partial class AnimeNewsPublisherService(
             .Take(25)
             .ToListAsync(ct);
     }
-
-    public static string PublishedTitlesPrompt(IReadOnlyList<string> titles) =>
-        titles.Count == 0
-            ? string.Empty
-            : "\nYa publicamos estos anuncios (algunos con el título en japonés):\n" +
-              string.Concat(titles.Select(t => $"- {Truncate(t, 100)}\n")) +
-              "En \"repetidas\" listá los números de las noticias que cuentan EL MISMO anuncio que uno de esos, y no " +
-              "elijas ninguna. Otra novedad de la misma obra (un tráiler nuevo, otra fecha) NO es repetida. Ante la " +
-              "duda, no la listes.\n";
 
     /// <summary>
     /// Lee la respuesta del selector. Los índices fuera de rango se ignoran y

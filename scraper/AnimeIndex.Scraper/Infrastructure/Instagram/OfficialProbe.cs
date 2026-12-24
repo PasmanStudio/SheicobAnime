@@ -52,22 +52,58 @@ public static class OfficialProbe
         if (ai.IsConfigured)
         {
             var list = AnimeNewsPublisherService.SelectionList(items);
-            async Task<int?> AskAsync(string label, string published, bool express)
+            Task<string> AskGemini(string system, string user) => gemini.GenerateAsync(system, user, useWebSearch: false, ct);
+            async Task<int?> AskAsync(string label, IReadOnlyList<string> published, bool express)
             {
-                var answer = await gemini.GenerateAsync(
-                    AnimeNewsPublisherService.SelectionPrompt("", published, express), list, useWebSearch: false, ct);
+                string answer;
+                try
+                {
+                    answer = await AskGemini(
+                        AnimeNewsPublisherService.SelectionPrompt("", AnimeNewsPublisherService.PublishedTitlesPrompt(published), express), list);
+                }
+                catch (Exception ex) when (!ct.IsCancellationRequested)
+                {
+                    // Como en producción: sin la IA se sigue, y el render se prueba igual.
+                    Console.WriteLine($"ELECCIÓN {label}: SIN RESPUESTA DE LA IA ({ex.GetType().Name})");
+                    return null;
+                }
                 var (index, _) = AnimeNewsPublisherService.ParseSelection(answer, items.Count);
                 var repeated = AnimeNewsPublisherService.ParseIndexList(answer, "repetidas", items.Count);
                 Console.WriteLine($"ELECCIÓN {label}: {(index is { } i ? items[i].Title : "ninguna")}");
-                foreach (var r in repeated) Console.WriteLine($"   repetida: {items[r].Title}");
+                var confirmed = await AnimeNewsPublisherService.ConfirmRepeatsAsync(items, repeated, published, AskGemini);
+                foreach (var r in repeated)
+                    Console.WriteLine($"   {(confirmed.Contains(r) ? "repetida" : "NO confirmada, sigue en carrera")}: {items[r].Title}");
                 return index;
             }
 
-            var best = await AskAsync("fija", "", express: false);
-            await AskAsync("express", "", express: true);
+            // Casos reales del 23-dic-2026: solo la 0 y la 1 son obras ya publicadas.
+            string[] titles =
+            [
+                "My Bias is Obsessed with Me estrenará anime en abril de 2027",
+                "Isshiki-san Wants to Know Love muestra fragmento de su ending en un nuevo tráiler",
+                "Medalist revela tráiler completo y tema de Tatsuya Kitani",
+                "TVアニメ「帰還者の魔法は特別です」第三期制作決定キャストメッセージ",
+            ];
+            string[] posted =
+            [
+                "El webtoon Oshi no Ichizu Sugiru Shuuchaku wo, Watashi wa Mada Shiranai tendrá una adaptación al anime",
+                "TVアニメ『一式さんは恋を知りたい。』本PV", "Sakamoto Days estrena tráiler de su temporada 2",
+                "JUJUTSU KAISEN estrenará su temporada 4 en octubre de 2027",
+            ];
+            var known = titles.Select(t => new AnimeNewsItem { SourceKey = "x", RssGuid = t, Title = t, ArticleUrl = "" }).ToList();
+            var same = await AnimeNewsPublisherService.ConfirmRepeatsAsync(
+                known, new HashSet<int> { 0, 1, 2, 3 }, posted, AskGemini);
+            Console.WriteLine($"CONTROL DE REPETIDAS (esperado 0,1): {string.Join(',', same.Order())}");
+
+            var best = await AskAsync("fija", [], express: false);
+            await AskAsync("express", [], express: true);
             if (best is { } b)
             {
-                await AskAsync("tras publicarla", AnimeNewsPublisherService.PublishedTitlesPrompt([items[b].Title]), express: false);
+                await AskAsync("tras publicarla", [items[b].Title], express: false);
+                // Caso del 23-dic-2026: con reels publicados de OTRAS obras no se tiene que descartar nada.
+                await AskAsync("con otras obras publicadas",
+                    ["JUJUTSU KAISEN estrenará su temporada 4 en octubre de 2027", "ONE PIECE FILM GOD VALLEY anuncia su estreno en Japón",
+                     "Sakamoto Days estrena tráiler de su temporada 2"], express: false);
                 ordered = [items[b], .. items.Where((_, i) => i != b)];
             }
         }
