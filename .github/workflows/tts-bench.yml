@@ -1,14 +1,11 @@
 # Comparación de modelos de voz con la voz clonada del canal (youtube/tts-bench/).
 # Un job por modelo, en CPU. La referencia llega cifrada y los audios salen
 # CIFRADOS (youtube/voice/render-local.asc): el repo es público.
-# Se dispara con un push a la rama de la prueba o a mano.
+# Se dispara a mano.
 name: tts-bench
 
 on:
   workflow_dispatch:
-  push:
-    branches: [feat/tts-bench-modelos]
-    paths: [youtube/tts-bench/**, .github/workflows/tts-bench.yml]
 
 permissions:
   contents: read

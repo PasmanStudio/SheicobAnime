@@ -1359,7 +1359,7 @@ public sealed partial class VideoRenderService(
     {
         var v = value.Trim().Trim('"');
         if (v.Length == 0) return null;
-        var path = Path.GetFullPath(Path.IsPathRooted(v) ? v : Path.Combine(dir, v));
+        var path = Path.GetFullPath(Path.IsPathRooted(v) ? v : Path.Join(dir, v));
         var ext = Path.GetExtension(path).ToLowerInvariant();
         return ext is ".jpg" or ".jpeg" or ".png" or ".webp" && File.Exists(path) ? path : null;
     }

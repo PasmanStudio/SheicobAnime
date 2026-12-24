@@ -99,8 +99,10 @@ MODELS = {"qwen3": qwen3, "voxcpm2": voxcpm2, "chatterbox-v3": _chatterbox(False
 def main():
     name, ref_wav, ref_txt_path, texts_path, out = sys.argv[1:6]
     import soundfile as sf
-    ref_txt = open(ref_txt_path, encoding="utf-8").read().strip()
-    items = json.load(open(texts_path, encoding="utf-8"))["items"]
+    with open(ref_txt_path, encoding="utf-8") as f:
+        ref_txt = f.read().strip()
+    with open(texts_path, encoding="utf-8") as f:
+        items = json.load(f)["items"]
     folder = os.path.join(out, name)
     os.makedirs(folder, exist_ok=True)
     report = {"model": name, "items": []}
@@ -125,7 +127,8 @@ def main():
     except Exception as ex:
         report["error"] = f"{type(ex).__name__}: {ex}"
         log(f"{name} no cargó: {report['error']}\n{traceback.format_exc()}")
-    json.dump(report, open(os.path.join(folder, "tiempos.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    with open(os.path.join(folder, "tiempos.json"), "w", encoding="utf-8") as f:
+        json.dump(report, f, ensure_ascii=False, indent=1)
     return 0
 
 

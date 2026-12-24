@@ -134,8 +134,8 @@ def voxcpm2_voice(timbre_wav, pron_wav, pron_text):
         done.sort(key=lambda d: d[:2])
         folder, name = os.path.split(stem)
         number = name.split("_")[-1]
-        json.dump([{"toma": k + 1, "puntaje": round(p, 1), **d} for p, k, _, d in done],
-                  open(os.path.join(folder, f"takes_{number}.json"), "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+        with open(os.path.join(folder, f"takes_{number}.json"), "w", encoding="utf-8") as f:
+            json.dump([{"toma": k + 1, "puntaje": round(p, 1), **d} for p, k, _, d in done], f, ensure_ascii=False, indent=1)
         for p, k, wav, _ in done[1:]:
             sf.write(os.path.join(folder, f"alt_{number}_{k + 1}.wav"), wav, sr)
         return done[0][2], sr
@@ -167,11 +167,10 @@ def main():
     torch.set_num_threads(os.cpu_count() or 4)
     os.makedirs(out_dir, exist_ok=True)
     t0 = time.time()
-    if size == "voxcpm2":
-        say = voxcpm2_voice(ref_wav, os.environ.get("PRON_WAV") or ref_wav,
-                            open(os.environ.get("PRON_TXT") or ref_txt, encoding="utf-8").read().strip())
-    else:
-        say = qwen3_voice(size, ref_wav, open(ref_txt, encoding="utf-8").read().strip())
+    vox = size == "voxcpm2"
+    with open((os.environ.get("PRON_TXT") if vox else None) or ref_txt, encoding="utf-8") as f:
+        text = f.read().strip()
+    say = voxcpm2_voice(ref_wav, os.environ.get("PRON_WAV") or ref_wav, text) if vox else qwen3_voice(size, ref_wav, text)
     print(f"modelo {size} + molde de voz listos en {time.time() - t0:.0f}s", flush=True)
 
     for b in mine:

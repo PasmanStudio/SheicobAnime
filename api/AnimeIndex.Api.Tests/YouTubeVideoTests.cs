@@ -549,12 +549,12 @@ public class YouTubeVideoTests
         var dir = Directory.CreateTempSubdirectory("image-shot").FullName;
         try
         {
-            Directory.CreateDirectory(Path.Combine(dir, "ia"));
-            File.WriteAllBytes(Path.Combine(dir, "ia", "carta.jpg"), [0xFF, 0xD8]);
-            File.WriteAllText(Path.Combine(dir, "ia", "notas.txt"), "x");
+            Directory.CreateDirectory(Path.Join(dir, "ia"));
+            File.WriteAllBytes(Path.Join(dir, "ia", "carta.jpg"), [0xFF, 0xD8]);
+            File.WriteAllText(Path.Join(dir, "ia", "notas.txt"), "x");
 
-            Assert.Equal(Path.Combine(dir, "ia", "carta.jpg"), VideoRenderService.ImagePath("ia/carta.jpg", dir));
-            Assert.Equal(Path.Combine(dir, "ia", "carta.jpg"), VideoRenderService.ImagePath(Path.Combine(dir, "ia", "carta.jpg"), dir));
+            Assert.Equal(Path.Join(dir, "ia", "carta.jpg"), VideoRenderService.ImagePath("ia/carta.jpg", dir));
+            Assert.Equal(Path.Join(dir, "ia", "carta.jpg"), VideoRenderService.ImagePath(Path.Join(dir, "ia", "carta.jpg"), dir));
             Assert.Null(VideoRenderService.ImagePath("ia/falta.jpg", dir));
             Assert.Null(VideoRenderService.ImagePath("ia/notas.txt", dir));
             Assert.Null(VideoRenderService.ImagePath("  ", dir));
