@@ -105,6 +105,7 @@ public static class OfficialProbe
                     {
                         var answer = await AskGemini(system, user);
                         answered = true;
+                        if (round == 1) Console.WriteLine($"   respuesta: {answer.ReplaceLineEndings(" ")}");
                         return answer;
                     });
                 Console.WriteLine($"CONTROL DE REPETIDAS {round} (esperado 0,1,4): " +
