@@ -55,8 +55,18 @@ public static class OfficialProbe
             Task<string> AskGemini(string system, string user) => gemini.GenerateAsync(system, user, useWebSearch: false, ct);
             async Task<int?> AskAsync(string label, IReadOnlyList<string> published, bool express)
             {
-                var answer = await gemini.GenerateAsync(
-                    AnimeNewsPublisherService.SelectionPrompt("", AnimeNewsPublisherService.PublishedTitlesPrompt(published), express), list, useWebSearch: false, ct);
+                string answer;
+                try
+                {
+                    answer = await AskGemini(
+                        AnimeNewsPublisherService.SelectionPrompt("", AnimeNewsPublisherService.PublishedTitlesPrompt(published), express), list);
+                }
+                catch (Exception ex) when (!ct.IsCancellationRequested)
+                {
+                    // Como en producción: sin la IA se sigue, y el render se prueba igual.
+                    Console.WriteLine($"ELECCIÓN {label}: SIN RESPUESTA DE LA IA ({ex.GetType().Name})");
+                    return null;
+                }
                 var (index, _) = AnimeNewsPublisherService.ParseSelection(answer, items.Count);
                 var repeated = AnimeNewsPublisherService.ParseIndexList(answer, "repetidas", items.Count);
                 Console.WriteLine($"ELECCIÓN {label}: {(index is { } i ? items[i].Title : "ninguna")}");
