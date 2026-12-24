@@ -351,6 +351,8 @@ try
     // fallas infladas que hacían parecer caído un API que solo tenía clientes
     // impacientes. 499 ("client closed request") es lo que corresponde, y al no
     // ser >=500 Serilog lo loguea como Information en vez de Error.
+    // Incluye la cancelación que Npgsql envuelve al abrir la conexión (ver
+    // ClientDisconnect).
     // Va DESPUÉS de Serilog/Sentry a propósito: así los ve como un 499 limpio.
     app.Use(async (context, next) =>
     {
@@ -358,7 +360,7 @@ try
         {
             await next();
         }
-        catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+        catch (Exception ex) when (ClientDisconnect.IsClientCancellation(ex, context.RequestAborted))
         {
             if (!context.Response.HasStarted)
             {

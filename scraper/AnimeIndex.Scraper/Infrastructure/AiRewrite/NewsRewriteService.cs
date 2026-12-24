@@ -41,8 +41,9 @@ public class NewsRewriteService(
         try
         {
             var prompt = BuildUserPrompt(item);
-            var result = await gemini.GenerateDetailedAsync(
-                SystemInstruction, prompt, settings.UseWebSearch, ct: ct);
+            var result = OfficialChannels.IsOfficialSource(item.SourceKey)
+                ? await GenerateForOfficialAsync(prompt, ct)
+                : await gemini.GenerateDetailedAsync(SystemInstruction, prompt, settings.UseWebSearch, ct: ct);
             var dto    = ParseJson(result.Text);
 
             var content = ToContent(dto, item);
@@ -72,15 +73,37 @@ public class NewsRewriteService(
         return BuildHeuristic(item);
     }
 
+    /// <summary>
+    /// Un anuncio oficial no tiene texto de respaldo en español: si la IA falla no
+    /// se publica. En las pruebas del 23-dic-2026, 2 de 9 llamadas se colgaron hasta
+    /// el timeout y las demás respondieron en segundos; por eso la espera es corta
+    /// y hay un reintento. Sin búsqueda web: solo vale lo que dice el canal.
+    /// </summary>
+    private async Task<GeminiResult> GenerateForOfficialAsync(string prompt, CancellationToken ct)
+    {
+        try
+        {
+            using var attempt = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            attempt.CancelAfter(TimeSpan.FromSeconds(30));
+            return await gemini.GenerateDetailedAsync(SystemInstruction, prompt, useWebSearch: false, ct: attempt.Token);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning("AiRewrite: falló la traducción ({Error}) — segundo intento", ex.GetType().Name);
+            return await gemini.GenerateDetailedAsync(SystemInstruction, prompt, useWebSearch: false, ct: ct);
+        }
+    }
+
     // ── Prompt ─────────────────────────────────────────────────────────────────
 
     private static string BuildUserPrompt(AnimeNewsItem item)
     {
         var sb = new StringBuilder();
         sb.AppendLine("Reescribí esta noticia de anime/manga para un post de Instagram de SheicobAnime.");
-        sb.AppendLine("Si la información es escasa, podés complementarla con contexto público confiable sobre el mismo tema.");
+        var official = OfficialChannels.IsOfficialSource(item.SourceKey);
+        if (!official)
+            sb.AppendLine("Si la información es escasa, podés complementarla con contexto público confiable sobre el mismo tema.");
         sb.AppendLine("Las slides del posteo muestran el titular + key_points (frases cortas). El caption es TEXTO APARTE:");
-        sb.AppendLine("Instagram permite hasta 2200 caracteres, así que el caption tiene que AHONDAR más que las slides — no repetirlas.");
         sb.AppendLine();
         sb.AppendLine($"Título de referencia: {item.Title}");
         if (!string.IsNullOrWhiteSpace(item.Summary))
@@ -88,23 +111,50 @@ public class NewsRewriteService(
             sb.AppendLine("Contenido de referencia (resumilo y reescribilo, no lo copies):");
             sb.AppendLine(item.Summary);
         }
+        if (official)
+        {
+            sb.AppendLine();
+            sb.AppendLine("OJO: el material es el título y la descripción que publicó el canal oficial japonés junto al video. "
+                        + "Escribí TODO en español, sin un solo carácter japonés en ningún campo, hashtags incluidos.");
+            // En la prueba del 23-dic-2026 el resumen de Jujutsu Kaisen 4 hablaba del
+            // "arco del Incidente" y el tráiler es del Culling Game: un título solo
+            // es poco material y el modelo rellenaba de memoria.
+            sb.AppendLine("- Contá SOLO lo que dice ese material: obra, qué se anuncia, fecha, formato, estudio. "
+                        + "La premisa podés contarla si está escrita ahí. PROHIBIDO agregar de memoria arcos, trama, personajes, entregas anteriores o qué se ve en el video. "
+                        + "Si el material es corto, el caption también: 1 o 2 párrafos alcanzan, y key_points puede traer solo 1 o 2 ideas. "
+                        + "Los nombres de arcos o subtítulos van tal cual aparecen.");
+            sb.AppendLine("- Nombrá la obra como se la conoce en Latinoamérica (Haikyu!!, Los diarios de la boticaria) y, si no estás "
+                        + "seguro de ese nombre, con su título oficial en inglés o en romaji. No inventes una traducción.");
+            sb.AppendLine("- NO nombres personas (staff, elenco, cantantes) que en el material estén en kanji: su lectura no se puede deducir. "
+                        + "Podés nombrar las que ya aparecen en alfabeto latino, y los estudios conocidos.");
+            sb.AppendLine("- Convertí las fechas japonesas (2027年6月4日 = 4 de junio de 2027). Son de Japón: decilo en el caption.");
+            sb.AppendLine("- Ignorá los enlaces, los avisos legales y las redes de la descripción. \"donde\" solo si es una plataforma "
+                        + "internacional o 'cines de Japón'; un canal de TV japonés no va.");
+        }
         sb.AppendLine();
         sb.AppendLine("Devolvé un JSON con exactamente estas claves:");
         sb.AppendLine("""
             {
-              "hook": "3 a 6 PALABRAS para el primer frame del video, en tipografía gigante. Máx 30 caracteres. Nombrá la obra o el hecho concreto — nada de ganchos vacíos tipo 'no vas a creer esto'. Sin punto final. Escribilo normal: el renderer lo pasa a mayúsculas. Ej: 'Jujutsu Kaisen vuelve', 'Free Fire x anime', 'Murió el creador de Berserk'.",
+              "hook": "El título del video, en tipografía gigante: OBRA + QUÉ PASÓ, y la fecha o el número si es lo importante. De 3 a 7 palabras, máx 36 caracteres. Tiene que entenderse solo: si el material trae la fecha, usala en vez de 'pronto' o 'próximamente'; nunca solo el nombre de la obra ni un verbo sin decir qué ('Dandadan confirma' está MAL, 'Dandadan vuelve en julio de 2027' está BIEN). Sin punto final. Escribilo normal: el renderer lo pasa a mayúsculas. Ej: 'Free Fire x anime: ya hay fecha', 'Murió el creador de Berserk'.",
+              "tipo": "una de estas, la que mejor describa la noticia: TRÁILER, ESTRENO, PELÍCULA, TEMPORADA, ANUNCIO, MÚSICA, MANGA, LIVE ACTION, VIDEOJUEGO, DOBLAJE.",
+              "datos": [{"etiqueta": "máx 18 caracteres: CUÁNDO, QUÉ ANUNCIARON, DÓNDE VERLO, DE QUÉ TRATA, BASADO EN, OPENING, ESTUDIO, DOBLAJE, EPISODIOS…", "dato": "el dato, máx 28 caracteres: 'Temporada 3', 'Julio de 2027', 'Science SARU'", "detalle": "otro dato que lo completa, máx 48 caracteres, o null"}],
               "cuando": "CUÁNDO pasa lo que anuncia la noticia, corto y en español: '1 de julio 2026', 'enero 2027', 'otoño 2026', 'ya disponible', '20 de noviembre'. SOLO si la fecha aparece en el material de referencia. Si no aparece, null. NO la deduzcas, NO la estimes, NO uses tu conocimiento previo para completarla: una fecha equivocada es peor que ninguna.",
               "donde": "DÓNDE se va a poder ver, corto: 'Crunchyroll', 'Netflix', 'cines de Japón', 'Disney+'. Misma regla que cuando: SOLO si está en el material de referencia, si no null.",
               "resumen": "UNA frase COMPLETA de máximo 90 caracteres que se muestra sobre el video, debajo de la fecha. Tiene que entenderse sola, sin haber leído nada más, y cerrar con punto. Contá QUÉ pasó, no repitas el hook. Si no te entra en 90 caracteres, acortá la idea — NO la cortes por la mitad. Ej: 'MAPPA confirmó la cuarta temporada para el invierno de 2027.'",
               "headline": "titular original, atractivo, máx ~80 caracteres. Frase completa, SIN puntos suspensivos.",
               "lede": "una sola frase que amplíe el titular, máx ~110 caracteres. Completa, SIN puntos suspensivos.",
               "key_points": ["3 a 5 ideas cortas, autoconclusivas y bien distintas entre sí, máx ~95 caracteres cada una. Cada una es una frase COMPLETA, sin '...' ni recortes. Van en las slides."],
-              "caption": "el CUERPO de la publicación, más largo y profundo que las slides: 3 a 5 párrafos cortos que DESARROLLEN la noticia (contexto y antecedentes, detalles como estudio, staff, fechas, plataforma o formato si aparecen, y qué significa para los fans). Tiene que APORTAR datos que NO están en key_points ni en el titular — nada de repetir las frases de las slides. Terminá con una pregunta o CTA. Separá los párrafos con un salto de línea (\\n). Sin hashtags. Sin @.",
-              "hashtags": ["6 a 10 hashtags relevantes SIN el símbolo #, en minúscula y sin espacios"]
+              "caption": "la descripción de la publicación, máx 700 caracteres. PRIMERA FRASE: la noticia completa —obra, qué pasó y fecha si está— en máx 120 caracteres; es lo único que se lee sin tocar 'más'. Después 1 o 2 párrafos cortos con datos concretos del material que no estén en la primera frase; si no hay más datos, no lo alargues ni supongas quién participa. ÚLTIMA LÍNEA: una sola pregunta concreta sobre ESTA noticia, que nombre algo de la obra y que un fan pueda contestar (nada de '¿qué opinás?' ni '¿qué esperás ver?'). PROHIBIDO abrir con 'La espera', 'Atención', 'Los fans de', 'Prepárense' o 'Grandes noticias'. PROHIBIDO pedir que etiqueten, compartan, guarden o comenten una palabra. Separá los párrafos con un salto de línea (\\n). Sin hashtags. Sin @.",
+              "hashtags": ["2 o 3 hashtags SIN el símbolo #, en minúscula y sin espacios: la obra y lo más específico de la noticia"]
             }
             """);
         sb.AppendLine();
-        sb.AppendLine("IMPORTANTE: key_points (slides) y caption (cuerpo del post) NO pueden decir lo mismo — el caption suma contexto y detalle.");
+        sb.AppendLine("SOBRE \"datos\": son tarjetas que van apareciendo durante el video y son lo que nosotros le SUMAMOS al tráiler. "
+                    + "De 3 a 6, cada una con información distinta, de la más importante a la menos. No describas lo que se ve en el video "
+                    + "ni repitas el hook. Buscá en TODO el material: premisa de la historia, obra original y su autor si está en alfabeto latino, "
+                    + "canción y artista, estudio, día de emisión, plataformas. SOLO datos que estén ahí: con 2 buenos alcanza. "
+                    + "PROHIBIDO el relleno: nada de 'anunciado oficialmente', 'el estudio continúa a cargo', 'gran expectativa' ni frases "
+                    + "que servirían para cualquier anime. Si el detalle no agrega un dato nuevo, null.");
         sb.AppendLine();
         // "cuando"/"donde" se renderizan como una línea propia sobre el video
         // ("1 DE JULIO 2026 • CRUNCHYROLL"), así que un dato equivocado queda
@@ -139,6 +189,8 @@ public class NewsRewriteService(
         if (string.IsNullOrWhiteSpace(headline) || string.IsNullOrWhiteSpace(caption))
             return null;
 
+        var material = $"{item.Title}\n{item.Summary}";
+
         var keyPoints = (dto.KeyPoints ?? [])
             .Select(Clean)
             .Where(p => !string.IsNullOrWhiteSpace(p) && p!.Length >= 15)
@@ -155,16 +207,23 @@ public class NewsRewriteService(
             .ToList();
 
         return new NewsContent(headline!, Clean(dto.Lede), keyPoints, caption!, hashtags,
-            FromAi: true, Hook: Clean(dto.Hook),
+            FromAi: true,
+            // Un gancho con un número o un mes que no está en el material se
+            // descarta: lo reemplaza el titular (ver HookTextFor).
+            Hook: Clean(dto.Hook) is { } hook && NewsFacts.IsGrounded(hook, material) ? hook : null,
             // Se capan cortos: son una línea sobre el video, no una frase. Un
             // modelo que devuelve "a partir del 1 de julio de 2026 en exclusiva
             // por Crunchyroll" en `cuando` se descarta en vez de romper el layout.
-            Cuando: ShortMeta(dto.Cuando, 24), Donde: ShortMeta(dto.Donde, 22),
+            Cuando: ShortMeta(dto.Cuando, 24) is { } cuando && NewsFacts.IsGrounded(cuando, material) ? cuando : null,
+            Donde: ShortMeta(dto.Donde, 22),
             // 90 es el presupuesto real del renderer: más que eso no entra en 2
             // líneas sobre el video. Si el modelo se pasa se descarta entero —
             // recortarlo acá nos devolvería el mismo texto cortado que este
             // campo vino a evitar.
-            Resumen: ShortMeta(dto.Resumen, 90));
+            Resumen: ShortMeta(dto.Resumen, 90),
+            Tipo: NewsFacts.TypeOrDefault(dto.Tipo),
+            Datos: NewsFacts.Clean(
+                dto.Datos?.Select(d => new NewsFact(d.Etiqueta ?? "", d.Dato ?? "", d.Detalle)), material));
     }
 
     // ── Heuristic fallback (clean, but not a true rewrite) ───────────────────────
@@ -296,7 +355,14 @@ public class NewsRewriteService(
 
     private static string Truncate(string s, int max) => s.Length <= max ? s : s[..max] + "…";
 
+    private sealed record FactDto(
+        [property: JsonPropertyName("etiqueta")] string? Etiqueta,
+        [property: JsonPropertyName("dato")]     string? Dato,
+        [property: JsonPropertyName("detalle")]  string? Detalle);
+
     private sealed record RewriteDto(
+        [property: JsonPropertyName("tipo")]       string? Tipo,
+        [property: JsonPropertyName("datos")]      List<FactDto>? Datos,
         [property: JsonPropertyName("hook")]       string? Hook,
         [property: JsonPropertyName("cuando")]     string? Cuando,
         [property: JsonPropertyName("donde")]      string? Donde,

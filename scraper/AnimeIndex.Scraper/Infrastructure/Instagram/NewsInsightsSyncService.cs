@@ -115,6 +115,8 @@ public class NewsInsightsSyncService(
         return updated;
     }
 
+    private static readonly DateTime FormatsStart = new(2026, 12, 24, 0, 0, 0, DateTimeKind.Utc);
+
     /// <summary>
     /// Resumen de lo medido, para que la corrida deje algo legible en los logs
     /// en vez de solo un contador. La mediana y no el promedio a propósito: la
@@ -126,7 +128,7 @@ public class NewsInsightsSyncService(
         var since = DateTime.UtcNow.AddDays(-days);
         var rows = await db.AnimeNewsItems
             .Where(n => n.IgReelViews != null && n.IgPostedAt >= since)
-            .Select(n => new { Views = n.IgReelViews!.Value, n.IgReelAvgWatchSeconds, n.IgReelDurationSeconds })
+            .Select(n => new { n.Id, n.IgPostedAt, Views = n.IgReelViews!.Value, n.IgReelAvgWatchSeconds, n.IgReelDurationSeconds })
             .ToListAsync(ct);
 
         if (rows.Count == 0) return "sin reels medidos todavía";
@@ -147,7 +149,20 @@ public class NewsInsightsSyncService(
             : $"{Median(withDuration) * 100:F0} % (n={withDuration.Count})";
 
         return $"{rows.Count} reels · views mediana {Median(views):F0} · total {total:F0} · "
-             + $"retención mediana {retention}";
+             + $"retención mediana {retention}{Compare()}";
+
+        // Los dos diseños, desde que se alternan. Se agrupa por el sorteo y no por
+        // lo que salió: así una noticia sin datos no sesga la comparación.
+        string Compare()
+        {
+            var parts = rows.Where(r => r.IgPostedAt >= FormatsStart)
+                .GroupBy(r => ReelFormat.For(r.Id, ReelFormat.Alternate))
+                .OrderBy(g => g.Key)
+                .Select(g => $"{g.Key}: n={g.Count()}, views {Median(g.Select(r => (double)r.Views).OrderBy(v => v).ToList()):F0}, "
+                           + $"mirado {Median(g.Select(r => r.IgReelAvgWatchSeconds ?? 0).OrderBy(v => v).ToList()):F1} s")
+                .ToList();
+            return parts.Count == 0 ? "" : $" · {string.Join(" · ", parts)}";
+        }
     }
 
     private static double Median(IReadOnlyList<double> sorted) =>

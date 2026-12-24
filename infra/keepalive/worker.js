@@ -18,7 +18,17 @@
 
 // Tiene que ser IDÉNTICO al cron de wrangler.jsonc: Cloudflare manda en
 // `event.cron` la expresión que disparó, y así se distingue del keep-alive.
-const NEWS_CRON = "0 15,17,19,23 * * *";
+const NEWS_CRON = "0 1,3,11,13,15,17,19,21,23 * * *";
+
+// Horarios fijos (12, 14, 16 y 20 h de Argentina): publican siempre que haya una
+// noticia con video. En los demás la corrida es "express": publica solo si un
+// canal oficial japonés acaba de subir un anuncio fuerte. Los mismos 4 que el
+// cron de respaldo de news-cron.yml.
+const NEWS_SLOTS_UTC = [15, 17, 19, 23];
+
+export function newsFormat(scheduledTime) {
+  return NEWS_SLOTS_UTC.includes(new Date(scheduledTime).getUTCHours()) ? "reel" : "express";
+}
 
 const NEWS_DISPATCH_URL =
   "https://api.github.com/repos/PasmanStudio/SheicobAnime/actions/workflows/news-cron.yml/dispatches";
@@ -109,7 +119,7 @@ async function run(env) {
  * NO se reintenta: GitHub pudo haber aceptado el pedido y saldrían dos
  * publicaciones.
  */
-async function dispatchNews(env) {
+async function dispatchNews(env, format) {
   if (!env.GITHUB_DISPATCH_TOKEN) {
     console.warn(JSON.stringify({ event: "news_dispatch_skipped", reason: "sin GITHUB_DISPATCH_TOKEN" }));
     return false;
@@ -128,12 +138,12 @@ async function dispatchNews(env) {
           "User-Agent": "SheicobAnime-NewsTrigger/1.0",
           "X-GitHub-Api-Version": "2022-11-28",
         },
-        body: JSON.stringify({ ref: "main", inputs: { format: "reel", origin: "cloudflare" } }),
+        body: JSON.stringify({ ref: "main", inputs: { format, origin: "cloudflare" } }),
         signal: AbortSignal.timeout(15_000),
       });
       status = res.status;
       if (res.ok) {
-        console.log(JSON.stringify({ event: "news_dispatch", status, attempt }));
+        console.log(JSON.stringify({ event: "news_dispatch", format, status, attempt }));
         return true;
       }
       if (status !== 503 && status !== 429) break;
@@ -150,7 +160,7 @@ async function dispatchNews(env) {
 
 export default {
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(event.cron === NEWS_CRON ? dispatchNews(env) : run(env));
+    ctx.waitUntil(event.cron === NEWS_CRON ? dispatchNews(env, newsFormat(event.scheduledTime)) : run(env));
   },
 
   // Invocación manual, para probar sin esperar al cron.

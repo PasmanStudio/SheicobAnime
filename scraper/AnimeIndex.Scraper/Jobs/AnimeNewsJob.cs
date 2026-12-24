@@ -14,6 +14,7 @@ namespace AnimeIndex.Scraper.Jobs;
 /// </summary>
 public class AnimeNewsJob(
     AnimeNewsFeedService feedService,
+    OfficialChannelFeedService officialChannels,
     AnimeNewsPublisherService publisher,
     MetaGraphApiClient api,
     AnimeNewsSettings settings,
@@ -50,12 +51,20 @@ public class AnimeNewsJob(
         var newItems = await feedService.FetchAndUpsertAsync(ct);
         logger.LogInformation("AnimeNewsJob: {Count} new items fetched from feeds", newItems.Count);
 
+        // Los tráilers salen primero en los canales oficiales japoneses. Una
+        // corrida de carrusel no los usa: la noticia es el video.
+        if (!settings.IsPostRun) await officialChannels.FetchAndInsertAsync(ct);
+
         // Step 2: get pending candidates. Se pide un pool más grande que MaxPerRun:
         // cuando el Reel del día está disponible, el publisher elige la noticia
         // MÁS RELEVANTE del pool (IA/heurística) en vez de la más nueva, y el
         // resto queda pendiente para las corridas siguientes. 20 y no 10 desde que
         // las corridas bajaron de 7 a 4 por día: cada una elige entre más notas.
-        var candidates = await feedService.GetPendingItemsAsync(ct, take: Math.Max(settings.MaxPerRun, 20));
+        // 35 desde que se suman los canales oficiales, para que no las tapen.
+        var candidates = await feedService.GetPendingItemsAsync(ct, take: Math.Max(settings.MaxPerRun, 35));
+        // Sin video no hay noticia: un anuncio oficial nunca sale como carrusel.
+        if (settings.IsPostRun)
+            candidates.RemoveAll(c => OfficialChannels.IsOfficialSource(c.SourceKey));
 
         if (candidates.Count == 0)
         {

@@ -8,7 +8,7 @@ interface Remark42EmbedProps {
 }
 
 declare global {
-  // eslint-disable-next-line @typescript-eslint/no-empty-object-type
+   
   interface Window {
     remark_config?: {
       host: string;
@@ -58,7 +58,7 @@ export default function Remark42Embed({ pageId, pageUrl }: Remark42EmbedProps) {
       }
     };
     // pageId used as key to re-render on page change
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+     
   }, [remark42Url, pageId, pageUrl]);
 
   if (!remark42Url) {

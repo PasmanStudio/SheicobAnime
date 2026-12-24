@@ -37,7 +37,47 @@ public class AnimeNewsSettings
     /// </summary>
     public string RunFormat { get; set; } = string.Empty;
 
-    public bool IsReelRun => string.Equals(RunFormat, "reel", StringComparison.OrdinalIgnoreCase);
+    /// <summary>
+    /// "express" = corrida intermedia que publica SOLO un anuncio recién salido de
+    /// un canal oficial. Si no hay ninguno con fandom, no publica nada.
+    /// </summary>
+    public bool IsExpressRun => string.Equals(RunFormat, "express", StringComparison.OrdinalIgnoreCase);
+
+    public bool IsReelRun => IsExpressRun || string.Equals(RunFormat, "reel", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Tope de reels por día de Argentina, sumando fijas y express. 0 = sin tope (corridas a mano).</summary>
+    public int MaxReelsPerDay { get; set; } = 4;
+
+    /// <summary>
+    /// Cuántos reels de canal oficial puede haber en el día para que una express
+    /// todavía publique. Reserva lugar para los horarios que mejor midieron (12-16 h).
+    /// </summary>
+    public int MaxExpressPerDay { get; set; } = 2;
+
+    /// <summary>Una express no publica si hubo otro reel hace menos de esto.</summary>
+    public int ExpressMinGapMinutes { get; set; } = 90;
+
+    /// <summary>Antigüedad máxima del video para una express. Cubre la madrugada, sin corridas de 0 a 8 h.</summary>
+    public int ExpressMaxAgeHours { get; set; } = 12;
+
+    /// <summary>
+    /// Canales oficiales japoneses que se leen además de los medios en español.
+    /// Afuera a propósito: Avex (casi todo conciertos) y Kyoto Animation (sin
+    /// pestaña de videos).
+    /// </summary>
+    public List<OfficialChannelConfig> OfficialChannels { get; set; } =
+    [
+        new() { Key = "aniplex",  ChannelId = "UC14QT5j2nQI8lKBCGtrrBQA" },
+        new() { Key = "toho",     ChannelId = "UC14Yc2Qv92DMuyNRlHvpo2Q" },
+        new() { Key = "mappa",    ChannelId = "UCjfAEJZdfbIjVHdo5yODfyQ" },
+        new() { Key = "tms",      ChannelId = "UCkVvAm5jb62IMIJQj4wPVGA" },
+        new() { Key = "jump",     ChannelId = "UC47AYUs8AVU1QsT5LhpXjaw" },
+        new() { Key = "kadokawa", ChannelId = "UCY5fcqgSrQItPAX_Z5Frmwg" },
+        new() { Key = "bandai",   ChannelId = "UCQ5URCSs1f5Cz9rh-cDGxNQ" },
+        new() { Key = "pony",     ChannelId = "UCb-ekPowbBlQhyt7ZXPiu5Q" },
+        new() { Key = "toei",     ChannelId = "UCLhgIX2L5ZCaWdlaxR_oTAg" },
+    ];
+
     public bool IsPostRun => string.Equals(RunFormat, "post", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
@@ -79,6 +119,14 @@ public class AnimeNewsSettings
     ];
 
     public bool IsEnabled => Feeds.Count > 0;
+}
+
+public class OfficialChannelConfig
+{
+    /// <summary>Identificador corto; en la DB queda como "yt-&lt;key&gt;".</summary>
+    public string Key { get; set; } = null!;
+    /// <summary>Id del canal de YouTube (UC…).</summary>
+    public string ChannelId { get; set; } = null!;
 }
 
 public class NewsFeedConfig
