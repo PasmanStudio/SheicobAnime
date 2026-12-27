@@ -39,6 +39,7 @@ public class ScheduledReelTests
     [InlineData("../secreto.mp4", "texto", "nombre de archivo")]
     [InlineData("2027-01-05-a.mp4", "", "texto")]
     [InlineData("2027-01-05-a.mp4", "#a #b #c #d #e #f", "hashtags")]
+    [InlineData("2027-01-05-a.mp4", "hola @alguien", "menciones")]
     public void Load_RejectsWhatInstagramOrTheWorkflowWouldNotAccept(string file, string text, string reason)
     {
         var json = $$"""[{"fecha":"2027-01-05","archivo":"{{file}}","sha256":"{{Reel.Sha256}}","texto":"{{text}}"}]""";
@@ -57,70 +58,99 @@ public class ScheduledReelTests
     // ── Publicación ─────────────────────────────────────────
 
     [Fact]
-    public async Task Publish_UploadsAndPublishesTheApprovedVideo()
+    public async Task Run_UploadsAndPublishesTheApprovedVideo()
     {
-        var meta = new MetaStub("""{"data":[{"caption":"Otra cosa","timestamp":"2027-01-05T10:00:00+0000"}]}""");
-        var uploads = 0;
+        var meta = new MetaStub(Post("Otra cosa"));
+        string? name = null;
 
-        var id = await Service(meta).PublishAsync(Reel, Video, Now, (_, _, _) => { uploads++; return Task.FromResult("https://x/v.mp4"); });
+        var outcome = await Service(meta).RunAsync(Reel, Video, Now, false, (_, n, _) => { name = n; return Uploaded; });
 
-        Assert.Equal("publicado", id);
-        Assert.Equal(1, uploads);
+        Assert.Equal("publicado → publicado", outcome);
         Assert.Equal(1, meta.Published);
         Assert.Contains("13+a%C3%B1os", meta.ContainerForm);
+        Assert.DoesNotContain("prueba", name);
     }
 
-    [Fact]
-    public async Task Publish_WhenAlreadyOnTheAccount_DoesNothing_EvenWithoutTheFile()
+    [Theory]
+    [InlineData("Hoy cumple 13 años.\r\n\r\n¿Te acordás? ")]
+    [InlineData("Hoy cumple 13 años.\n¿Te acordás?")]
+    [InlineData("Hoy cumple\u00a013 an\u0303os. \n\n¿Te acorda\u0301s?")]
+    public async Task Run_WhenAlreadyOnTheAccount_DoesNothing_HoweverMetaSpacesIt(string caption)
     {
-        // Meta puede devolver los saltos de línea de otra forma.
-        var meta = new MetaStub("""{"data":[{"caption":"Hoy cumple 13 años.\r\n\r\n¿Te acordás? ","timestamp":"2027-01-05T15:10:00+0000","permalink":"p"}]}""");
+        var meta = new MetaStub(Post(caption));
 
-        Assert.Null(await Service(meta).PublishAsync(Reel, null, Now, NoUpload));
+        Assert.Equal("ya estaba publicado", await Service(meta).RunAsync(Reel, null, Now, false, NoUpload));
         Assert.Equal(0, meta.Published);
     }
 
     [Fact]
-    public async Task Publish_SameTextFromAnotherYear_DoesNotCount()
+    public async Task Run_SameTextFromAnotherYear_DoesNotCount()
     {
-        var meta = new MetaStub("""{"data":[{"caption":"Hoy cumple 13 años.\n\n¿Te acordás?","timestamp":"2026-01-05T15:10:00+0000"}]}""");
+        var meta = new MetaStub(Post("Hoy cumple 13 años.\n\n¿Te acordás?", "2026-01-05T15:10:00+0000"));
 
-        Assert.Equal("publicado", await Service(meta).PublishAsync(Reel, Video, Now, (_, _, _) => Task.FromResult("https://x/v.mp4")));
+        await Service(meta).RunAsync(Reel, Video, Now, false, (_, _, _) => Uploaded);
+
+        Assert.Equal(1, meta.Published);
     }
 
-    [Fact]
-    public async Task Publish_IfTheAccountCannotBeRead_DoesNotPublish()
+    [Theory]
+    [InlineData("""{"error":{"code":2}}""", HttpStatusCode.InternalServerError)]
+    [InlineData("""{"data":[]}""", HttpStatusCode.OK)]
+    [InlineData("""{}""", HttpStatusCode.OK)]
+    [InlineData("""{"data":[{"caption":"x"}]}""", HttpStatusCode.OK)]
+    public async Task Run_IfTheAccountCannotBeRead_DoesNotPublish(string body, HttpStatusCode status)
     {
-        var meta = new MetaStub("""{"error":{"code":2}}""", HttpStatusCode.InternalServerError);
+        var meta = new MetaStub(body, status);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => Service(meta).PublishAsync(Reel, Video, Now, NoUpload));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Service(meta).RunAsync(Reel, Video, Now, false, NoUpload));
         Assert.Equal(0, meta.Published);
     }
 
     [Theory]
     [InlineData(true, "no es el video aprobado")]
     [InlineData(false, "Falta el video")]
-    public async Task Publish_WrongOrMissingVideo_IsRefusedBeforeUploading(bool hasFile, string reason)
+    public async Task Run_WrongOrMissingVideo_IsRefusedBeforeUploading_AlsoInRehearsal(bool hasFile, string reason)
     {
-        var meta = new MetaStub("""{"data":[]}""");
+        foreach (var rehearsal in new[] { true, false })
+        {
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                Service(new MetaStub(Post("x"))).RunAsync(Reel, hasFile ? [9, 9] : null, Now, rehearsal, NoUpload));
+            Assert.Contains(reason, ex.Message);
+        }
+    }
 
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => Service(meta).PublishAsync(Reel, hasFile ? [9, 9] : null, Now, NoUpload));
+    [Theory]
+    [InlineData("PUBLISHED", true)]
+    [InlineData("FINISHED", false)]
+    public async Task Run_WhenThePublishResponseIsLost_AsksWhetherItWentOut(string status, bool counts)
+    {
+        var meta = new MetaStub(Post("x")) { PublishFails = true, StatusAfterPublish = status };
+        var run = () => Service(meta).RunAsync(Reel, Video, Now, false, (_, _, _) => Uploaded);
 
-        Assert.Contains(reason, ex.Message);
+        if (counts) Assert.Contains("publicado", await run());
+        else await Assert.ThrowsAsync<InvalidOperationException>(run);
+        Assert.Equal(1, meta.Published);
+    }
+
+    [Theory]
+    [InlineData("""{"copyright_check_status":{"status":"completed","matches_found":true}}""", "ENCONTRÓ")]
+    [InlineData("""{"copyright_check_status":{"status":"completed","matches_found":false}}""", "sin coincidencias")]
+    [InlineData("""{"id":"contenedor"}""", "no contestó")]
+    public async Task Rehearsal_ReportsCopyright_UsesTheRealText_AndNeverPublishes(string copyright, string expected)
+    {
+        var meta = new MetaStub(Post("x")) { Copyright = copyright };
+
+        var outcome = await Service(meta).RunAsync(Reel, Video, Now, true, (_, _, _) => Uploaded);
+
+        Assert.Contains(expected, outcome);
+        Assert.Contains("13+a%C3%B1os", meta.ContainerForm);
         Assert.Equal(0, meta.Published);
     }
 
-    [Fact]
-    public async Task Rehearse_CreatesTheContainer_ButNeverPublishes()
-    {
-        var meta = new MetaStub("""{"data":[]}""");
+    private static Task<string> Uploaded => Task.FromResult("https://x/v.mp4");
 
-        await Service(meta).RehearseAsync(Video, (_, _, _) => Task.FromResult("https://x/v.mp4"));
-
-        Assert.NotEqual("", meta.ContainerForm);
-        Assert.Equal(0, meta.Published);
-    }
+    private static string Post(string caption, string at = "2027-01-05T15:10:00+0000") =>
+        $$"""{"data":[{"caption":{{System.Text.Json.JsonSerializer.Serialize(caption)}},"timestamp":"{{at}}","permalink":"p"}]}""";
 
     private static Task<string> NoUpload(byte[] _, string __, CancellationToken ___) =>
         throw new Xunit.Sdk.XunitException("No tenía que subir nada");
@@ -128,12 +158,15 @@ public class ScheduledReelTests
     private static ScheduledReelService Service(HttpMessageHandler handler) => new(new MetaGraphApiClient(
         new SingleClientFactory(new HttpClient(handler)),
         new InstagramSettings { AccessToken = "t", IgUserId = "1" },
-        NullLogger<MetaGraphApiClient>.Instance));
+        NullLogger<MetaGraphApiClient>.Instance) { PollInterval = TimeSpan.Zero });
 
     private sealed class MetaStub(string published, HttpStatusCode status = HttpStatusCode.OK) : HttpMessageHandler
     {
         public int Published { get; private set; }
         public string ContainerForm { get; private set; } = "";
+        public bool PublishFails { get; init; }
+        public string StatusAfterPublish { get; init; } = "PUBLISHED";
+        public string Copyright { get; init; } = "{}";
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
@@ -147,9 +180,11 @@ public class ScheduledReelTests
             if (path.EndsWith("/media_publish"))
             {
                 Published++;
-                return Json("""{"id":"publicado"}""");
+                return PublishFails ? Json("{}", HttpStatusCode.BadGateway) : Json("""{"id":"publicado"}""");
             }
-            return Json("""{"status_code":"FINISHED"}""");
+            return request.RequestUri.Query.Contains("copyright")
+                ? Json(Copyright)
+                : Json($$"""{"status_code":"{{(Published > 0 ? StatusAfterPublish : "FINISHED")}}"}""");
         }
 
         private static HttpResponseMessage Json(string body, HttpStatusCode status = HttpStatusCode.OK) =>

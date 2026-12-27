@@ -3,9 +3,9 @@ name: Instagram — Reels programados
 # Publica los reels hechos a mano ("Un día como hoy") en su fecha. El calendario,
 # con el texto de cada uno, está en instagram/programados.json.
 #
-# Los videos NO están en el repo ni se suben como artifact: es público. Esperan en
-# un release en borrador (`reels-programados`), que solo ve quien tiene permiso de
-# escritura, y cada uno se borra de ahí apenas se publica.
+# El repo es público, así que los videos esperan CIFRADOS (como el catálogo de
+# YouTube) en el release `reels-programados`, con la clave en REELS_PASSPHRASE, y
+# cada uno se borra de ahí apenas se publica. Cómo sumar uno: instagram/README.md.
 #
 # Para frenar todo: Actions → este workflow → Disable workflow.
 
@@ -61,16 +61,17 @@ jobs:
   publicar:
     name: Publicar
     needs: turno
-    if: needs.turno.outputs.archivo != ''
+    # Desde otra rama solo se ensaya: su calendario podría decir cualquier cosa.
+    if: needs.turno.outputs.archivo != '' && (github.ref == 'refs/heads/main' || inputs.modo == 'ensayo')
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    permissions:
-      contents: write   # sin escritura, GitHub no muestra los releases en borrador
     env:
       ARCHIVO: ${{ needs.turno.outputs.archivo }}
       MODO: ${{ inputs.modo || 'publicar' }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
@@ -91,18 +92,22 @@ jobs:
       - name: Traer el video
         env:
           GH_TOKEN: ${{ github.token }}
+          REELS_PASSPHRASE: ${{ secrets.REELS_PASSPHRASE }}
         run: |
           mkdir -p "$RUNNER_TEMP/reels"
-          gh release download reels-programados --repo "$GITHUB_REPOSITORY" --pattern "$ARCHIVO" --dir "$RUNNER_TEMP/reels" \
-            || echo "::warning::$ARCHIVO no está en el borrador reels-programados"
+          if gh release download reels-programados --repo "$GITHUB_REPOSITORY" --pattern "$ARCHIVO.gpg" --dir "$RUNNER_TEMP"; then
+            gpg --batch --quiet --pinentry-mode loopback --passphrase-fd 0 \
+              -o "$RUNNER_TEMP/reels/$ARCHIVO" -d "$RUNNER_TEMP/$ARCHIVO.gpg" <<< "$REELS_PASSPHRASE"
+          else
+            echo "::warning::$ARCHIVO.gpg no está en el release reels-programados"
+          fi
 
+      # Rutas absolutas: `dotnet run --project` corre desde la carpeta del proyecto,
+      # no desde la raíz, y con una relativa no encuentra el calendario.
       - name: Publicar
         run: |
-          if [ "$MODO" = "ensayo" ]; then
-            set -- --ensayo "$RUNNER_TEMP/reels/$ARCHIVO"
-          else
-            set -- instagram/programados.json "$RUNNER_TEMP/reels"
-          fi
+          set -- "$GITHUB_WORKSPACE/instagram/programados.json" "$RUNNER_TEMP/reels" "$ARCHIVO"
+          if [ "$MODO" = "ensayo" ]; then set -- "$@" --ensayo; fi
           dotnet run --project scraper/AnimeIndex.Scraper --no-build -c Release -- --reel-programado "$@"
         env:
           Instagram__AccessToken: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
@@ -111,10 +116,24 @@ jobs:
           Instagram__CloudinaryApiKey: ${{ secrets.CLOUDINARY_API_KEY }}
           Instagram__CloudinaryApiSecret: ${{ secrets.CLOUDINARY_API_SECRET }}
 
-      - name: Borrar el video del borrador
-        if: ${{ env.MODO == 'publicar' }}
-        env:
+  # Aparte porque necesita permiso de escritura: acá no se baja ni compila nada.
+  # Solo corre si `publicar` terminó bien, que quiere decir que ESE video ya salió.
+  borrar:
+    name: Borrar el video publicado
+    needs: [turno, publicar]
+    if: inputs.modo != 'ensayo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ARCHIVO: ${{ needs.turno.outputs.archivo }}
         run: |
-          gh release delete-asset reels-programados "$ARCHIVO" --repo "$GITHUB_REPOSITORY" --yes \
-            || echo "$ARCHIVO ya no estaba en el borrador"
+          if gh release view reels-programados --json assets --jq '.assets[].name' | grep -qxF "$ARCHIVO.gpg"; then
+            gh release delete-asset reels-programados "$ARCHIVO.gpg" --yes
+          else
+            echo "$ARCHIVO.gpg ya no estaba"
+          fi

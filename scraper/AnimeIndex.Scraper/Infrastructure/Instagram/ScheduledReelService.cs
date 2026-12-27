@@ -38,6 +38,10 @@ public partial class ScheduledReelService(MetaGraphApiClient api)
                 throw new FormatException($"{reel.Archivo}: el texto está vacío o pasa los 2.200 caracteres");
             if (reel.Texto.Count(c => c == '#') > 5)
                 throw new FormatException($"{reel.Archivo}: más de 5 hashtags");
+            // Meta puede devolver las menciones cambiadas, y ese texto es la barrera
+            // que evita publicar dos veces.
+            if (reel.Texto.Contains('@'))
+                throw new FormatException($"{reel.Archivo}: el texto no puede tener menciones con @");
         }
 
         return reels.GroupBy(r => r.Fecha).FirstOrDefault(g => g.Count() > 1) is { } repeated
@@ -54,14 +58,17 @@ public partial class ScheduledReelService(MetaGraphApiClient api)
             : reels.FirstOrDefault(r => r.Fecha == DateOnly.FromDateTime(local.DateTime));
     }
 
-    /// <summary>Publica el reel y devuelve su id, o null si ya estaba publicado.</summary>
+    /// <summary>
+    /// Publica el reel, o lo ensaya: el ensayo hace exactamente lo mismo salvo el
+    /// último paso (el contenedor sin publicar vence a las 24 h). Devuelve qué pasó.
+    /// </summary>
     /// <param name="video">Null si el archivo ya no está: solo es válido si el reel ya salió.</param>
     /// <param name="upload">Sube el video a donde Meta lo pueda buscar. Por defecto, Cloudinary.</param>
-    public async Task<string?> PublishAsync(
-        ScheduledReel reel, byte[]? video, DateTimeOffset now,
+    public async Task<string> RunAsync(
+        ScheduledReel reel, byte[]? video, DateTimeOffset now, bool rehearsal,
         Func<byte[], string, CancellationToken, Task<string>>? upload = null, CancellationToken ct = default)
     {
-        if (await api.FindByCaptionAsync(reel.Texto, now.AddDays(-2), ct) is not null) return null;
+        if (await api.FindByCaptionAsync(reel.Texto, now.AddDays(-2), ct) is not null) return "ya estaba publicado";
 
         if (video is null) throw new InvalidOperationException($"Falta el video {reel.Archivo}");
         if (!Convert.ToHexString(SHA256.HashData(video)).Equals(reel.Sha256, StringComparison.OrdinalIgnoreCase))
@@ -69,28 +76,19 @@ public partial class ScheduledReelService(MetaGraphApiClient api)
 
         try
         {
-            var url = await (upload ?? api.UploadVideoAsync)(video, reel.Archivo, ct);
-            return await api.CreateWaitPublishAsync(
-                token => api.CreateReelContainerAsync(url, reel.Texto, ct: token), TimeSpan.FromMinutes(5), ct);
-        }
-        finally
-        {
-            await api.PurgeUploadedAsync(CancellationToken.None);
-        }
-    }
-
-    /// <summary>
-    /// Recorre todo el camino menos el último paso: sube el video, crea el
-    /// contenedor y espera a que Meta lo acepte. Sin publicar, vence a las 24 h.
-    /// </summary>
-    public async Task RehearseAsync(
-        byte[] video, Func<byte[], string, CancellationToken, Task<string>>? upload = null, CancellationToken ct = default)
-    {
-        try
-        {
-            var url = await (upload ?? api.UploadVideoAsync)(video, "ensayo-reel-programado.mp4", ct);
-            var container = await api.CreateReelContainerAsync(url, "Ensayo, no publicar", ct: ct);
+            // Nombre imposible de adivinar: mientras Meta lo baja, el video es público.
+            var url = await (upload ?? api.UploadVideoAsync)(video, $"{Guid.NewGuid():N}.mp4", ct);
+            var container = await api.CreateReelContainerAsync(url, reel.Texto, ct: ct);
             await api.WaitForContainerReadyAsync(container, ct, TimeSpan.FromMinutes(5));
+
+            if (!rehearsal) return $"publicado → {await api.PublishOnceAsync(container, ct)}";
+
+            return "ensayo OK, no se publicó · derechos de autor: " + await api.HasCopyrightMatchesAsync(container, ct) switch
+            {
+                true => "Meta ENCONTRÓ coincidencias",
+                false => "sin coincidencias",
+                null => "Meta no contestó",
+            };
         }
         finally
         {

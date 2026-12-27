@@ -1175,19 +1175,19 @@ if (args.Contains("--insights"))
     return;
 }
 
-// ── Publicar el reel programado para hoy (sin DB/Hangfire) ───────────────────
-// Usage: dotnet run --project scraper/AnimeIndex.Scraper -- --reel-programado instagram/programados.json <carpeta>
-//        dotnet run --project scraper/AnimeIndex.Scraper -- --reel-programado --ensayo <video.mp4>
+// ── Publicar un reel programado (sin DB/Hangfire) ────────────────────────────
+// Usage: dotnet run --project scraper/AnimeIndex.Scraper -- --reel-programado <programados.json> <carpeta> <archivo.mp4> [--ensayo]
 //
-// Publica el reel de la fecha de hoy (hora de Argentina) si está en <carpeta> y no
-// salió todavía. El ensayo llega hasta que Meta acepta el video, y no publica.
+// Publica <archivo> solo si es el que toca hoy (hora de Argentina) y no salió
+// todavía. Con --ensayo hace todo menos publicar, sea cual sea la fecha.
+// Rutas absolutas: `dotnet run --project` corre desde la carpeta del proyecto.
 if (args.Contains("--reel-programado"))
 {
     var reelArgs = args.SkipWhile(a => a != "--reel-programado").Skip(1).ToList();
     var rehearsal = reelArgs.Remove("--ensayo");
-    if (reelArgs.Count < (rehearsal ? 1 : 2))
+    if (reelArgs.Count != 3)
     {
-        Console.Error.WriteLine("Uso: --reel-programado <programados.json> <carpeta>  |  --reel-programado --ensayo <video.mp4>");
+        Console.Error.WriteLine("Uso: --reel-programado <programados.json> <carpeta> <archivo.mp4> [--ensayo]");
         Environment.ExitCode = 1;
         return;
     }
@@ -1202,32 +1202,24 @@ if (args.Contains("--reel-programado"))
         .AddSingleton<MetaGraphApiClient>()
         .AddSingleton<ScheduledReelService>()
         .BuildServiceProvider();
-    var reelSvc = reelSp.GetRequiredService<ScheduledReelService>();
 
     try
     {
-        if (rehearsal)
-        {
-            await reelSvc.RehearseAsync(await File.ReadAllBytesAsync(reelArgs[0]));
-            Console.WriteLine("Ensayo OK: Meta aceptó el video. No se publicó nada.");
-            return;
-        }
-
         var reelNow = DateTimeOffset.UtcNow;
-        var due = ScheduledReelService.DueAt(ScheduledReelService.Load(await File.ReadAllTextAsync(reelArgs[0])), reelNow);
-        if (due is null)
-        {
-            Console.WriteLine("No hay reel programado para ahora");
-            return;
-        }
+        var calendar = ScheduledReelService.Load(await File.ReadAllTextAsync(reelArgs[0]));
+        var reel = rehearsal
+            ? calendar.FirstOrDefault(r => r.Archivo == reelArgs[2])
+            : ScheduledReelService.DueAt(calendar, reelNow);
+        // Quien llama borra el video si esto termina bien: tiene que ser ese y no otro.
+        if (reel is null || reel.Archivo != reelArgs[2])
+            throw new InvalidOperationException($"{reelArgs[2]} no es el reel que toca ahora");
 
-        var reelPath = Path.Combine(reelArgs[1], due.Archivo);
-        var reelId = await reelSvc.PublishAsync(due,
-            File.Exists(reelPath) ? await File.ReadAllBytesAsync(reelPath) : null, reelNow);
-        Console.WriteLine(reelId is null ? $"{due.Archivo} ya estaba publicado" : $"Publicado {due.Archivo} → {reelId}");
+        var reelPath = Path.Combine(reelArgs[1], reel.Archivo);
+        var reelVideo = File.Exists(reelPath) ? await File.ReadAllBytesAsync(reelPath) : null;
+        var outcome = await reelSp.GetRequiredService<ScheduledReelService>().RunAsync(reel, reelVideo, reelNow, rehearsal);
+        Console.WriteLine($"{reel.Archivo}: {outcome}");
     }
-    catch (Exception ex) when (ex is InvalidOperationException or FormatException or System.Text.Json.JsonException
-        or HttpRequestException or TimeoutException or TaskCanceledException or ContainerProcessingException)
+    catch (Exception ex)
     {
         Console.Error.WriteLine($"No se publicó: {ex.Message}");
         Environment.ExitCode = 1;

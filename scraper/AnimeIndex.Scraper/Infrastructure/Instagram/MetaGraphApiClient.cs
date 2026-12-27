@@ -20,6 +20,9 @@ public class MetaGraphApiClient(
 {
     private HttpClient Http => httpClientFactory.CreateClient("instagram-graph");
 
+    /// <summary>Pausa entre consultas a un contenedor. Los tests la ponen en cero.</summary>
+    public TimeSpan PollInterval { get; init; } = TimeSpan.FromSeconds(5);
+
     // Instagram Graph API for Business uses graph.facebook.com, NOT graph.instagram.com
     // (graph.instagram.com is the deprecated Basic Display API that uses a different token type)
     private string BaseUrl => $"https://graph.facebook.com/{settings.ApiVersion}";
@@ -72,11 +75,11 @@ public class MetaGraphApiClient(
             {
                 var result = await Cloudinary.DestroyAsync(new DeletionParams(publicId) { ResourceType = type });
                 if (string.Equals(result.Result, "ok", StringComparison.OrdinalIgnoreCase)) borrados++;
-                else logger.LogDebug("Cloudinary destroy {Id}: {Result}", publicId, result.Result);
+                else logger.LogWarning("Cloudinary destroy {Id}: {Result}", publicId, result.Result);
             }
             catch (Exception ex) when (!ct.IsCancellationRequested)
             {
-                logger.LogDebug(ex, "No se pudo borrar {Id} de Cloudinary", publicId);
+                logger.LogWarning(ex, "No se pudo borrar {Id} de Cloudinary", publicId);
             }
         }
 
@@ -434,7 +437,7 @@ public class MetaGraphApiClient(
         var attempts = (int)Math.Ceiling((timeout ?? TimeSpan.FromSeconds(90)).TotalSeconds / 5);
         for (var attempt = 0; attempt < attempts; attempt++)
         {
-            await Task.Delay(TimeSpan.FromSeconds(5), ct);
+            await Task.Delay(PollInterval, ct);
 
             var resp = await Http.GetAsync(url, ct);
             if (!resp.IsSuccessStatusCode) continue;
@@ -561,33 +564,83 @@ public class MetaGraphApiClient(
             System.Globalization.DateTimeStyles.None, out var at) ? at.UtcDateTime : default;
     }
 
-    // ── Lo ya publicado ──────────────────────────────────────────────
+    // ── Reels programados ────────────────────────────────────────────
 
     /// <summary>
-    /// Enlace del posteo que tiene exactamente ese texto entre los últimos 50, o null.
-    /// Si Meta no contesta bien, tira: "no pude mirar" no es lo mismo que "no está".
+    /// Enlace del posteo con ese texto entre los últimos 50, o null si no está.
+    /// Compara solo letras y números, por si Meta devuelve otros espacios o saltos.
+    /// Ante cualquier respuesta rara, tira: "no pude mirar" no es "no está", y
+    /// confundirlos publicaría dos veces.
     /// </summary>
     public async Task<string?> FindByCaptionAsync(string caption, DateTimeOffset since, CancellationToken ct = default)
     {
-        using var request = new HttpRequestMessage(System.Net.Http.HttpMethod.Get,
-            $"{BaseUrl}/{settings.IgUserId}/media?fields=caption,timestamp,permalink&limit=50");
-        request.Headers.Authorization = new("Bearer", settings.AccessToken);
-        using var resp = await Http.SendAsync(request, ct);
-        var body = await resp.Content.ReadAsStringAsync(ct);
-        if (!resp.IsSuccessStatusCode)
-            throw new InvalidOperationException($"No se pudo leer lo publicado ({resp.StatusCode}): {Truncate(body, 300)}");
+        using var doc = await GetAsync($"{settings.IgUserId}/media?fields=caption,timestamp,permalink&limit=50", ct);
+        var items = doc.RootElement.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Array
+            ? data.EnumerateArray().ToList()
+            : [];
+        if (items.Count == 0) throw new InvalidOperationException("Meta no devolvió ningún posteo de la cuenta");
 
-        static string Normalize(string? s) => (s ?? "").ReplaceLineEndings("\n").Trim();
-
-        using var doc = JsonDocument.Parse(body);
-        foreach (var item in doc.RootElement.GetProperty("data").EnumerateArray())
+        var wanted = Letters(caption);
+        foreach (var item in items)
         {
             var at = item.TryGetProperty("timestamp", out var t) ? ParseMetaTimestamp(t.GetString()) : default;
-            if (at >= since.UtcDateTime
-                && item.TryGetProperty("caption", out var c) && Normalize(c.GetString()) == Normalize(caption))
+            if (at == default) throw new InvalidOperationException("Meta devolvió un posteo sin fecha legible");
+            if (at >= since.UtcDateTime && item.TryGetProperty("caption", out var c) && Letters(c.GetString()) == wanted)
                 return item.TryGetProperty("permalink", out var p) ? p.GetString() : "";
         }
         return null;
+
+        static string Letters(string? s) =>
+            string.Concat((s ?? "").Normalize(System.Text.NormalizationForm.FormKC).Where(char.IsLetterOrDigit)).ToLowerInvariant();
+    }
+
+    /// <summary>
+    /// Publica el contenedor. Si la respuesta se pierde, le pregunta a Meta si salió
+    /// igual antes de darlo por fallido.
+    /// </summary>
+    public async Task<string> PublishOnceAsync(string containerId, CancellationToken ct = default)
+    {
+        try
+        {
+            return await PublishContainerAsync(containerId, ct);
+        }
+        catch (Exception ex) when (!ct.IsCancellationRequested)
+        {
+            using var doc = await GetAsync($"{containerId}?fields=status_code", ct);
+            if (!doc.RootElement.TryGetProperty("status_code", out var status) || status.GetString() != "PUBLISHED") throw;
+            logger.LogWarning("Meta publicó el contenedor {Id} aunque respondió con error: {Error}", containerId, ex.Message);
+            return containerId;
+        }
+    }
+
+    /// <summary>
+    /// Si Meta encontró material con derechos de terceros en el video: true, false o
+    /// null cuando no contesta a tiempo.
+    /// </summary>
+    public async Task<bool?> HasCopyrightMatchesAsync(string containerId, CancellationToken ct = default)
+    {
+        for (var attempt = 0; attempt < 12; attempt++)
+        {
+            if (attempt > 0) await Task.Delay(PollInterval, ct);
+            using var doc = await GetAsync($"{containerId}?fields=copyright_check_status", ct);
+            if (!doc.RootElement.TryGetProperty("copyright_check_status", out var check)
+                || !check.TryGetProperty("status", out var status)) return null;
+            if (status.GetString() == "completed")
+                return check.TryGetProperty("matches_found", out var found) ? found.ValueKind == JsonValueKind.True : null;
+            if (status.GetString() == "error") return null;
+        }
+        return null;
+    }
+
+    private async Task<JsonDocument> GetAsync(string pathAndQuery, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(System.Net.Http.HttpMethod.Get, $"{BaseUrl}/{pathAndQuery}");
+        request.Headers.Authorization = new("Bearer", settings.AccessToken);
+        using var resp = await Http.SendAsync(request, ct);
+        var body = await resp.Content.ReadAsStringAsync(ct);
+        return resp.IsSuccessStatusCode
+            ? JsonDocument.Parse(body)
+            : throw new InvalidOperationException($"Meta respondió {resp.StatusCode}: {Truncate(body, 300)}");
     }
 
     // ── Token management ─────────────────────────────────────────────
