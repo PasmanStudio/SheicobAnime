@@ -22,4 +22,17 @@
 - **Uno solo:** sacar su entrada del calendario.
 - **Cambiar el video:** hay que cambiar también su `sha256`. Con otra huella no se publica.
 
-Los videos nunca van sin cifrar ni dentro del repo: es público.
+## Dónde esperan los videos
+
+En el release `reels-programados`, cifrados, y cada uno se borra al publicarse. Es una excepción a la regla de
+`AGENTS.md` de no guardar video: vale para ediciones propias de promoción, por unos días y siempre cifradas. Nunca
+episodios, nunca sin cifrar y nunca dentro del repo, que es público.
+
+Cualquiera puede bajar el archivo cifrado, así que la clave es la única barrera: tiene que ser larga y al azar.
+
+```bash
+openssl rand -base64 36 | tr -d '\n' > clave.txt
+gh secret set REELS_PASSPHRASE --repo PasmanStudio/SheicobAnime < clave.txt
+gh release create reels-programados --repo PasmanStudio/SheicobAnime --prerelease \
+  --title "Reels programados (cifrados)" --notes "Material propio de Instagram, cifrado."
+```

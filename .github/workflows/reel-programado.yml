@@ -132,7 +132,9 @@ jobs:
           GH_REPO: ${{ github.repository }}
           ARCHIVO: ${{ needs.turno.outputs.archivo }}
         run: |
-          if gh release view reels-programados --json assets --jq '.assets[].name' | grep -qxF "$ARCHIVO.gpg"; then
+          # En su propia línea: dentro del `if`, un error de gh pasaría por "ya no estaba".
+          NOMBRES=$(gh release view reels-programados --json assets --jq '.assets[].name')
+          if grep -qxF "$ARCHIVO.gpg" <<< "$NOMBRES"; then
             gh release delete-asset reels-programados "$ARCHIVO.gpg" --yes
           else
             echo "$ARCHIVO.gpg ya no estaba"

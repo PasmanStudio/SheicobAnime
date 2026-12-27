@@ -606,8 +606,27 @@ public class MetaGraphApiClient(
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            using var doc = await GetAsync($"{containerId}?fields=status_code", ct);
-            if (!doc.RootElement.TryGetProperty("status_code", out var status) || status.GetString() != "PUBLISHED") throw;
+            string? status = null;
+            try
+            {
+                // Varias veces: recién publicado, Meta puede seguir diciendo FINISHED.
+                for (var attempt = 0; attempt < 3 && status != "PUBLISHED"; attempt++)
+                {
+                    await Task.Delay(PollInterval, ct);
+                    using var doc = await GetAsync($"{containerId}?fields=status_code", ct);
+                    status = doc.RootElement.TryGetProperty("status_code", out var s) ? s.GetString() : null;
+                }
+            }
+            catch (Exception) when (!ct.IsCancellationRequested)
+            {
+                status = null;
+            }
+
+            if (status is null)
+                throw new InvalidOperationException(
+                    $"No se sabe si salió, mirar la cuenta antes de subirlo a mano ({ex.Message})", ex);
+            if (status != "PUBLISHED") throw;
+
             logger.LogWarning("Meta publicó el contenedor {Id} aunque respondió con error: {Error}", containerId, ex.Message);
             return containerId;
         }

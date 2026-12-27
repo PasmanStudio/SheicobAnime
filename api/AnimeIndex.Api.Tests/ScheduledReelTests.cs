@@ -132,6 +132,18 @@ public class ScheduledReelTests
         Assert.Equal(1, meta.Published);
     }
 
+    [Fact]
+    public async Task Run_WhenNotEvenTheStatusAnswers_SaysItDoesNotKnow()
+    {
+        var meta = new MetaStub(Post("x")) { PublishFails = true, StatusAfterPublish = null };
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => Service(meta).RunAsync(Reel, Video, Now, false, (_, _, _) => Uploaded));
+
+        Assert.StartsWith("No se sabe si salió", ex.Message);
+        Assert.Equal(1, meta.Published);
+    }
+
     [Theory]
     [InlineData("""{"copyright_check_status":{"status":"completed","matches_found":true}}""", "ENCONTRÓ")]
     [InlineData("""{"copyright_check_status":{"status":"completed","matches_found":false}}""", "sin coincidencias")]
@@ -165,7 +177,7 @@ public class ScheduledReelTests
         public int Published { get; private set; }
         public string ContainerForm { get; private set; } = "";
         public bool PublishFails { get; init; }
-        public string StatusAfterPublish { get; init; } = "PUBLISHED";
+        public string? StatusAfterPublish { get; init; } = "PUBLISHED";
         public string Copyright { get; init; } = "{}";
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
@@ -182,6 +194,7 @@ public class ScheduledReelTests
                 Published++;
                 return PublishFails ? Json("{}", HttpStatusCode.BadGateway) : Json("""{"id":"publicado"}""");
             }
+            if (Published > 0 && StatusAfterPublish is null) return Json("caído", HttpStatusCode.InternalServerError);
             return request.RequestUri.Query.Contains("copyright")
                 ? Json(Copyright)
                 : Json($$"""{"status_code":"{{(Published > 0 ? StatusAfterPublish : "FINISHED")}}"}""");

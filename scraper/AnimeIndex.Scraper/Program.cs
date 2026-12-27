@@ -1217,11 +1217,12 @@ if (args.Contains("--reel-programado"))
         var reelPath = Path.Combine(reelArgs[1], reel.Archivo);
         var reelVideo = File.Exists(reelPath) ? await File.ReadAllBytesAsync(reelPath) : null;
         var outcome = await reelSp.GetRequiredService<ScheduledReelService>().RunAsync(reel, reelVideo, reelNow, rehearsal);
-        Console.WriteLine($"{reel.Archivo}: {outcome}");
+        // Un aviso amarillo en la corrida: en el log solo, nadie lo vería.
+        Console.WriteLine($"{(outcome.Contains("ENCONTRÓ") ? "::warning::" : "")}{reel.Archivo}: {outcome}");
     }
     catch (Exception ex)
     {
-        Console.Error.WriteLine($"No se publicó: {ex.Message}");
+        Console.Error.WriteLine($"Falló: {ex.Message}");
         Environment.ExitCode = 1;
     }
     return;
