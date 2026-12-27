@@ -561,6 +561,35 @@ public class MetaGraphApiClient(
             System.Globalization.DateTimeStyles.None, out var at) ? at.UtcDateTime : default;
     }
 
+    // ── Lo ya publicado ──────────────────────────────────────────────
+
+    /// <summary>
+    /// Enlace del posteo que tiene exactamente ese texto entre los últimos 50, o null.
+    /// Si Meta no contesta bien, tira: "no pude mirar" no es lo mismo que "no está".
+    /// </summary>
+    public async Task<string?> FindByCaptionAsync(string caption, DateTimeOffset since, CancellationToken ct = default)
+    {
+        using var request = new HttpRequestMessage(System.Net.Http.HttpMethod.Get,
+            $"{BaseUrl}/{settings.IgUserId}/media?fields=caption,timestamp,permalink&limit=50");
+        request.Headers.Authorization = new("Bearer", settings.AccessToken);
+        using var resp = await Http.SendAsync(request, ct);
+        var body = await resp.Content.ReadAsStringAsync(ct);
+        if (!resp.IsSuccessStatusCode)
+            throw new InvalidOperationException($"No se pudo leer lo publicado ({resp.StatusCode}): {Truncate(body, 300)}");
+
+        static string Normalize(string? s) => (s ?? "").ReplaceLineEndings("\n").Trim();
+
+        using var doc = JsonDocument.Parse(body);
+        foreach (var item in doc.RootElement.GetProperty("data").EnumerateArray())
+        {
+            var at = item.TryGetProperty("timestamp", out var t) ? ParseMetaTimestamp(t.GetString()) : default;
+            if (at >= since.UtcDateTime
+                && item.TryGetProperty("caption", out var c) && Normalize(c.GetString()) == Normalize(caption))
+                return item.TryGetProperty("permalink", out var p) ? p.GetString() : "";
+        }
+        return null;
+    }
+
     // ── Token management ─────────────────────────────────────────────
 
     /// <summary>

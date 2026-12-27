@@ -1,0 +1,120 @@
+name: Instagram — Reels programados
+
+# Publica los reels hechos a mano ("Un día como hoy") en su fecha. El calendario,
+# con el texto de cada uno, está en instagram/programados.json.
+#
+# Los videos NO están en el repo ni se suben como artifact: es público. Esperan en
+# un release en borrador (`reels-programados`), que solo ve quien tiene permiso de
+# escritura, y cada uno se borra de ahí apenas se publica.
+#
+# Para frenar todo: Actions → este workflow → Disable workflow.
+
+on:
+  # Siete intentos porque el cron de GitHub llega entre 3 y 4 h tarde (dic-2026), y
+  # un aniversario publicado al día siguiente no sirve. Repetir es inofensivo: antes
+  # de las 12 de Argentina no se publica, y lo ya publicado no vuelve a salir.
+  schedule:
+    - cron: '0 10,12,14,16,18,20,22 * * *'
+  workflow_dispatch:
+    inputs:
+      modo:
+        description: 'ensayo = Meta revisa el próximo video y no se publica; publicar = el de hoy, si falta'
+        type: choice
+        options: [ensayo, publicar]
+        default: ensayo
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reels-programados
+  cancel-in-progress: false
+
+jobs:
+  # Casi todos los días no hay nada: esto lo resuelve en segundos, sin compilar.
+  turno:
+    name: ¿Hay un reel para hoy?
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      archivo: ${{ steps.hoy.outputs.archivo }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+      - id: hoy
+        env:
+          MODO: ${{ inputs.modo || 'publicar' }}
+          TZ: America/Argentina/Buenos_Aires
+        run: |
+          HOY=$(date +%F)
+          if [ "$MODO" = "ensayo" ]; then
+            ARCHIVO=$(jq -r --arg hoy "$HOY" '[.[] | select(.fecha >= $hoy)] | sort_by(.fecha) | .[0].archivo // ""' instagram/programados.json)
+          elif [ "$(date +%-H)" -ge 12 ]; then
+            ARCHIVO=$(jq -r --arg hoy "$HOY" '.[] | select(.fecha == $hoy) | .archivo' instagram/programados.json)
+          fi
+          echo "Modo $MODO, $HOY: ${ARCHIVO:-nada para publicar}"
+          echo "archivo=${ARCHIVO:-}" >> "$GITHUB_OUTPUT"
+
+  publicar:
+    name: Publicar
+    needs: turno
+    if: needs.turno.outputs.archivo != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write   # sin escritura, GitHub no muestra los releases en borrador
+    env:
+      ARCHIVO: ${{ needs.turno.outputs.archivo }}
+      MODO: ${{ inputs.modo || 'publicar' }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4
+
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: '9.x'
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-scraper-${{ hashFiles('scraper/**/*.csproj', 'api/AnimeIndex.Api/AnimeIndex.Api.csproj') }}
+          restore-keys: nuget-scraper-
+
+      - name: Build
+        run: dotnet build scraper/AnimeIndex.Scraper/AnimeIndex.Scraper.csproj -c Release
+
+      # Si no está, puede ser que un intento anterior ya lo haya publicado y borrado:
+      # lo decide el comando, que mira la cuenta. Si no salió, falla en rojo.
+      - name: Traer el video
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/reels"
+          gh release download reels-programados --repo "$GITHUB_REPOSITORY" --pattern "$ARCHIVO" --dir "$RUNNER_TEMP/reels" \
+            || echo "::warning::$ARCHIVO no está en el borrador reels-programados"
+
+      - name: Publicar
+        run: |
+          if [ "$MODO" = "ensayo" ]; then
+            set -- --ensayo "$RUNNER_TEMP/reels/$ARCHIVO"
+          else
+            set -- instagram/programados.json "$RUNNER_TEMP/reels"
+          fi
+          dotnet run --project scraper/AnimeIndex.Scraper --no-build -c Release -- --reel-programado "$@"
+        env:
+          Instagram__AccessToken: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+          Instagram__IgUserId: ${{ secrets.INSTAGRAM_IG_USER_ID }}
+          Instagram__CloudinaryCloudName: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+          Instagram__CloudinaryApiKey: ${{ secrets.CLOUDINARY_API_KEY }}
+          Instagram__CloudinaryApiSecret: ${{ secrets.CLOUDINARY_API_SECRET }}
+
+      - name: Borrar el video del borrador
+        if: ${{ env.MODO == 'publicar' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete-asset reels-programados "$ARCHIVO" --repo "$GITHUB_REPOSITORY" --yes \
+            || echo "$ARCHIVO ya no estaba en el borrador"
