@@ -22,4 +22,12 @@ public class TelegramSettings
     public int MaxPostsPerRun { get; set; } = 25;
 
     public bool IsConfigured => !string.IsNullOrWhiteSpace(BotToken);
+
+    /// <summary>
+    /// True solo para un chat personal: Telegram les da un número positivo, y a los
+    /// canales y grupos uno negativo o un @nombre.
+    /// </summary>
+    public static bool IsPrivateChat(string? chatId) =>
+        long.TryParse(chatId, System.Globalization.NumberStyles.None,
+            System.Globalization.CultureInfo.InvariantCulture, out var id) && id > 0;
 }
