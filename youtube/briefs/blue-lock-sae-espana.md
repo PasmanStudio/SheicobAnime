@@ -42,6 +42,12 @@ latino oficial, blogs japoneses que siguen el manga capítulo a capítulo y pren
   y lo que lo pone triste es que le hagan cargar con el fútbol japonés. Su estación favorita es el final del
   verano, porque siente que el mundo entero se queda triste y solo. Su programa de tele es Chibi Maruko-chan,
   porque le recuerda a su casa. Cumple años el diez de octubre.
+- Su jugador favorito, según el libro oficial, es uruguayo: Álvaro Recoba, el Chino. Lo describe como un zurdo
+  creativo que pinta un arcoíris en la cancha. Sae también es zurdo. Es un guiño enorme para Latinoamérica y además
+  una pista: su ídolo no es un goleador, es un creador. Contarlo UNA vez, donde más sorprenda.
+- En España extrañaba su casa: la familia le mandaba alga kombu salada desde Japón, porque allá no se consigue.
+- En ese libro le preguntan por su mayor defecto. Dice que no sabe nada fuera del fútbol, y agrega para el que lee:
+  no vivan así. Guardarlo para la teoría de que lo hizo por Rin.
 - LA PISTA QUE CIERRA, guardarla para "teorías": en ese mismo libro oficial le preguntan qué haría en su último
   día en la Tierra. Contesta que darle el mejor pase del mundo al mejor delantero del mundo. O sea, su sueño nuevo
   no es para uno solo: necesita un delantero.
@@ -61,7 +67,7 @@ latino oficial, blogs japoneses que siguen el manga capítulo a capítulo y pren
 - Capítulo 308: Sae, que despreciaba a la selección japonesa, acepta sumarse al Mundial Sub-20 con una sola
   razón: enfrentar a España.
 - Y dice algo más, que casi nadie comenta: que tiene un sueño que quiere cumplir, aunque tenga que usar a Blue
-  Lock de escalón. No dice cuál es. El mismo que una noche le dijo a su hermano que el sueño se había terminado.
+  Lock de escalón. Ante la prensa, en la primera temporada, había hablado de ganar la Champions. El mismo que una noche le dijo a su hermano que el sueño se había terminado.
 
 - En otro recuerdo de la infancia, que está solo en el manga, Sae le promete a Rin que siempre va a estar de su
   lado. Sirve para la teoría de que lo hizo por él.
@@ -114,9 +120,10 @@ latino oficial, blogs japoneses que siguen el manga capítulo a capítulo y pren
   supera con facilidad, en la primera temporada. La debilita que Luna juega en el primer equipo y Sae estaba en
   la cantera.
 - No fue nadie. Era el mejor de una pecera chica, conoció el mar y cambió de puesto para ser el mejor donde sí
-  podía. La apoya su pasatiempo de analizar datos. No explica la furia con Bunny.
+  podía. La apoyan que él mismo admite que había otros mejores, que su ídolo sea un creador y no un goleador, y su
+  pasatiempo de analizar datos. No explica la furia con Bunny.
 - Lo hizo por Rin: lo lastimó para que dejara de vivir el sueño de otro. La apoyan el momento en que explota y
-  la promesa de estar siempre de su lado. La debilita que en el partido lo trata de sombra.
+  la promesa de estar siempre de su lado, y ese "no vivan así" del libro oficial. La debilita que en el partido lo trata de sombra.
 - LA DEL CANAL: alguien o algo en España le rompió el sueño, y Bunny es el mejor sospechoso. Pero lo que terminó
   de cambiarlo pasó en Japón. Sae volvió con un sueño nuevo donde Rin seguía siendo el delantero, y descubrió que
   su hermano solo quería ser su suplente, que era justo lo que él le había enseñado. Entonces le hizo a Rin lo que España le había hecho a él: apostarle el
