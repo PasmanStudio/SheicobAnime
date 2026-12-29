@@ -40,7 +40,11 @@ latino oficial, blogs japoneses que siguen el manga capítulo a capítulo y pren
   de país al nacer. Es otra escena, no la noche de nieve: no juntarlas.
 - Su ficha oficial: su pasatiempo es analizar datos de jugadores y equipos, en los días libres mira el mar,
   y lo que lo pone triste es que le hagan cargar con el fútbol japonés. Su estación favorita es el final del
-  verano, porque siente que el mundo entero se queda solo. Cumple años el diez de octubre.
+  verano, porque siente que el mundo entero se queda triste y solo. Su programa de tele es Chibi Maruko-chan,
+  porque le recuerda a su casa. Cumple años el diez de octubre.
+- LA PISTA QUE CIERRA, guardarla para "teorías": en ese mismo libro oficial le preguntan qué haría en su último
+  día en la Tierra. Contesta que darle el mejor pase del mundo al mejor delantero del mundo. O sea, su sueño nuevo
+  no es para uno solo: necesita un delantero.
 - Partido de la segunda temporada: Sae juega con la selección juvenil contra Blue Lock, o sea contra Rin.
   Pone como condición elegir a un delantero, Shidou. Rin juega para destruirlo, y al final logra frenarlo.
   Pero antes Sae le dice que va a vivir siempre como su sombra. El gol que decide el partido lo mete otro,
@@ -64,8 +68,9 @@ latino oficial, blogs japoneses que siguen el manga capítulo a capítulo y pren
 
 ## La capa real (que se note que es la vida real, no una pista del autor)
 - Un estudio de la Universidad de Essex, de 2024, siguió durante diez años a casi doscientos chicos de
-  trece a dieciocho años de dos canteras de élite de Madrid. A primera división llegó el cuatro por ciento.
-- En ese grupo, ninguno de los que llegaron a profesionales había nacido en los últimos tres meses del año.
+  trece a dieciocho años de dos canteras de élite de Madrid. Doce llegaron a profesionales. Siete pisaron
+  la primera división. Decir "en un estudio", no "en las canteras".
+- Ninguno de esos doce había nacido en los últimos tres meses del año.
   Sae nació el diez de octubre. Es una casualidad, no un dato de la serie. Contarla así.
 - Takefusa Kubo, japonés, entró a la cantera del Barcelona a los diez años. El club había fichado menores
   contra el reglamento de la FIFA, así que no lo dejaban jugar. Volvió a Japón a los trece, la misma edad a la
@@ -105,8 +110,9 @@ latino oficial, blogs japoneses que siguen el manga capítulo a capítulo y pren
 - Fue Bunny. La apoyan la mirada del 307 y que vuelva a la selección solo para enfrentar a España. Hay fans que
   suman otra pista: Sae llegó a España con los ojos brillantes, justo lo que Bunny dice que no soporta. La
   debilita que la serie nunca los mostró juntos.
-- Fue Leonardo Luna, la estrella de Re Al, que se burla del fútbol japonés y humilla a Rin en la primera
-  temporada. La debilita que Luna juega en el primer equipo y Sae estaba en la cantera.
+- Fue Leonardo Luna, la estrella de Re Al. Conoce a Sae, le dice a Rin que tiene un talento parecido y después lo
+  supera con facilidad, en la primera temporada. La debilita que Luna juega en el primer equipo y Sae estaba en
+  la cantera.
 - No fue nadie. Era el mejor de una pecera chica, conoció el mar y cambió de puesto para ser el mejor donde sí
   podía. La apoya su pasatiempo de analizar datos. No explica la furia con Bunny.
 - Lo hizo por Rin: lo lastimó para que dejara de vivir el sueño de otro. La apoyan el momento en que explota y
@@ -115,11 +121,12 @@ latino oficial, blogs japoneses que siguen el manga capítulo a capítulo y pren
   de cambiarlo pasó en Japón. Sae volvió con un sueño nuevo donde Rin seguía siendo el delantero, y descubrió que
   su hermano solo quería ser su suplente, que era justo lo que él le había enseñado. Entonces le hizo a Rin lo que España le había hecho a él: apostarle el
   sueño a un duelo y rompérselo, para ver si quedaba algo propio. La pista es la regla del duelo: ¿de dónde sacó
-  la idea de que un sueño se puede perder en un solo gol? Avisar que es teoría. Rematar con el capítulo 308: a
-  Sae le rompieron un sueño y consiguió otro. Quizás eso es lo que quería para su hermano.
+  la idea de que un sueño se puede perder en un solo gol? Avisar que es teoría. Rematar con la pista del último
+  día en la Tierra: a Sae le rompieron un sueño y se armó otro, uno que necesita al mejor delantero del mundo. Esa
+  noche, en la nieve, se lo estaba ofreciendo a su hermano.
 
 ## Novedad
-- La temporada 3, la Liga Neo Egoísta, está anunciada y en producción, sin fecha.
+- La temporada 3, Neo Egoist League, está anunciada y en producción, sin fecha.
 - En el manga, si Japón pasa la fase de grupos del Mundial Sub-20, Sae entra al equipo. España juega ese mismo
   torneo. La respuesta puede estar cerca. No dar resultados de partidos.
 
@@ -130,5 +137,5 @@ latino oficial, blogs japoneses que siguen el manga capítulo a capítulo y pren
 ## Dejar afuera
 - Quién queda eliminado, lo que pasa con Nagi y los resultados del Mundial Sub-20 del manga.
 - Filtraciones de capítulos sin publicar.
-- Lo que solo dicen videos de fans: el hat-trick de la novela, las frases del videojuego, el aura numérica y el
-  racismo que habría sufrido.
+- Lo que solo dicen videos de fans: el hat-trick de la novela, las frases del videojuego, el aura numérica, el
+  ego "absoluto", y el racismo, la lesión o el maltrato que habría sufrido.
