@@ -44,8 +44,13 @@ latino oficial, blogs japoneses que siguen el manga capítulo a capítulo y pren
 - Capítulo 307: Sae mira por televisión a un delantero español, Bunny Iglesias, con una furia que nunca le
   vimos. No se explica por qué. Bunny juega en el Barcha, el club inspirado en el Barcelona, y tiene una
   cicatriz en la cara que tampoco tiene explicación.
+- En ese mismo capítulo Isagi viaja a España y conoce a Bunny sin saber quién es. Le habla de fútbol con
+  entusiasmo, y Bunny le contesta, sonriendo, que ver a alguien así de feliz le hace mal. Isagi nota que
+  sonríe como alguien que está solo. Contarlo con esas palabras, sin mencionar la muerte.
 - Capítulo 308: Sae, que despreciaba a la selección japonesa, acepta sumarse al Mundial Sub-20 con una sola
   razón: enfrentar a España.
+- Y dice algo más, que casi nadie comenta: que tiene un sueño que quiere cumplir, aunque tenga que usar a Blue
+  Lock de escalón. No dice cuál. El mismo que una noche le dijo a su hermano que el sueño se había terminado.
 
 ## La capa real (que se note que es la vida real, no una pista del autor)
 - Un estudio de la Universidad de Essex, de 2024, siguió durante diez años a casi doscientos chicos de
@@ -84,7 +89,8 @@ latino oficial, blogs japoneses que siguen el manga capítulo a capítulo y pren
 - ¿Quién le rompió el sueño, Bunny o Luna?
 
 ## Teorías que compiten
-- Fue Bunny. La apoyan la mirada del 307 y que vuelva a la selección solo para enfrentar a España. La
+- Fue Bunny. La apoyan la mirada del 307 y que vuelva a la selección solo para enfrentar a España. Hay fans que
+  suman otra pista: Sae llegó a España con los ojos brillantes, justo lo que Bunny dice que no soporta. La
   debilita que la serie nunca los mostró juntos.
 - Fue Leonardo Luna, la estrella de Re Al, que se burla del fútbol japonés y humilla a Rin en la primera
   temporada. La debilita que Luna juega en el primer equipo y Sae estaba en la cantera.
@@ -96,7 +102,8 @@ latino oficial, blogs japoneses que siguen el manga capítulo a capítulo y pren
   de cambiarlo pasó en Japón. Sae volvió con un sueño nuevo donde Rin seguía siendo el delantero, y descubrió que
   su hermano solo quería ser su suplente. Entonces le hizo a Rin lo que España le había hecho a él: apostarle el
   sueño a un duelo y rompérselo, para ver si quedaba algo propio. La pista es la regla del duelo: ¿de dónde sacó
-  la idea de que un sueño se puede perder en un solo gol? Avisar que es teoría.
+  la idea de que un sueño se puede perder en un solo gol? Avisar que es teoría. Rematar con el capítulo 308: a
+  Sae le rompieron un sueño y consiguió otro. Quizás eso es lo que quería para su hermano.
 
 ## Novedad
 - La temporada 3, la Liga Neo Egoísta, está anunciada y en producción, sin fecha.
@@ -104,7 +111,7 @@ latino oficial, blogs japoneses que siguen el manga capítulo a capítulo y pren
   torneo. La respuesta puede estar cerca. No dar resultados de partidos.
 
 ## Cierre
-- Volver al helado del principio en una frase, y preguntar: ¿Sae es el villano de Rin, o el único que le dijo
+- Volver al helado del principio en una frase (ese hermano también era Sae), y preguntar: ¿Sae es el villano de Rin, o el único que le dijo
   la verdad?
 
 ## Dejar afuera
