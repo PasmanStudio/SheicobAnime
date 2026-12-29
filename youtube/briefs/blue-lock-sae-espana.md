@@ -52,9 +52,10 @@ latino oficial, blogs japoneses que siguen el manga capítulo a capítulo y pren
   día en la Tierra. Contesta que darle el mejor pase del mundo al mejor delantero del mundo. O sea, su sueño nuevo
   no es para uno solo: necesita un delantero.
 - Partido de la segunda temporada: Sae juega con la selección juvenil contra Blue Lock, o sea contra Rin.
-  Pone como condición elegir a un delantero, Shidou. Rin juega para destruirlo, y al final logra frenarlo.
-  Pero antes Sae le dice que va a vivir siempre como su sombra. El gol que decide el partido lo mete otro,
-  Isagi. Y Sae, al terminar, admite que se equivocó: creía que en Japón no iba a nacer un delantero que valiera
+  Pone como condición elegir a un delantero, Shidou. Rin juega para destruirlo. Cerca del final Sae
+  le dice que va a vivir siempre como su sombra. En la última jugada Rin le toca la pelota, apenas: no lo vence ni lo
+  frena. Esa pelota le cae a Isagi, que mete el gol que decide el partido. Al terminar, Sae camina hasta Rin y admite
+  que se equivocó: creía que en Japón no iba a nacer un delantero que valiera
   la pena. Pero no lo dice por su hermano. Lo dice por Isagi.
 
 ## Datos del manga, no animados (avisar justo antes)
