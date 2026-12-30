@@ -16,6 +16,13 @@ faltan, el mismo ref). También va por párrafos: frase por frase cada una salí
 registro. De cada párrafo se hacen TAKES tomas (3) y voice_takes.py elige la mejor; las
 demás quedan como alt_NNN_K.wav y los puntajes en takes_NNN.json.
 
+Receta de voxcpm2: "voice" en el plan, por ejemplo {"steps": 30, "cfg": 1.6, "dtype": "float32", "timbre": "pron"}.
+  steps   pasos de difusión (10 por defecto; la guía oficial recomienda de 4 a 30: más pasos, más detalle)
+  cfg     cuánto se pega al texto (2.0; más bajo es más estable y con menos zumbido en textos largos)
+  dtype   "float32" = precisión completa (en CPU el modelo corre en bfloat16 si no se pide)
+  timbre  "pron" = el timbre sale también del molde de pronunciación, en vez de <ref.wav>
+Para comparar recetas: "voiceByBlock" (una por párrafo, pisa a "voice") y "sceneIsBlock": true (cada escena, un párrafo).
+
 Uso: python tts_shard.py <plan.json> <ref.wav> <ref.txt> <out_dir> <shard> <shards> [modelo=1.7B|voxcpm2]
 Escribe out_dir/block_NNN.wav + block_NNN.json ({"scenes": [1, 2, 3], "texts": [...]}).
 Un párrafo ya generado con el mismo texto no se repite.
@@ -99,31 +106,35 @@ def qwen3_voice(size, ref_wav, ref_text):
         f"Qwen/Qwen3-TTS-12Hz-{size}-Base", device_map="cpu", dtype=torch.float32, attn_implementation="sdpa")
     prompt = model.create_voice_clone_prompt(ref_audio=ref_wav, ref_text=ref_text, x_vector_only_mode=False)
 
-    def say(texts, stem):
+    def say(texts, stem, **_):
         wavs, sr = model.generate_voice_clone(text=" ".join(texts), language="Spanish", voice_clone_prompt=prompt)
         return wavs[0], sr
     return say
 
 
-def voxcpm2_voice(timbre_wav, pron_wav, pron_text):
+def voxcpm2_voice(timbre_wav, pron_wav, pron_text, dtype=None):
     import numpy as np
     import soundfile as sf
     import torch
     from faster_whisper import WhisperModel
     from voxcpm import VoxCPM
     import voice_takes
+    if dtype:
+        import voxcpm.model.voxcpm2 as vox
+        vox.pick_runtime_dtype = lambda device, configured: dtype
     model = VoxCPM.from_pretrained("openbmb/VoxCPM2", load_denoiser=False)
     asr = WhisperModel("small", device="cpu", compute_type="int8")
     sr = model.tts_model.sample_rate
     takes = max(1, int(os.environ.get("TAKES") or 3))
 
-    def say(texts, stem):
+    def say(texts, stem, steps=10, cfg=2.0, timbre=None, **_):
         text, seed, done = " ".join(texts), torch.initial_seed(), []
         for k in range(takes):
             torch.manual_seed(seed + 7919 * k)
             wav = trim(np.asarray(model.generate(
-                text=text, prompt_wav_path=pron_wav, prompt_text=pron_text, reference_wav_path=timbre_wav,
-                cfg_value=2.0, inference_timesteps=10), dtype=np.float32), sr)
+                text=text, prompt_wav_path=pron_wav, prompt_text=pron_text,
+                reference_wav_path=pron_wav if timbre == "pron" else timbre_wav,
+                cfg_value=cfg, inference_timesteps=steps), dtype=np.float32), sr)
             n = int(len(wav) * 16000 / sr)
             heard = " ".join(p.text for p in asr.transcribe(
                 np.interp(np.arange(n) * (sr / 16000), np.arange(len(wav)), wav).astype(np.float32),
@@ -153,7 +164,7 @@ def main():
     if os.path.exists(glossary):  # el glosario del repo pisa lo que sugirió Gemini
         pron.update({k: v for k, v in json.load(open(glossary, encoding="utf-8")).items() if not k.startswith("_") and v})
     texts = [for_speech(s["narration"].strip(), pron) for s in plan["scenes"] if s.get("narration", "").strip()]
-    groups = blocks([len(t) for t in texts])
+    groups = [[i] for i in range(len(texts))] if plan.get("sceneIsBlock") else blocks([len(t) for t in texts])
     owner = assign([sum(len(texts[i]) for i in g) for g in groups], shards)
     mine = [b for b in range(len(groups)) if owner[b] == shard]
     print(f"runner {shard + 1}/{shards}: {len(mine)} de {len(groups)} párrafos, "
@@ -170,7 +181,8 @@ def main():
     vox = size == "voxcpm2"
     with open((os.environ.get("PRON_TXT") if vox else None) or ref_txt, encoding="utf-8") as f:
         text = f.read().strip()
-    say = voxcpm2_voice(ref_wav, os.environ.get("PRON_WAV") or ref_wav, text) if vox else qwen3_voice(size, ref_wav, text)
+    recipe = lambda b: {**plan.get("voice", {}), **(plan["voiceByBlock"][b] if plan.get("voiceByBlock") else {})}
+    say = voxcpm2_voice(ref_wav, os.environ.get("PRON_WAV") or ref_wav, text, recipe(mine[0]).get("dtype")) if vox else qwen3_voice(size, ref_wav, text)
     print(f"modelo {size} + molde de voz listos en {time.time() - t0:.0f}s", flush=True)
 
     for b in mine:
@@ -180,7 +192,7 @@ def main():
             continue
         t = time.time()
         torch.manual_seed(1000 + b)
-        wav, sr = say(info["texts"], stem)
+        wav, sr = say(info["texts"], stem, **recipe(b))
         sf.write(stem + ".wav", wav, sr)
         json.dump(info, open(stem + ".json", "w", encoding="utf-8"), ensure_ascii=False)
         audio = len(wav) / sr
