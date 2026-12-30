@@ -58,41 +58,176 @@
   ]
  },
  "pronunciations": {},
+ "sceneIsBlock": true,
+ "voiceByBlock": [
+  {
+   "steps": 30,
+   "dtype": "float32",
+   "cfg": 2.0
+  },
+  {
+   "steps": 30,
+   "dtype": "float32",
+   "cfg": 2.0
+  },
+  {
+   "steps": 30,
+   "dtype": "float32",
+   "cfg": 2.0
+  },
+  {
+   "steps": 30,
+   "dtype": "float32",
+   "cfg": 1.6
+  },
+  {
+   "steps": 30,
+   "dtype": "float32",
+   "cfg": 1.6
+  },
+  {
+   "steps": 30,
+   "dtype": "float32",
+   "cfg": 1.6
+  },
+  {
+   "steps": 30,
+   "dtype": "float32",
+   "cfg": 1.6,
+   "timbre": "pron"
+  },
+  {
+   "steps": 30,
+   "dtype": "float32",
+   "cfg": 1.6,
+   "timbre": "pron"
+  },
+  {
+   "steps": 30,
+   "dtype": "float32",
+   "cfg": 1.6,
+   "timbre": "pron"
+  },
+  {
+   "steps": 30,
+   "dtype": "float32",
+   "cfg": 2.0,
+   "timbre": "pron"
+  },
+  {
+   "steps": 30,
+   "dtype": "float32",
+   "cfg": 2.0,
+   "timbre": "pron"
+  },
+  {
+   "steps": 30,
+   "dtype": "float32",
+   "cfg": 2.0,
+   "timbre": "pron"
+  },
+  {
+   "steps": 30,
+   "dtype": "float32",
+   "cfg": 2.0
+  },
+  {
+   "steps": 30,
+   "dtype": "float32",
+   "cfg": 2.0
+  },
+  {
+   "steps": 30,
+   "dtype": "float32",
+   "cfg": 2.0
+  },
+  {
+   "steps": 30,
+   "dtype": "float32",
+   "cfg": 2.0
+  },
+  {
+   "steps": 30,
+   "dtype": "float32",
+   "cfg": 2.0
+  },
+  {
+   "steps": 30,
+   "dtype": "float32",
+   "cfg": 2.0
+  }
+ ],
  "scenes": [
+  {
+   "narration": "Hola, Shéicobs, qué gusto encontrarlos otra vez. Pónganse cómodos, que hoy toca Blu Lok, el anime de fútbol. Nos vamos a España con una sola pregunta en la maleta: ¿qué le pasó a Sa-é? La primera vez que vemos a Sa-é Itoshi, ya es una estrella del fútbol. La prensa le pregunta si va a jugar en Japón, su país. Él contesta que ni loco, que se equivocó de país al nacer.",
+   "visual": "keyart"
+  },
+  {
+   "narration": "Pero antes hubo otro Sa-é: un niño cariñoso, muy unido a su hermano menor, con un sueño para los dos. Se fue a España con ese sueño. Volvió sin él. Ojo, que voy a contar spoilers de las dos temporadas del anime. También hay unos datos que solo están en el manga, pero antes de esa parte freno y les aviso.",
+   "visual": "keyart"
+  },
   {
    "narration": "¿Qué pasó en España, entonces? La serie todavía no lo contestó, así que no les prometo una respuesta oficial. Lo que hay son pistas. La mejor me la guardo para el final, y la primera viene de antes del viaje. Blu Lok parte de una idea bastante loca: Japón encierra a trescientos delanteros jóvenes para crear al mejor del mundo.",
    "visual": "keyart"
   },
   {
-   "narration": "Volvió a Japón a los trece, la misma edad a la que Sa eh se va. Cuatro años después, en dos mil diecinueve, fichó por el Real Madrid. Nadie confirmó que Sa eh esté basado en él, así que es otra casualidad y nada más. Llegar es rarísimo, y Sa eh lo estaba logrando. Falta saber cuánto les costó, a él y a su hermano.",
+   "narration": "Hola, Shéicobs, qué gusto encontrarlos otra vez. Pónganse cómodos, que hoy toca Blu Lok, el anime de fútbol. Nos vamos a España con una sola pregunta en la maleta: ¿qué le pasó a Sa-é? La primera vez que vemos a Sa-é Itoshi, ya es una estrella del fútbol. La prensa le pregunta si va a jugar en Japón, su país. Él contesta que ni loco, que se equivocó de país al nacer.",
    "visual": "keyart"
   },
   {
-   "narration": "Y su estación favorita es el final del verano, porque siente que el mundo entero se queda triste y solo. Pero hay una respuesta con otro color, y para nosotros es un regalo. En el libro oficial de la serie, su jugador favorito es uruguayo: Álvaro Recoba, el Chino. Sa eh lo describe como un zurdo creativo que pinta un arcoíris en la cancha. Y Sa eh también es zurdo.",
+   "narration": "Pero antes hubo otro Sa-é: un niño cariñoso, muy unido a su hermano menor, con un sueño para los dos. Se fue a España con ese sueño. Volvió sin él. Ojo, que voy a contar spoilers de las dos temporadas del anime. También hay unos datos que solo están en el manga, pero antes de esa parte freno y les aviso.",
    "visual": "keyart"
   },
   {
-   "narration": "Bani le contesta, sonriendo, que ver a alguien así de feliz le hace mal. Isagui nota que sonríe como alguien que está solo. Un capítulo después, Sa eh acepta ir al Mundial Sub veinte con Japón, solo para enfrentar a España.",
+   "narration": "¿Qué pasó en España, entonces? La serie todavía no lo contestó, así que no les prometo una respuesta oficial. Lo que hay son pistas. La mejor me la guardo para el final, y la primera viene de antes del viaje. Blu Lok parte de una idea bastante loca: Japón encierra a trescientos delanteros jóvenes para crear al mejor del mundo.",
    "visual": "keyart"
   },
   {
-   "narration": "Otros apuntan a Leonardo Luna, la estrella de Re Al. Compara a Rin con su hermano, y después lo supera con facilidad. Pero Luna juega en el primer equipo, y Sa eh estaba en la cantera. También hay quien dice que no fue nadie. Sa eh era el mejor de una pecera pequeña, conoció el mar, y cambió de puesto para volver a ser el mejor.",
+   "narration": "Hola, Shéicobs, qué gusto encontrarlos otra vez. Pónganse cómodos, que hoy toca Blu Lok, el anime de fútbol. Nos vamos a España con una sola pregunta en la maleta: ¿qué le pasó a Sa-é? La primera vez que vemos a Sa-é Itoshi, ya es una estrella del fútbol. La prensa le pregunta si va a jugar en Japón, su país. Él contesta que ni loco, que se equivocó de país al nacer.",
    "visual": "keyart"
   },
   {
-   "narration": "Encaja con un ídolo que es creador y no goleador, y con su pasatiempo, que es analizar datos de jugadores. No encaja con la furia. Y hay quienes creen que lo hizo por Rin: lo lastimó para que dejara de vivir el sueño de otro. En un recuerdo de infancia, también del manga, le promete que siempre va a estar de su lado.",
+   "narration": "Pero antes hubo otro Sa-é: un niño cariñoso, muy unido a su hermano menor, con un sueño para los dos. Se fue a España con ese sueño. Volvió sin él. Ojo, que voy a contar spoilers de las dos temporadas del anime. También hay unos datos que solo están en el manga, pero antes de esa parte freno y les aviso.",
    "visual": "keyart"
   },
   {
-   "narration": "¿Y cuándo vamos a saber si es así? La tercera temporada del anime, Neo Egoist Lig, está anunciada y en producción, pero todavía no tiene fecha. El manga va más adelantado, con un Mundial juvenil donde también juega España. No les cuento nada más. Pero si algún día nos muestran esos años en España, este parece un buen momento.",
+   "narration": "¿Qué pasó en España, entonces? La serie todavía no lo contestó, así que no les prometo una respuesta oficial. Lo que hay son pistas. La mejor me la guardo para el final, y la primera viene de antes del viaje. Blu Lok parte de una idea bastante loca: Japón encierra a trescientos delanteros jóvenes para crear al mejor del mundo.",
    "visual": "keyart"
   },
   {
-   "narration": "Mientras esperamos, yo me quedo con el helado. Antes de España y antes de la nieve, hubo un niño que terminaba de jugar y le compraba uno a su hermano. Ese también era Sa eh. Unos fans culpan a Sa eh y otros culpan a Rin. Yo lo pregunto de otra manera: ¿Sa eh es el villano de Rin, o el único que le dijo la verdad?",
+   "narration": "Hola, Shéicobs, qué gusto encontrarlos otra vez. Pónganse cómodos, que hoy toca Blu Lok, el anime de fútbol. Nos vamos a España con una sola pregunta en la maleta: ¿qué le pasó a Sa-é? La primera vez que vemos a Sa-é Itoshi, ya es una estrella del fútbol. La prensa le pregunta si va a jugar en Japón, su país. Él contesta que ni loco, que se equivocó de país al nacer.",
    "visual": "keyart"
   },
   {
-   "narration": "Y su estación favorita es el final del verano, porque siente que el mundo entero se queda triste y solo. Pero hay una respuesta con otro color, y para nosotros es un regalo. En el libro oficial de la serie, su jugador favorito es uruguayo: Álvaro Recoba, el Chino. Sa eh lo describe como un zurdo creativo que pinta un arcoíris en la cancha. Y Sa eh también es zurdo. No les cuento nada más.",
+   "narration": "Pero antes hubo otro Sa-é: un niño cariñoso, muy unido a su hermano menor, con un sueño para los dos. Se fue a España con ese sueño. Volvió sin él. Ojo, que voy a contar spoilers de las dos temporadas del anime. También hay unos datos que solo están en el manga, pero antes de esa parte freno y les aviso.",
+   "visual": "keyart"
+  },
+  {
+   "narration": "¿Qué pasó en España, entonces? La serie todavía no lo contestó, así que no les prometo una respuesta oficial. Lo que hay son pistas. La mejor me la guardo para el final, y la primera viene de antes del viaje. Blu Lok parte de una idea bastante loca: Japón encierra a trescientos delanteros jóvenes para crear al mejor del mundo.",
+   "visual": "keyart"
+  },
+  {
+   "narration": "¿Qué le pasó a Sae? Sae Itoshi ya es una estrella. Si gana Sae, el sueño se termina. Entonces Sae le propone un duelo. La vida de Sae en España fue dura. Cuando termina, Sae camina hasta Rin. Pero Sae tiene los ojos apagados, y Sae cumple años en octubre. Sus papás grabaron a Sae. Para mí, Sae no era malo. ¿Se equivocó Sae?",
+   "visual": "keyart"
+  },
+  {
+   "narration": "¿Qué le pasó a Saé? Saé Itoshi ya es una estrella. Si gana Saé, el sueño se termina. Entonces Saé le propone un duelo. La vida de Saé en España fue dura. Cuando termina, Saé camina hasta Rin. Pero Saé tiene los ojos apagados, y Saé cumple años en octubre. Sus papás grabaron a Saé. Para mí, Saé no era malo. ¿Se equivocó Saé?",
+   "visual": "keyart"
+  },
+  {
+   "narration": "¿Qué le pasó a Sa-é? Sa-é Itoshi ya es una estrella. Si gana Sa-é, el sueño se termina. Entonces Sa-é le propone un duelo. La vida de Sa-é en España fue dura. Cuando termina, Sa-é camina hasta Rin. Pero Sa-é tiene los ojos apagados, y Sa-é cumple años en octubre. Sus papás grabaron a Sa-é. Para mí, Sa-é no era malo. ¿Se equivocó Sa-é?",
+   "visual": "keyart"
+  },
+  {
+   "narration": "¿Qué le pasó a Saë? Saë Itoshi ya es una estrella. Si gana Saë, el sueño se termina. Entonces Saë le propone un duelo. La vida de Saë en España fue dura. Cuando termina, Saë camina hasta Rin. Pero Saë tiene los ojos apagados, y Saë cumple años en octubre. Sus papás grabaron a Saë. Para mí, Saë no era malo. ¿Se equivocó Saë?",
+   "visual": "keyart"
+  },
+  {
+   "narration": "¿Qué le pasó a Sa eh? Sa eh Itoshi ya es una estrella. Si gana Sa eh, el sueño se termina. Entonces Sa eh le propone un duelo. La vida de Sa eh en España fue dura. Cuando termina, Sa eh camina hasta Rin. Pero Sa eh tiene los ojos apagados, y Sa eh cumple años en octubre. Sus papás grabaron a Sa eh. Para mí, Sa eh no era malo. ¿Se equivocó Sa eh?",
+   "visual": "keyart"
+  },
+  {
+   "narration": "¿Qué le pasó a Sáé? Sáé Itoshi ya es una estrella. Si gana Sáé, el sueño se termina. Entonces Sáé le propone un duelo. La vida de Sáé en España fue dura. Cuando termina, Sáé camina hasta Rin. Pero Sáé tiene los ojos apagados, y Sáé cumple años en octubre. Sus papás grabaron a Sáé. Para mí, Sáé no era malo. ¿Se equivocó Sáé?",
    "visual": "keyart"
   }
  ]
