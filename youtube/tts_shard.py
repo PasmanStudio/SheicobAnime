@@ -23,6 +23,8 @@ Receta de voxcpm2: "voice" en el plan, por ejemplo {"steps": 30, "cfg": 1.6, "dt
   timbre  "pron" = el timbre sale también del molde de pronunciación, en vez de <ref.wav>
   promptTempo  velocidad del molde de pronunciación (0.9 = 10 % más lento). El modelo copia el ritmo del molde: así
           habla más pausado de origen, sin estirar después la voz ya generada, que la distorsiona.
+  spellings  grafías que se turnan entre las tomas, por ejemplo {"Sa-é": ["Sa-é", "Saë"]}. Es para un nombre que el modelo
+          dice bien solo a veces: cada aparición suma 2 tomas al párrafo (hasta 6), así hay de dónde elegir.
 Para comparar recetas: "voiceByBlock" (una por párrafo, pisa a "voice") y "sceneIsBlock": true (cada escena, un párrafo).
 
 Uso: python tts_shard.py <plan.json> <ref.wav> <ref.txt> <out_dir> <shard> <shards> [modelo=1.7B|voxcpm2]
@@ -74,6 +76,18 @@ def assign(lengths, shards):
         owner[i] = target
         load[target] += lengths[i]
     return owner
+
+
+def takes_for(text, base, spellings=None, **_):
+    """Tomas del párrafo: las pedidas, más 2 por cada nombre difícil que trae (hasta 6 más)."""
+    return base + min(6, 2 * sum(text.count(s) for s in spellings or {}))
+
+
+def respell(text, spellings, take):
+    """El texto con la grafía que le toca a esta toma."""
+    for word, forms in (spellings or {}).items():
+        text = text.replace(word, forms[take % len(forms)])
+    return text
 
 
 def for_speech(text, pron):
@@ -155,17 +169,17 @@ def voxcpm2_voice(timbre_wav, pron_wav, pron_text, dtype=None):
     model = VoxCPM.from_pretrained("openbmb/VoxCPM2", load_denoiser=False)
     asr = WhisperModel("small", device="cpu", compute_type="int8")
     sr = model.tts_model.sample_rate
-    takes = max(1, int(os.environ.get("TAKES") or 3))
+    base = max(1, int(os.environ.get("TAKES") or 3))
     prompts = {1.0: pron_wav}
 
-    def say(texts, stem, steps=10, cfg=2.0, timbre=None, promptTempo=1.0, **_):
+    def say(texts, stem, steps=10, cfg=2.0, timbre=None, promptTempo=1.0, spellings=None, **_):
         if promptTempo not in prompts:
             prompts[promptTempo] = slower(pron_wav, promptTempo)
         text, seed, done = " ".join(texts), torch.initial_seed(), []
-        for k in range(takes):
+        for k in range(takes_for(text, base, spellings)):
             torch.manual_seed(seed + 7919 * k)
             wav = trim(np.asarray(model.generate(
-                text=text, prompt_wav_path=prompts[promptTempo], prompt_text=pron_text,
+                text=respell(text, spellings, k), prompt_wav_path=prompts[promptTempo], prompt_text=pron_text,
                 reference_wav_path=pron_wav if timbre == "pron" else timbre_wav,
                 cfg_value=cfg, inference_timesteps=steps), dtype=np.float32), sr)
             n = int(len(wav) * 16000 / sr)
@@ -198,10 +212,12 @@ def main():
         pron.update({k: v for k, v in json.load(open(glossary, encoding="utf-8")).items() if not k.startswith("_") and v})
     texts = [for_speech(s["narration"].strip(), pron) for s in plan["scenes"] if s.get("narration", "").strip()]
     groups = [[i] for i in range(len(texts))] if plan.get("sceneIsBlock") else blocks([len(t) for t in texts])
-    owner = assign([sum(len(texts[i]) for i in g) for g in groups], shards)
+    recipe = lambda b: {**plan.get("voice", {}), **(plan["voiceByBlock"][b] if plan.get("voiceByBlock") else {})}
+    takes = lambda b: takes_for(" ".join(texts[i] for i in groups[b]), max(1, int(os.environ.get("TAKES") or 3)), **recipe(b)) if size == "voxcpm2" else 1
+    owner = assign([takes(b) * sum(len(texts[i]) for i in g) for b, g in enumerate(groups)], shards)
     mine = [b for b in range(len(groups)) if owner[b] == shard]
     print(f"runner {shard + 1}/{shards}: {len(mine)} de {len(groups)} párrafos, "
-          f"{sum(len(texts[i]) for b in mine for i in groups[b])} letras", flush=True)
+          f"{sum(len(texts[i]) for b in mine for i in groups[b])} letras, {sum(takes(b) for b in mine)} tomas", flush=True)
     if not mine:
         return
 
@@ -214,7 +230,6 @@ def main():
     vox = size == "voxcpm2"
     with open((os.environ.get("PRON_TXT") if vox else None) or ref_txt, encoding="utf-8") as f:
         text = f.read().strip()
-    recipe = lambda b: {**plan.get("voice", {}), **(plan["voiceByBlock"][b] if plan.get("voiceByBlock") else {})}
     say = voxcpm2_voice(ref_wav, os.environ.get("PRON_WAV") or ref_wav, text, recipe(mine[0]).get("dtype")) if vox else qwen3_voice(size, ref_wav, text)
     print(f"modelo {size} + molde de voz listos en {time.time() - t0:.0f}s", flush=True)
 

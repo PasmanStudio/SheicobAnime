@@ -403,7 +403,19 @@
     "Essex": "Ésex",
     "Chibi Maruko-chan": "Chibi Maruko chan",
     "Neo Egoist League": "Neo Egoist Lig",
-    "Sae": "Sa eh"
+    "Sae": "Sa-é"
+  },
+  "voice": {
+    "steps": 30,
+    "cfg": 1.6,
+    "dtype": "float32",
+    "promptTempo": 0.85,
+    "spellings": {
+      "Sa-é": [
+        "Sa-é",
+        "Saë"
+      ]
+    }
   },
   "checkTerms": [
     "Sheicobs",
