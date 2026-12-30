@@ -1,0 +1,39 @@
+# Prueba: imágenes en estilo anime en CPU para los huecos de un video. Solo corre en su rama.
+name: YouTube imágenes IA (prueba)
+on:
+  push:
+    branches: [test/youtube-ia-anime]
+permissions:
+  contents: read
+concurrency:
+  group: yt-ia-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  imagen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        nombre: [helado, mar, cuarto, tele, derrota, bunny]
+        semilla: [11]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Dependencias
+        run: |
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q "diffusers>=0.35,<0.40" "transformers>=4.50,<5" accelerate safetensors pillow
+      - name: Generar
+        run: python youtube/ia/gen.py youtube/ia/pedidos.json "${{ matrix.nombre }}" "${{ matrix.semilla }}" "${{ matrix.nombre }}_${{ matrix.semilla }}.png"
+      - name: Cifrar para la máquina del render
+        run: |
+          gpg --batch --quiet --trust-model always --recipient-file youtube/voice/render-local.asc \
+            --encrypt -o imagen.gpg "${{ matrix.nombre }}_${{ matrix.semilla }}.png"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ia-${{ matrix.nombre }}-${{ matrix.semilla }}
+          path: imagen.gpg
+          retention-days: 3
