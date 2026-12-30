@@ -113,6 +113,16 @@ def even(x, sr, script, words, rate):
     return np.concatenate(out), moved
 
 
+def soft(piece, sr, start, end):
+    """Bordes suavizados (6 ms): cortar la onda en seco dentro de una pausa se oye como un clic."""
+    piece, n = piece.copy(), min(int(sr * .006), len(piece) // 2)
+    if start and n:
+        piece[:n] *= np.linspace(0, 1, n, dtype=np.float32)
+    if end and n:
+        piece[-n:] *= np.linspace(1, 0, n, dtype=np.float32)
+    return piece
+
+
 def pace(x, sr, script, words, tempo):
     """La voz con cada pausa en el rango de su signo (todavía sin aplicar `tempo`)."""
     quiet, runs = signed_silences(x, sr, script, words)
@@ -126,9 +136,9 @@ def pace(x, sr, script, words, tempo):
         if abs(want - now) < .01:
             continue
         keep = int(min(want, now) * tempo * sr)
-        out += [x[at:start * hop + keep // 2], np.zeros(int(max(0, want - now) * tempo * sr), np.float32)]
+        out += [soft(x[at:start * hop + keep // 2], sr, at > 0, True), np.zeros(int(max(0, want - now) * tempo * sr), np.float32)]
         at = end * hop - (keep - keep // 2)
-    return np.concatenate(out + [x[at:], np.zeros(int(BLOCK_END * tempo * sr), np.float32)])
+    return np.concatenate(out + [soft(x[at:], sr, at > 0, True), np.zeros(int(BLOCK_END * tempo * sr), np.float32)])
 
 
 def main():

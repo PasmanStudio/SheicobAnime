@@ -21,6 +21,8 @@ Receta de voxcpm2: "voice" en el plan, por ejemplo {"steps": 30, "cfg": 1.6, "dt
   cfg     cuánto se pega al texto (2.0; más bajo es más estable y con menos zumbido en textos largos)
   dtype   "float32" = precisión completa (en CPU el modelo corre en bfloat16 si no se pide)
   timbre  "pron" = el timbre sale también del molde de pronunciación, en vez de <ref.wav>
+  promptTempo  velocidad del molde de pronunciación (0.9 = 10 % más lento). El modelo copia el ritmo del molde: así
+          habla más pausado de origen, sin estirar después la voz ya generada, que la distorsiona.
 Para comparar recetas: "voiceByBlock" (una por párrafo, pisa a "voice") y "sceneIsBlock": true (cada escena, un párrafo).
 
 Uso: python tts_shard.py <plan.json> <ref.wav> <ref.txt> <out_dir> <shard> <shards> [modelo=1.7B|voxcpm2]
@@ -112,6 +114,34 @@ def qwen3_voice(size, ref_wav, ref_text):
     return say
 
 
+def slower(path, tempo):
+    """El molde a otra velocidad y con el mismo tono, en un wav temporal (con el FFmpeg que trae faster-whisper)."""
+    import tempfile
+    import av
+    import numpy as np
+    import soundfile as sf
+    x, sr = sf.read(path, dtype="float32")
+    x = x if x.ndim == 1 else x.mean(1)
+    graph = av.filter.Graph()
+    nodes = [graph.add_abuffer(sample_rate=sr, layout="mono", format="flt"), graph.add("atempo", str(tempo)), graph.add("abuffersink")]
+    for a, b in zip(nodes, nodes[1:]):
+        a.link_to(b)
+    graph.configure()
+    frame = av.AudioFrame.from_ndarray(x[None].astype(np.float32), format="flt", layout="mono")
+    frame.sample_rate = sr
+    graph.push(frame)
+    graph.push(None)
+    out = []
+    while True:
+        try:
+            out.append(graph.pull().to_ndarray().reshape(-1))
+        except (av.error.EOFError, av.error.BlockingIOError):
+            break
+    path = os.path.join(tempfile.mkdtemp(), "molde.wav")
+    sf.write(path, np.concatenate(out), sr, subtype="FLOAT")
+    return path
+
+
 def voxcpm2_voice(timbre_wav, pron_wav, pron_text, dtype=None):
     import numpy as np
     import soundfile as sf
@@ -126,13 +156,16 @@ def voxcpm2_voice(timbre_wav, pron_wav, pron_text, dtype=None):
     asr = WhisperModel("small", device="cpu", compute_type="int8")
     sr = model.tts_model.sample_rate
     takes = max(1, int(os.environ.get("TAKES") or 3))
+    prompts = {1.0: pron_wav}
 
-    def say(texts, stem, steps=10, cfg=2.0, timbre=None, **_):
+    def say(texts, stem, steps=10, cfg=2.0, timbre=None, promptTempo=1.0, **_):
+        if promptTempo not in prompts:
+            prompts[promptTempo] = slower(pron_wav, promptTempo)
         text, seed, done = " ".join(texts), torch.initial_seed(), []
         for k in range(takes):
             torch.manual_seed(seed + 7919 * k)
             wav = trim(np.asarray(model.generate(
-                text=text, prompt_wav_path=pron_wav, prompt_text=pron_text,
+                text=text, prompt_wav_path=prompts[promptTempo], prompt_text=pron_text,
                 reference_wav_path=pron_wav if timbre == "pron" else timbre_wav,
                 cfg_value=cfg, inference_timesteps=steps), dtype=np.float32), sr)
             n = int(len(wav) * 16000 / sr)
