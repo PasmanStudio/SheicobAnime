@@ -63,7 +63,20 @@ public sealed class CatalogVideo
     /// </summary>
     public string? Notes { get; set; }
 
-    public string Url => $"https://www.youtube.com/watch?v={YouTube}";
+    /// <summary>
+    /// Página oficial (https) de un video que no está en YouTube, como un clip del TikTok de la
+    /// serie. No se baja solo: el archivo, ya en horizontal, se deja en <c>videos/&lt;id&gt;.mp4</c>.
+    /// </summary>
+    public string? Page { get; set; }
+
+    [JsonIgnore]
+    public string Url => Page ?? $"https://www.youtube.com/watch?v={YouTube}";
+
+    /// <summary>De dónde sale el video: un id de YouTube, o una página https si no está ahí.</summary>
+    [JsonIgnore]
+    public bool HasValidSource => Page is null
+        ? IsValidYouTubeId(YouTube)
+        : YouTube.Length == 0 && Uri.TryCreate(Page, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;
 
     /// <summary>Id de YouTube válido: 11 caracteres [A-Za-z0-9_-]. Público para tests.</summary>
     public static bool IsValidYouTubeId(string id) => Regex.IsMatch(id, "^[A-Za-z0-9_-]{11}$");

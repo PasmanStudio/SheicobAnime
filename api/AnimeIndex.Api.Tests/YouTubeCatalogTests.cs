@@ -153,6 +153,15 @@ public class YouTubeCatalogTests
         Assert.Equal(["s1-trailer", "s1-trailer-2", "mv-2", "mv"], videos.Select(v => v.Id));
     }
 
+    [Theory]
+    [InlineData("ax5YUmkWf_Y", null, true)]
+    [InlineData("", "https://www.tiktok.com/@bluelock_anime/video/7445032961012927752", true)] // oficial fuera de YouTube
+    [InlineData("", null, false)]
+    [InlineData("", "file:///c:/video.mp4", false)]
+    [InlineData("ax5YUmkWf_Y", "https://www.tiktok.com/@x/video/1", false)] // una fuente, no dos
+    public void Video_AcceptsYouTubeIdOrOfficialPage(string youTube, string? page, bool valid) =>
+        Assert.Equal(valid, new CatalogVideo { YouTube = youTube, Page = page }.HasValidSource);
+
     // ── Director ───────────────────────────────────────────────────────────
 
     [Fact]
