@@ -1,8 +1,20 @@
 {
-  "helado": {"prompt": "2boys, itoshi sae, itoshi rin, blue lock, safe, aged down, child, siblings, brothers, soccer uniform, long sleeves, holding popsicle, giving, smile, looking at another, sitting on bench, sunset, orange sky, soccer field, cowboy shot"},
-  "mar": {"prompt": "1boy, itoshi sae, blue lock, safe, from behind, standing, looking at ocean, white track jacket, hands in pockets, beach, evening, cloudy sky, wind, solitude, wide shot, scenery"},
-  "cuarto": {"prompt": "1boy, itoshi sae, blue lock, safe, sitting on bed, small bedroom, night, window, city lights, open cardboard box on lap, looking down, track jacket, lonely, dim lighting, wide shot"},
-  "tele": {"prompt": "1boy, itoshi sae, blue lock, safe, dark room, television light on face, glaring, angry, clenched teeth, close-up, blue light, shaded face"},
-  "derrota": {"prompt": "2boys, itoshi sae, blue lock, safe, kneeling on grass, looking down, night, stadium lights, white soccer uniform, faceless silhouette of another player standing in front, foot on soccer ball, dramatic lighting, wide shot"},
-  "bunny": {"prompt": "1boy, solo, safe, soccer player, silhouette, backlighting, faceless, grin, standing in stadium tunnel, blue and dark red striped soccer uniform, crowd, stadium lights, ominous, upper body"}
+  "helado": {"prompt": "2boys, itoshi sae, itoshi rin, blue lock, safe, aged down, male child, brothers, height difference, pink hair, blunt bangs, blue soccer uniform, long sleeves, dark green hair, white sweatshirt, aqua eyes, holding popsicle, eating, smile, sitting side by side, stone steps, sunset, ocean, upper body", "negative": "adult, muscular, handshake"},
+  "helado-espaldas": {"prompt": "2boys, itoshi sae, itoshi rin, blue lock, safe, aged down, male child, brothers, from behind, walking, holding popsicle, carrying soccer ball, seaside town, evening, orange sky, long shadow, wide shot, scenery", "negative": "adult"},
+  "kamakura": {"prompt": "no humans, safe, scenery, seaside town, kamakura, railroad crossing, ocean, summer, blue sky, cumulonimbus cloud, power lines, sunlight"},
+  "llegada": {"prompt": "1boy, solo, itoshi sae, blue lock, safe, aged down, from behind, brown coat, rolling suitcase, standing in front of huge soccer stadium, morning, sunlight, looking up, wide shot, scenery"},
+  "entrenamiento": {"prompt": "1boy, solo, itoshi sae, blue lock, safe, aged down, white soccer uniform, kicking soccer ball, empty training field, sunset, long shadow, solitude, wide shot, scenery"},
+  "paquete": {"prompt": "1boy, solo, itoshi sae, blue lock, safe, aqua eyes, white track jacket, sitting on bed, open cardboard box, holding letter, small bedroom, window, old town rooftops, evening, melancholy, looking down, upper body"},
+  "verano": {"prompt": "no humans, safe, scenery, empty beach, end of summer, closed beach umbrella, sunset, calm ocean, purple sky, footprints, solitude"},
+  "arcoiris": {"prompt": "1boy, solo, itoshi sae, blue lock, safe, aqua eyes, white soccer uniform, kicking soccer ball, rainbow trail, paint splatter, colorful, dynamic pose, from side, black background, full body"},
+  "cantera": {"prompt": "multiple boys, 6+boys, safe, soccer uniform, white shirt, from behind, standing in line, training field, morning, fog, city skyline, wide shot, scenery"},
+  "oficina": {"prompt": "no humans, safe, still life, passport, airplane ticket, rubber stamp, stack of paper, counter, desk lamp, office, window, night"},
+  "television": {"prompt": "1boy, solo, itoshi sae, blue lock, safe, from behind, sitting on couch, watching television, dark room, glowing screen, soccer game on screen, wide shot"},
+  "furia": {"prompt": "1boy, solo, itoshi sae, blue lock, safe, aqua eyes, dark room, blue light on face, glaring, frown, closed mouth, shaded face, from side, portrait"},
+  "bunny": {"prompt": "1boy, solo, safe, male focus, black silhouette, white grin, smile, faceless, backlighting, soccer uniform, striped shirt, stadium, night, rim lighting, upper body, ominous", "negative": "2boys, multiple boys, girl, animal ears, eyes, number, letters, crowd"},
+  "bunny-isagi": {"prompt": "2boys, isagi yoichi, blue lock, safe, smile, talking, looking at another, outdoors, european street, afternoon, other boy from behind, hood up, faceless, cowboy shot", "negative": "animal ears"},
+  "derrota": {"prompt": "1boy, solo, itoshi sae, blue lock, safe, white soccer uniform, kneeling, head down, hands on ground, grass, night, stadium lights, long shadow, soccer ball in foreground, dramatic lighting, wide shot"},
+  "pecera": {"prompt": "no humans, safe, goldfish, small fishbowl, window sill, ocean, horizon, sunlight, water reflection, scenery"},
+  "ultimo-dia": {"prompt": "2boys, itoshi sae, itoshi rin, blue lock, safe, from behind, soccer field, soccer ball, end of the world, red sky, meteor, falling stars, wide shot, scenery, epic"},
+  "sueno-roto": {"prompt": "no humans, safe, broken glass, glass shards, soccer ball, snow, night, dark background, light particles, reflection, dramatic lighting"}
 }
