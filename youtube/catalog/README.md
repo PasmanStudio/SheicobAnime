@@ -33,6 +33,8 @@ Solo metadatos: qué videos oficiales entran, con id, temporada y tipo. Nada de 
 - `characters`: personajes que todavía no están en el elenco de AniList (temporada nueva). Van por
   nombre, sin retrato.
 - Solo canales oficiales y **sin subtítulos quemados** (ver `youtube/METRAJE.md`).
+- Un clip oficial que no está en YouTube (por ejemplo, del TikTok de la serie) lleva `"page": "https://…"` en
+  lugar de `youTube`. No se baja solo: dejar el archivo, ya en horizontal, en `videos/<id>.mp4` del catálogo.
 
 Sin manifiesto, el comando propone uno buscando en YouTube (solo canales verificados, hasta 6 min)
 con `"approved": false`: revisarlo, sacar lo que no sirva y poner `true`.

@@ -142,9 +142,9 @@ public sealed partial class SeriesCatalogService(GeminiClient gemini, MentionIma
 
         foreach (var video in manifest.Videos)
         {
-            if (!FootageSource.IsValidId(video.Id) || !CatalogVideo.IsValidYouTubeId(video.YouTube))
+            if (!FootageSource.IsValidId(video.Id) || !video.HasValidSource)
             {
-                logger.LogWarning("Video \"{Id}\" ({Yt}) ignorado: id [a-z0-9-] e id de YouTube válidos", video.Id, video.YouTube);
+                logger.LogWarning("Video \"{Id}\" ({Url}) ignorado: id [a-z0-9-] e id de YouTube o página https válidos", video.Id, video.Url);
                 continue;
             }
             if (catalog.Sources.FirstOrDefault(s => s.Id == video.Id) is { } known)
@@ -182,6 +182,7 @@ public sealed partial class SeriesCatalogService(GeminiClient gemini, MentionIma
             var path = Existing();
             if (path is null)
             {
+                if (video.Page is not null) throw new InvalidOperationException($"falta videos/{video.Id}.mp4 (no se baja solo)");
                 var parts = opt.YtDlpCommand.Split(' ', StringSplitOptions.RemoveEmptyEntries);
                 await VideoRenderService.RunFullAsync(parts[0], parts.Skip(1).Concat(
                 [
