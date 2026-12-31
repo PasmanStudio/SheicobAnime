@@ -1711,6 +1711,13 @@
   "catalog": "Blue Lock",
   "shotsReviewed": true,
   "mood": "emotional",
+  "voice": {
+    "steps": 30,
+    "cfg": 1.6,
+    "dtype": "float32",
+    "promptTempo": 0.85,
+    "spellings": { "Sa-é": ["Sa-é", "Saë"] }
+  },
   "pronunciations": {
     "Blue Lock": "Blu Lok",
     "Isagi": "Isagui",
