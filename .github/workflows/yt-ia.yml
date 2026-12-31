@@ -16,8 +16,8 @@ jobs:
       fail-fast: false
       max-parallel: 14
       matrix:
-        nombre: [helado, helado-espaldas, kamakura, llegada, entrenamiento, paquete, verano, arcoiris, cantera, oficina, television, furia, bunny, bunny-isagi, derrota, pecera, ultimo-dia, sueno-roto]
-        semilla: [21, 22]
+        nombre: [bunny-pelota, bunny-banco, bunny-tunel, sae-tele, sae-datos, sae-mesa, sae-lluvia, ciudad, ninos-pelota, hermanos-nieve, pase, libro]
+        semilla: [31, 32]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
