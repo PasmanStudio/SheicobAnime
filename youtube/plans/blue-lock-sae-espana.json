@@ -18,367 +18,1681 @@
   "scenes": [
     {
       "narration": "Hola, Sheicobs, qué gusto encontrarlos otra vez. Pónganse cómodos, que hoy toca Blue Lock, el anime de fútbol.",
-      "visual": "keyart"
+      "visual": "keyart",
+      "shots": [
+        {
+          "at": "Hola, Sheicobs",
+          "show": "plano: s2-teaser-035"
+        },
+        {
+          "at": "Pónganse cómodos",
+          "show": "plano: rin-gol-u20-047"
+        },
+        {
+          "at": "hoy toca Blue Lock",
+          "show": "poster: Blue Lock"
+        }
+      ]
     },
     {
       "narration": "Nos vamos a España con una sola pregunta en la maleta: ¿qué le pasó a Sae?",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Nos vamos a España",
+          "show": "plano: nieve-latino-037"
+        },
+        {
+          "at": "¿qué le pasó a Sae?",
+          "show": "plano: nieve-latino-045"
+        }
+      ]
     },
     {
       "narration": "La primera vez que vemos a Sae Itoshi, ya es una estrella del fútbol.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "La primera vez que",
+          "show": "plano: s2-pv1-010"
+        },
+        {
+          "at": "ya es una estrella",
+          "show": "plano: arreglos-000"
+        }
+      ]
     },
     {
       "narration": "La prensa le pregunta si va a jugar en Japón, su país. Él contesta que ni loco, que se equivocó de país al nacer.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "La prensa le pregunta",
+          "show": "plano: s1-pv2-014"
+        },
+        {
+          "at": "Él contesta que ni",
+          "show": "plano: s2-u20-jugadores-057"
+        },
+        {
+          "at": "que se equivocó de",
+          "show": "plano: shidou-entra-020"
+        }
+      ]
     },
     {
       "narration": "Pero antes hubo otro Sae: un niño cariñoso, muy unido a su hermano menor, con un sueño para los dos. Se fue a España con ese sueño. Volvió sin él.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Pero antes hubo otro",
+          "show": "plano: promesa-014"
+        },
+        {
+          "at": "muy unido a su",
+          "show": "plano: mini-hermanos-024"
+        },
+        {
+          "at": "con un sueño para",
+          "show": "plano: promesa-000"
+        },
+        {
+          "at": "Se fue a España",
+          "show": "plano: promesa-016"
+        },
+        {
+          "at": "Volvió sin él.",
+          "show": "plano: nieve-latino-022"
+        }
+      ]
     },
     {
       "narration": "Ojo, que voy a contar spoilers de las dos temporadas del anime. También hay unos datos que solo están en el manga, pero antes de esa parte freno y les aviso.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Ojo, que voy a",
+          "show": "poster: Blue Lock 2nd Season"
+        },
+        {
+          "at": "También hay unos datos",
+          "show": "plano: s1-teaser-003"
+        },
+        {
+          "at": "pero antes de esa",
+          "show": "plano: isagi-gol-final-098"
+        }
+      ]
     },
     {
       "narration": "¿Qué pasó en España, entonces? La serie todavía no lo contestó, así que no les prometo una respuesta oficial.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "¿Qué pasó en España",
+          "show": "image: ia/ciudad.jpg"
+        },
+        {
+          "at": "La serie todavía no",
+          "show": "plano: shidou-bigbang-006"
+        },
+        {
+          "at": "así que no les",
+          "show": "plano: nieve-alta-002"
+        }
+      ]
     },
     {
       "narration": "Lo que hay son pistas. La mejor me la guardo para el final, y la primera viene de antes del viaje.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Lo que hay son",
+          "show": "plano: isagi-gol-final-114"
+        },
+        {
+          "at": "La mejor me la",
+          "show": "plano: s2-ed-003"
+        },
+        {
+          "at": "y la primera viene",
+          "show": "plano: mini-hermanos-023"
+        }
+      ]
     },
     {
       "narration": "Blue Lock parte de una idea bastante loca: Japón encierra a trescientos delanteros jóvenes para crear al mejor del mundo.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Blue Lock parte de",
+          "show": "plano: extra-004"
+        },
+        {
+          "at": "Japón encierra a trescientos",
+          "show": "card: 300 delanteros | Encerrados en Blue Lock"
+        },
+        {
+          "at": "para crear al mejor",
+          "show": "plano: s1-op1-053"
+        }
+      ]
     },
     {
       "narration": "El número uno de ese encierro se llama Rin Itoshi. Sae es su hermano mayor, y no participa porque no le hace falta.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "El número uno de",
+          "show": "plano: top6-011"
+        },
+        {
+          "at": "se llama Rin Itoshi",
+          "show": "plano: s2-teaser-034"
+        },
+        {
+          "at": "Sae es su hermano",
+          "show": "plano: u20-latino-057"
+        },
+        {
+          "at": "y no participa porque",
+          "show": "plano: shidou-entra-034"
+        }
+      ]
     },
     {
       "narration": "Los dos son de Kamakura, una ciudad junto al mar. Sae juega desde que tiene memoria.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Los dos son de",
+          "show": "image: ia/kamakura.jpg"
+        },
+        {
+          "at": "Sae juega desde que",
+          "show": "plano: mini-hermanos-016"
+        }
+      ]
     },
     {
       "narration": "Rin, de niño, no jugaba: miraba a su hermano desde afuera, y cuando el partido terminaba, Sae le compraba un helado.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Rin, de niño, no",
+          "show": "plano: infancia-000"
+        },
+        {
+          "at": "miraba a su hermano",
+          "show": "plano: infancia-001"
+        },
+        {
+          "at": "y cuando el partido",
+          "show": "image: ia/helado.jpg"
+        }
+      ]
     },
     {
       "narration": "Un día, en pleno partido, Sae manda un centro. Rin entra a la cancha sin que nadie lo llame, y define. Y eso que nunca había jugado.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Un día, en pleno",
+          "show": "plano: infancia-008"
+        },
+        {
+          "at": "Sae manda un centro",
+          "show": "plano: infancia-004"
+        },
+        {
+          "at": "Rin entra a la",
+          "show": "plano: infancia-005"
+        },
+        {
+          "at": "Y eso que nunca",
+          "show": "plano: infancia-012"
+        }
+      ]
     },
     {
       "narration": "Lo normal habría sido un regaño. Pero a Sae se le ilumina la cara, y le pide que juegue con él. Ahí mismo le explica el plan.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Lo normal habría sido",
+          "show": "plano: infancia-018"
+        },
+        {
+          "at": "Pero a Sae se",
+          "show": "plano: infancia-006"
+        },
+        {
+          "at": "y le pide que",
+          "show": "plano: infancia-022"
+        }
+      ]
     },
     {
       "narration": "Él va a ser el mejor del mundo, y Rin puede ser el segundo, después de él. Muy de hermano mayor.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Él va a ser",
+          "show": "plano: infancia-026"
+        },
+        {
+          "at": "y Rin puede ser",
+          "show": "plano: infancia-032"
+        },
+        {
+          "at": "Muy de hermano mayor",
+          "show": "plano: mini-hermanos-005"
+        }
+      ]
     },
     {
-      "narration": "A los trece años, Sae se va solo a España, a la cantera de Re Al. La cantera es la escuela de un club, y el nombre de este les va a sonar.",
-      "visual": "ai"
+      "narration": "A los trece años, Sae se va solo a España, a la cantera de Real. La cantera es la escuela de un club, y el nombre de este les va a sonar.",
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "A los trece años",
+          "show": "plano: promesa-007"
+        },
+        {
+          "at": "a la cantera de",
+          "show": "plano: extra-000"
+        },
+        {
+          "at": "La cantera es la",
+          "show": "image: ia/llegada.jpg"
+        },
+        {
+          "at": "y el nombre de",
+          "show": "card: El Real de Blue Lock | Inspirado en el Real Madrid"
+        }
+      ]
     },
     {
       "narration": "Antes de irse le promete a Rin que los dos van a ser los mejores delanteros del mundo.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Antes de irse le",
+          "show": "plano: promesa-003"
+        },
+        {
+          "at": "que los dos van",
+          "show": "plano: promesa-004"
+        }
+      ]
     },
     {
       "narration": "Rin se lo toma en serio, y pasa cuatro años entrenando para cumplir su parte. Solo falta que su hermano vuelva.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Rin se lo toma",
+          "show": "plano: promesa-017"
+        },
+        {
+          "at": "y pasa cuatro años",
+          "show": "plano: promesa-019"
+        },
+        {
+          "at": "para cumplir su parte",
+          "show": "plano: promesa-025"
+        },
+        {
+          "at": "Solo falta que su",
+          "show": "plano: nieve-latino-047"
+        }
+      ]
     },
     {
       "narration": "Y vuelve, una noche de nieve. Es el momento que Rin estaba esperando. Pero Sae tiene los ojos apagados, y trae una noticia.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Y vuelve, una noche",
+          "show": "plano: nieve-alta-001"
+        },
+        {
+          "at": "Es el momento que",
+          "show": "plano: nieve-latino-001"
+        },
+        {
+          "at": "Pero Sae tiene los",
+          "show": "plano: nieve-latino-008"
+        },
+        {
+          "at": "y trae una noticia",
+          "show": "plano: nieve-latino-039"
+        }
+      ]
     },
     {
       "narration": "Ya no quiere ser el mejor delantero del mundo. Ahora quiere ser el mejor mediocampista.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Ya no quiere ser",
+          "show": "plano: nieve-latino-040"
+        },
+        {
+          "at": "Ahora quiere ser el",
+          "show": "plano: nieve-alta-000"
+        }
+      ]
     },
     {
       "narration": "Si no siguen el fútbol, la diferencia es simple. El delantero mete los goles, y el mediocampista le arma la jugada para que los meta.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Si no siguen el",
+          "show": "plano: u20-latino-021"
+        },
+        {
+          "at": "El delantero mete los",
+          "show": "plano: isagi-gol-final-160"
+        },
+        {
+          "at": "y el mediocampista le",
+          "show": "plano: sae-gol-010"
+        }
+      ]
     },
     {
       "narration": "Suena razonable, pero imaginen a Rin, que entrenó todo ese tiempo para otra cosa.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Suena razonable, pero",
+          "show": "plano: nieve-latino-024"
+        },
+        {
+          "at": "que entrenó todo ese",
+          "show": "plano: promesa-026"
+        }
+      ]
     },
     {
       "narration": "¿Y por qué ese cambio? Sae da una sola explicación, y a medias: descubrió que había gente mejor que él. No dice quién.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "¿Y por qué ese",
+          "show": "plano: nieve-latino-014"
+        },
+        {
+          "at": "Sae da una sola",
+          "show": "plano: nieve-latino-034"
+        },
+        {
+          "at": "descubrió que había",
+          "show": "plano: s2-ed-013"
+        },
+        {
+          "at": "No dice quién.",
+          "show": "plano: nieve-latino-022"
+        }
+      ]
     },
     {
       "narration": "Rin no lo acepta. Entonces Sae le propone un duelo a un solo gol. Si gana Rin, vuelven a compartir el sueño. Si gana Sae, el sueño se termina esa misma noche.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Rin no lo acepta",
+          "show": "plano: nieve-latino-025"
+        },
+        {
+          "at": "Entonces Sae le propone",
+          "show": "plano: nieve-latino-045"
+        },
+        {
+          "at": "Si gana Rin",
+          "show": "plano: nieve-latino-043"
+        },
+        {
+          "at": "Si gana Sae",
+          "show": "plano: nieve-latino-007"
+        },
+        {
+          "at": "esa misma noche",
+          "show": "plano: nieve-latino-032"
+        }
+      ]
     },
     {
       "narration": "Les pido que recuerden esa regla, porque es rara: un sueño de toda la infancia, apostado a un solo gol. Gana Sae.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Les pido que recuerden",
+          "show": "plano: nieve-latino-033"
+        },
+        {
+          "at": "un sueño de toda",
+          "show": "plano: infancia-007"
+        },
+        {
+          "at": "apostado a un solo",
+          "show": "plano: nieve-latino-023"
+        },
+        {
+          "at": "gol. Gana",
+          "show": "plano: nieve-latino-036"
+        }
+      ]
     },
     {
       "narration": "La noche sigue, y se pone peor, pero esa parte la dejo para más adelante. Primero hay que descartar la explicación fácil: que a Sae le fue mal en España y por eso volvió así.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "La noche sigue",
+          "show": "plano: nieve-latino-044"
+        },
+        {
+          "at": "pero esa parte la",
+          "show": "plano: nieve-latino-026"
+        },
+        {
+          "at": "Primero hay que descartar",
+          "show": "plano: nieve-latino-048"
+        },
+        {
+          "at": "que a Sae le",
+          "show": "image: ia/derrota.jpg"
+        }
+      ]
     },
     {
       "narration": "Porque en realidad le fue muy bien. Sae está entre los once mejores juveniles del mundo, y su puesto en esa lista es mediocampista.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Porque en realidad le",
+          "show": "plano: extra-000"
+        },
+        {
+          "at": "Sae está entre los",
+          "show": "card: Top 11 mundial | Los mejores juveniles"
+        },
+        {
+          "at": "y su puesto en",
+          "show": "plano: u20-latino-018"
+        }
+      ]
     },
     {
       "narration": "Y si jugaba tan bien, ¿qué hacía en Japón el día de aquella entrevista? Con tanto misterio, uno espera un secreto terrible, y la respuesta oficial es un trámite.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Y si jugaba tan",
+          "show": "plano: u20-latino-017"
+        },
+        {
+          "at": "¿qué hacía en Japón",
+          "show": "image: ia/entrevista.jpg"
+        },
+        {
+          "at": "Con tanto misterio",
+          "show": "plano: mini-hermanos-002"
+        },
+        {
+          "at": "y la respuesta oficial",
+          "show": "image: ia/oficina.jpg"
+        }
+      ]
     },
     {
       "narration": "Un reglamento no deja que un extranjero menor de dieciocho años firme contrato profesional. Él mismo, ante la prensa, habla de un pasaporte vencido.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Un reglamento no deja",
+          "show": "card: Menor de 18 años | Sin contrato profesional"
+        },
+        {
+          "at": "firme contrato",
+          "show": "plano: extra-002"
+        },
+        {
+          "at": "Él mismo, ante la",
+          "show": "plano: isagi-gol-final-072"
+        },
+        {
+          "at": "habla de un pasaporte",
+          "show": "image: ia/oficina2.jpg"
+        }
+      ]
     },
     {
       "narration": "Un crack mundial, frenado por lo mismo que a nosotros nos hace perder la mañana en una oficina.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Un crack mundial",
+          "show": "plano: sae-gol-062"
+        },
+        {
+          "at": "frenado por lo mismo",
+          "show": "plano: shidou-entra-006"
+        }
+      ]
     },
     {
       "narration": "Nadie lo echó, así que el misterio ahora es más grande. ¿Qué le apaga los ojos a alguien que lo está logrando?",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Nadie lo echó",
+          "show": "plano: extra-001"
+        },
+        {
+          "at": "¿Qué le apaga los",
+          "show": "plano: shidou-entra-031"
+        }
+      ]
     },
     {
       "narration": "Para medir lo difícil que es lograrlo, salgamos un momento a la vida real.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Para medir lo difícil",
+          "show": "plano: s1-op1-000"
+        },
+        {
+          "at": "salgamos un momento a",
+          "show": "plano: s2-teaser-000"
+        }
+      ]
     },
     {
       "narration": "Un estudio de la Universidad de Essex, de dos mil veinticuatro, siguió durante diez años a casi doscientos jóvenes.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Un estudio de la",
+          "show": "card: Universidad de Essex | Estudio de 2024"
+        },
+        {
+          "at": "siguió durante diez años",
+          "show": "image: ia/cantera.jpg"
+        }
+      ]
     },
     {
       "narration": "Tenían entre trece y dieciocho años, y se formaban en dos canteras de élite de Madrid. ¿Cuántos del estudio llegaron a ser profesionales? Doce. Y siete pisaron la primera división.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Tenían entre trece y",
+          "show": "image: ia/cantera2.jpg"
+        },
+        {
+          "at": "y se formaban en",
+          "show": "plano: s1-teaser-008"
+        },
+        {
+          "at": "¿Cuántos del estudio",
+          "show": "plano: shidou-rin-047"
+        },
+        {
+          "at": "Doce. Y siete pisaron",
+          "show": "card: 12 de casi 200 | 7 llegaron a Primera"
+        }
+      ]
     },
     {
       "narration": "Y hay una coincidencia simpática. Ninguno de esos doce había nacido en los últimos tres meses del año, y Sae cumple años el diez de octubre.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Y hay una coincidencia",
+          "show": "plano: isagi-gol-final-118"
+        },
+        {
+          "at": "Ninguno de esos doce",
+          "show": "plano: isagi-gol-final-022"
+        },
+        {
+          "at": "y Sae cumple años",
+          "show": "card: 10 de octubre | Cumpleaños de Sae"
+        }
+      ]
     },
     {
       "narration": "Es pura casualidad, no una pista. Pero qué puntería.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Es pura casualidad",
+          "show": "plano: shidou-entra-012"
+        },
+        {
+          "at": "Pero qué puntería.",
+          "show": "plano: isagi-gol-final-158"
+        }
+      ]
     },
     {
       "narration": "También hay un japonés que hizo ese viaje de verdad. Takefusa Kubo entró a la cantera del Barcelona a los diez años. Pero el club había fichado menores contra el reglamento de la FIFA, y no lo dejaban jugar.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "También hay un japonés",
+          "show": "image: ia/ciudad2.jpg"
+        },
+        {
+          "at": "Takefusa Kubo",
+          "show": "card: Takefusa Kubo | Barcelona, a los 10 años"
+        },
+        {
+          "at": "Pero el club había",
+          "show": "card: Sanción de la FIFA | Fichajes de menores"
+        },
+        {
+          "at": "y no lo dejaban",
+          "show": "plano: isagi-gol-final-101"
+        }
+      ]
     },
     {
       "narration": "Volvió a Japón a los trece, la misma edad a la que Sae se va. Cuatro años después, en dos mil diecinueve, fichó por el Real Madrid.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Volvió a Japón a",
+          "show": "image: ia/kamakura.jpg"
+        },
+        {
+          "at": "la misma edad a",
+          "show": "plano: promesa-007"
+        },
+        {
+          "at": "Cuatro años después, en",
+          "show": "card: Real Madrid | Fichaje de Kubo, 2019"
+        }
+      ]
     },
     {
       "narration": "Nadie confirmó que Sae esté basado en él, así que es otra casualidad y nada más.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Nadie confirmó que Sae",
+          "show": "plano: u20-latino-013"
+        },
+        {
+          "at": "así que es otra",
+          "show": "plano: extra-002"
+        }
+      ]
     },
     {
       "narration": "Llegar es rarísimo, y Sae lo estaba logrando. Falta saber cuánto les costó, a él y a su hermano.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Llegar es rarísimo",
+          "show": "plano: sae-gol-067"
+        },
+        {
+          "at": "Falta saber cuánto les",
+          "show": "plano: s2-teaser-035"
+        }
+      ]
     },
     {
       "narration": "De la vida de Sae en España sabemos poco, pero sabemos que extrañaba.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "De la vida de",
+          "show": "image: ia/llegada2.jpg"
+        },
+        {
+          "at": "pero sabemos que extrañaba",
+          "show": "image: ia/cuarto.jpg"
+        }
+      ]
     },
     {
       "narration": "Su familia le mandaba alga kombu salada desde Japón, porque allá no se consigue. Sí, al mismo que dice que se equivocó de país.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Su familia le mandaba",
+          "show": "image: ia/paquete.jpg"
+        },
+        {
+          "at": "porque allá no se",
+          "show": "image: ia/paquete2.jpg"
+        },
+        {
+          "at": "Sí, al mismo que",
+          "show": "plano: s2-u20-jugadores-057"
+        }
+      ]
     },
     {
       "narration": "Su ficha oficial dice que ve Chibi Maruko-chan porque le recuerda a su casa. En los días libres mira el mar.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Su ficha oficial dice",
+          "show": "poster: Chibi Maruko-chan"
+        },
+        {
+          "at": "En los días libres",
+          "show": "image: ia/mar.jpg"
+        }
+      ]
     },
     {
       "narration": "Y su estación favorita es el final del verano, porque siente que el mundo entero se queda triste y solo.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Y su estación favorita",
+          "show": "image: ia/verano.jpg"
+        },
+        {
+          "at": "porque siente que el",
+          "show": "image: ia/verano2.jpg"
+        }
+      ]
     },
     {
       "narration": "Pero hay una respuesta con otro color, y para nosotros es un regalo. En el libro oficial de la serie, su jugador favorito es uruguayo: Álvaro Recoba, el Chino.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Pero hay una respuesta",
+          "show": "plano: shidou-entra-020"
+        },
+        {
+          "at": "y para nosotros es",
+          "show": "plano: mini-hermanos-011"
+        },
+        {
+          "at": "En el libro oficial",
+          "show": "card: Egoist Bible | Libro oficial de Blue Lock"
+        },
+        {
+          "at": "su jugador favorito es",
+          "show": "card: Álvaro Recoba | El Chino, Uruguay"
+        }
+      ]
     },
     {
       "narration": "Sae lo describe como un zurdo creativo que pinta un arcoíris en la cancha. Y Sae también es zurdo.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Sae lo describe como",
+          "show": "image: ia/arcoiris.jpg"
+        },
+        {
+          "at": "Y Sae también es",
+          "show": "plano: sae-gol-078"
+        }
+      ]
     },
     {
       "narration": "¿Y Rin? Perdió al hermano que conocía y el sueño que tenían juntos. Le quedó una sola meta: destruir a Sae.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "¿Y Rin? Perdió al",
+          "show": "plano: nieve-latino-049"
+        },
+        {
+          "at": "y el sueño que",
+          "show": "image: ia/sueno-roto.jpg"
+        },
+        {
+          "at": "Le quedó una sola",
+          "show": "plano: rin-vs-sae-005"
+        },
+        {
+          "at": "destruir a Sae",
+          "show": "plano: rin-se-descontrola-011"
+        }
+      ]
     },
     {
       "narration": "En la segunda temporada le llega la oportunidad, porque Sae juega con la selección juvenil de Japón contra Blue Lock. O sea, contra él.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "En la segunda temporada",
+          "show": "plano: isagi-gol-final-179"
+        },
+        {
+          "at": "porque Sae juega con",
+          "show": "plano: s2-u20-jugadores-056"
+        },
+        {
+          "at": "contra Blue Lock",
+          "show": "plano: rin-vs-sae-037"
+        },
+        {
+          "at": "O sea, contra él.",
+          "show": "plano: rin-vs-sae-043"
+        }
+      ]
     },
     {
       "narration": "Sae acepta jugar con una condición: elegir a un delantero. Elige a uno llamado Shidou, y a Rin lo tiene enfrente.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Sae acepta jugar con",
+          "show": "plano: shidou-entra-051"
+        },
+        {
+          "at": "Elige a uno llamado",
+          "show": "plano: u20-latino-061"
+        },
+        {
+          "at": "y a Rin lo",
+          "show": "plano: rin-vs-sae-033"
+        }
+      ]
     },
     {
       "narration": "Cerca del final, Sae le dice a su hermano que va a vivir siempre como su sombra. Y en la última jugada, Rin alcanza a tocarle la pelota, apenas. No lo vence ni lo frena.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Cerca del final",
+          "show": "plano: rin-vs-sae-044"
+        },
+        {
+          "at": "que va a vivir",
+          "show": "plano: final-hermanos-006"
+        },
+        {
+          "at": "Y en la última",
+          "show": "plano: isagi-gol-final-065"
+        },
+        {
+          "at": "No lo vence ni",
+          "show": "plano: isagi-gol-final-100"
+        }
+      ]
     },
     {
       "narration": "Tantos años de entrenamiento, para rozar una pelota. Pero esa pelota le cae a Isagi, otro delantero de Blue Lock, que mete el gol que decide el partido.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Tantos años de entrenamiento",
+          "show": "plano: rin-variaciones-029"
+        },
+        {
+          "at": "Pero esa pelota le",
+          "show": "plano: isagi-gol-final-119"
+        },
+        {
+          "at": "otro delantero de Blue",
+          "show": "plano: isagi-gol-final-131"
+        },
+        {
+          "at": "que mete el gol",
+          "show": "plano: isagi-gol-final-160"
+        }
+      ]
     },
     {
       "narration": "Cuando termina, Sae camina hasta Rin y admite que se equivocó. Creía que en Japón no iba a nacer un delantero que valiera la pena.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Cuando termina, Sae camina",
+          "show": "plano: final-hermanos-000"
+        },
+        {
+          "at": "y admite que se",
+          "show": "plano: final-hermanos-003"
+        },
+        {
+          "at": "Creía que en Japón",
+          "show": "plano: final-hermanos-008"
+        }
+      ]
     },
     {
       "narration": "Por un segundo parece que habla de su hermano, pero lo dice por Isagi.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Por un segundo parece",
+          "show": "plano: final-hermanos-005"
+        },
+        {
+          "at": "pero lo dice por",
+          "show": "plano: isagi-gol-final-153"
+        }
+      ]
     },
     {
       "narration": "¿Por qué felicita a Isagi y no a Rin? Para mí, la respuesta está en la nieve, en esa parte que les quedé debiendo.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "¿Por qué felicita a",
+          "show": "plano: final-hermanos-002"
+        },
+        {
+          "at": "Para mí, la respuesta",
+          "show": "plano: arreglos-002"
+        }
+      ]
     },
     {
       "narration": "Volvamos a esa noche. Sae acaba de ganar el duelo, y hasta ahí no había sido cruel. Entonces Rin le cuenta que todo lo hizo por él.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Volvamos a esa noche",
+          "show": "plano: hermanos-tamil-050"
+        },
+        {
+          "at": "Sae acaba de ganar",
+          "show": "plano: nieve-latino-048"
+        },
+        {
+          "at": "Entonces Rin le cuenta",
+          "show": "plano: nieve-latino-043"
+        }
+      ]
     },
     {
       "narration": "Quería ser el mejor de Japón y que lo ficharan también, para ser su suplente. Sin ese sueño, le dice, no tiene motivos para jugar.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Quería ser el mejor",
+          "show": "plano: rin-variaciones-002"
+        },
+        {
+          "at": "para ser su suplente",
+          "show": "plano: infancia-025"
+        },
+        {
+          "at": "Sin ese sueño, le",
+          "show": "plano: nieve-latino-047"
+        }
+      ]
     },
     {
       "narration": "Y en ese momento Sae cambia. Le contesta que entonces deje el fútbol, que no lo use de excusa, que no vale nada para él.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Y en ese momento",
+          "show": "plano: nieve-latino-045"
+        },
+        {
+          "at": "Le contesta que entonces",
+          "show": "plano: nieve-alta-000"
+        },
+        {
+          "at": "que no lo use",
+          "show": "plano: nieve-latino-008"
+        },
+        {
+          "at": "que no vale nada",
+          "show": "plano: nieve-latino-049"
+        }
+      ]
     },
     {
       "narration": "Miren cuándo explota. No es cuando gana. Es cuando escucha que su hermano quería ser su suplente.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Miren cuándo explota",
+          "show": "plano: nieve-latino-032"
+        },
+        {
+          "at": "No es cuando gana",
+          "show": "plano: nieve-latino-036"
+        },
+        {
+          "at": "Es cuando escucha que",
+          "show": "plano: nieve-latino-034"
+        }
+      ]
     },
     {
       "narration": "¿Y quién le había dado a Rin la idea de ser el segundo? Sae, aquel día en la cancha, cuando le pidió que jugara con él.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "¿Y quién le había",
+          "show": "plano: infancia-012"
+        },
+        {
+          "at": "Sae, aquel día en",
+          "show": "plano: infancia-022"
+        }
+      ]
     },
     {
       "narration": "Dejo las dos cosas juntas, sin decir nada. Todavía.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Dejo las dos cosas",
+          "show": "plano: s2-ed-030"
+        }
+      ]
     },
     {
       "narration": "Aquí freno, como les prometí. Lo que sigue es del manga, y el anime todavía no lo mostró.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Aquí freno, como les",
+          "show": "card: Spoilers del manga | Capítulos 307 y 308"
+        },
+        {
+          "at": "y el anime todavía",
+          "show": "plano: u20-latino-027"
+        }
+      ]
     },
     {
       "narration": "Si prefieren esperar, salten dos minutos. La teoría con la que me quedo se entiende igual.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Si prefieren esperar",
+          "show": "card: Salta al 8:50 | Si no leíste el manga"
+        },
+        {
+          "at": "La teoría con la",
+          "show": "plano: rin-vs-sae-030"
+        }
+      ]
     },
     {
       "narration": "En el capítulo trescientos siete, Sae mira por televisión a Bunny Iglesias, un delantero español que juega en el Barcha.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "En el capítulo trescientos",
+          "show": "card: Capítulo 307 | Solo en el manga"
+        },
+        {
+          "at": "Sae mira por televisión",
+          "show": "image: ia/sae-tele.jpg"
+        },
+        {
+          "at": "un delantero español que",
+          "show": "image: ia/bunny.jpg"
+        }
+      ]
     },
     {
       "narration": "Lo mira con una furia que nunca le vimos, y nadie explica por qué.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Lo mira con una",
+          "show": "image: ia/furia2.jpg"
+        }
+      ]
     },
     {
       "narration": "En ese mismo capítulo, Isagi conoce a Bunny en España, sin saber quién es, y le habla de fútbol con entusiasmo.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "En ese mismo capítulo",
+          "show": "plano: rin-vs-sae-046"
+        },
+        {
+          "at": "conoce a Bunny en",
+          "show": "image: ia/bunny-isagi.jpg"
+        },
+        {
+          "at": "y le habla de",
+          "show": "plano: shidou-rin-031"
+        }
+      ]
     },
     {
       "narration": "Bunny le contesta, sonriendo, que ver a alguien así de feliz le hace mal. Isagi nota que sonríe como alguien que está solo.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Bunny le contesta",
+          "show": "image: ia/bunny2.jpg"
+        },
+        {
+          "at": "Isagi nota que sonríe",
+          "show": "image: ia/bunny-isagi2.jpg"
+        }
+      ]
     },
     {
       "narration": "Un capítulo después, Sae acepta ir al Mundial Sub veinte con Japón, solo para enfrentar a España.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Un capítulo después",
+          "show": "card: Capítulo 308 | Solo en el manga"
+        },
+        {
+          "at": "acepta ir al Mundial",
+          "show": "plano: s2-pv1-010"
+        },
+        {
+          "at": "solo para enfrentar a",
+          "show": "plano: rin-vs-sae-044"
+        }
+      ]
     },
     {
       "narration": "Y dice algo que casi nadie comenta: tiene un sueño que quiere cumplir, aunque tenga que usar a Blue Lock de escalón. ¿El sueño no se había terminado aquella noche?",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Y dice algo que",
+          "show": "plano: shidou-entra-031"
+        },
+        {
+          "at": "tiene un sueño que",
+          "show": "plano: u20-latino-008"
+        },
+        {
+          "at": "aunque tenga que usar",
+          "show": "plano: extra-004"
+        },
+        {
+          "at": "¿El sueño no se",
+          "show": "plano: shidou-bigbang-024"
+        }
+      ]
     },
     {
       "narration": "Con esto, los fans armaron varias teorías. Son opiniones, y ninguna cierra del todo.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Con esto, los fans",
+          "show": "plano: shidou-dragon-063"
+        },
+        {
+          "at": "Son opiniones, y ninguna",
+          "show": "plano: s2-ed-007"
+        }
+      ]
     },
     {
       "narration": "Unos señalan a Bunny, y no solo por esa furia. Sae se fue a España con los ojos brillantes, justo lo que Bunny no soporta. Pero la serie nunca los mostró juntos.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Unos señalan a Bunny",
+          "show": "image: ia/bunny-tunel.jpg"
+        },
+        {
+          "at": "Sae se fue a",
+          "show": "plano: promesa-014"
+        },
+        {
+          "at": "justo lo que Bunny",
+          "show": "image: ia/bunny-banco.jpg"
+        },
+        {
+          "at": "Pero la serie nunca",
+          "show": "plano: s2-ed-013"
+        }
+      ]
     },
     {
-      "narration": "Otros apuntan a Leonardo Luna, la estrella de Re Al. Compara a Rin con su hermano, y después lo supera con facilidad.",
-      "visual": "ai"
+      "narration": "Otros apuntan a Leonardo Luna, la estrella de Real. Compara a Rin con su hermano, y después lo supera con facilidad.",
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Otros apuntan a Leonardo",
+          "show": "plano: extra-005"
+        },
+        {
+          "at": "la estrella de",
+          "show": "plano: nieve-latino-015"
+        },
+        {
+          "at": "Compara a Rin con",
+          "show": "plano: u20-latino-057"
+        },
+        {
+          "at": "y después lo supera",
+          "show": "plano: rin-variaciones-028"
+        }
+      ]
     },
     {
       "narration": "Pero Luna juega en el primer equipo, y Sae estaba en la cantera.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Pero Luna juega en",
+          "show": "plano: world-five-dub-000"
+        },
+        {
+          "at": "y Sae estaba en",
+          "show": "image: ia/llegada2.jpg"
+        }
+      ]
     },
     {
       "narration": "También hay quien dice que no fue nadie. Sae era el mejor de una pecera pequeña, conoció el mar, y cambió de puesto para volver a ser el mejor.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "También hay quien dice",
+          "show": "image: ia/sae-mesa.jpg"
+        },
+        {
+          "at": "Sae era el mejor",
+          "show": "image: ia/pecera.jpg"
+        },
+        {
+          "at": "conoció el mar",
+          "show": "image: ia/mar.jpg"
+        },
+        {
+          "at": "para volver a ser",
+          "show": "plano: shidou-dragon-038"
+        }
+      ]
     },
     {
       "narration": "Encaja con un ídolo que es creador y no goleador, y con su pasatiempo, que es analizar datos de jugadores. No encaja con la furia.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Encaja con un ídolo",
+          "show": "image: ia/arcoiris2.jpg"
+        },
+        {
+          "at": "y con su pasatiempo",
+          "show": "plano: isagi-gol-final-077"
+        },
+        {
+          "at": "analizar datos",
+          "show": "image: ia/sae-datos.jpg"
+        },
+        {
+          "at": "No encaja con la",
+          "show": "image: ia/furia.jpg"
+        }
+      ]
     },
     {
       "narration": "Y hay quienes creen que lo hizo por Rin: lo lastimó para que dejara de vivir el sueño de otro. En un recuerdo de infancia, también del manga, le promete que siempre va a estar de su lado.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Y hay quienes creen",
+          "show": "plano: nieve-latino-039"
+        },
+        {
+          "at": "lo lastimó para que",
+          "show": "plano: nieve-latino-044"
+        },
+        {
+          "at": "En un recuerdo de",
+          "show": "plano: mini-hermanos-015"
+        },
+        {
+          "at": "le promete que siempre",
+          "show": "plano: mini-hermanos-017"
+        }
+      ]
     },
     {
       "narration": "Y en el libro oficial le preguntan por su mayor defecto. Dice que no sabe nada fuera del fútbol, y agrega para quien lo lee: no vivan así.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Y en el libro",
+          "show": "card: ¿Tu mayor defecto? | Egoist Bible, libro oficial"
+        },
+        {
+          "at": "Dice que no sabe",
+          "show": "plano: shidou-entra-012"
+        },
+        {
+          "at": "y agrega para quien",
+          "show": "card: «No vivan así» | Sae Itoshi"
+        }
+      ]
     },
     {
       "narration": "Mucha gente se pregunta si era tan difícil decírselo de otra manera. Para alguien que solo sabe de fútbol, quizás sí. Lo que no cuadra es el partido, donde lo trata de sombra.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Mucha gente se pregunta",
+          "show": "plano: shidou-dragon-066"
+        },
+        {
+          "at": "Para alguien que solo",
+          "show": "plano: sae-gol-007"
+        },
+        {
+          "at": "Lo que no cuadra",
+          "show": "plano: isagi-gol-final-004"
+        },
+        {
+          "at": "donde lo trata de",
+          "show": "plano: final-hermanos-006"
+        }
+      ]
     },
     {
       "narration": "Esto es lo que yo creo, y aclaro que no está confirmado. Alguien o algo en España le rompió el sueño. El mejor sospechoso es Bunny, un delantero español que por ahora solo salió en el manga.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Esto es lo que",
+          "show": "image: ia/libro2.jpg"
+        },
+        {
+          "at": "Alguien o algo en",
+          "show": "image: ia/derrota.jpg"
+        },
+        {
+          "at": "El mejor sospechoso es",
+          "show": "image: ia/bunny-pelota.jpg"
+        },
+        {
+          "at": "que por ahora solo",
+          "show": "image: ia/bunny.jpg"
+        }
+      ]
     },
     {
       "narration": "La pista es la regla del duelo. ¿De dónde sacó Sae la idea de que un sueño se pierde en un solo gol? Yo digo que la trajo de España.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "La pista es la",
+          "show": "plano: nieve-latino-033"
+        },
+        {
+          "at": "¿De dónde sacó Sae",
+          "show": "plano: rin-gol-u20-043"
+        },
+        {
+          "at": "Yo digo que la",
+          "show": "image: ia/derrota2.jpg"
+        }
+      ]
     },
     {
       "narration": "Pero lo que terminó de cambiarlo pasó en Japón. Volvió con un sueño nuevo donde Rin seguía siendo el delantero, y Rin quería el de antes. Así que Sae le hizo lo que España le había hecho a él.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Pero lo que terminó",
+          "show": "plano: promesa-006"
+        },
+        {
+          "at": "Volvió con un sueño",
+          "show": "plano: nieve-alta-001"
+        },
+        {
+          "at": "y Rin quería el",
+          "show": "plano: nieve-latino-014"
+        },
+        {
+          "at": "Así que Sae le",
+          "show": "plano: nieve-latino-007"
+        }
+      ]
     },
     {
       "narration": "Le rompió el sueño en un duelo, para ver si tenía uno propio. Y no lo tenía. Quería ser su suplente, justo lo que él le había enseñado. Por eso explota ahí.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Le rompió el sueño",
+          "show": "plano: nieve-latino-023"
+        },
+        {
+          "at": "para ver si tenía",
+          "show": "plano: nieve-latino-040"
+        },
+        {
+          "at": "propio. Y no",
+          "show": "plano: rin-elige-isagi-000"
+        },
+        {
+          "at": "Quería ser su suplente",
+          "show": "plano: promesa-015"
+        },
+        {
+          "at": "Por eso explota ahí",
+          "show": "plano: s1-op1-137"
+        }
+      ]
     },
     {
       "narration": "Eso también explicaría por qué felicita a Isagi. Rin seguía jugando por su hermano, aunque fuera para destruirlo.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Eso también explicaría por",
+          "show": "plano: isagi-gol-final-153"
+        },
+        {
+          "at": "Rin seguía jugando por",
+          "show": "plano: isagi-gol-final-000"
+        },
+        {
+          "at": "aunque fuera para destruirlo",
+          "show": "plano: rin-vs-sae-005"
+        }
+      ]
     },
     {
       "narration": "Me falta una prueba, claro, porque esos cuatro años no los vimos. Pero me queda la pista que venía guardando. En el libro oficial también le preguntan qué haría en su último día en la Tierra.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Me falta una prueba",
+          "show": "image: ia/sae-lluvia.jpg"
+        },
+        {
+          "at": "Pero me queda la",
+          "show": "image: ia/libro.jpg"
+        },
+        {
+          "at": "En el libro oficial",
+          "show": "image: ia/ultimo-dia.jpg"
+        }
+      ]
     },
     {
       "narration": "Ante la prensa había hablado de ganar la Champions, pero aquí no nombra ninguna copa. Dice que le daría el mejor pase del mundo al mejor delantero del mundo.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Ante la prensa había",
+          "show": "plano: shidou-dragon-012"
+        },
+        {
+          "at": "pero aquí no nombra",
+          "show": "plano: isagi-gol-final-099"
+        },
+        {
+          "at": "Dice que le daría",
+          "show": "plano: sae-gol-010"
+        },
+        {
+          "at": "al mejor delantero del",
+          "show": "image: ia/ultimo-dia2.jpg"
+        }
+      ]
     },
     {
       "narration": "Para eso hacen falta dos. Acuérdense de aquel centro, cuando eran niños. El pase fue de Sae, el que definió fue Rin, y a Sae se le iluminó la cara.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Para eso hacen falta",
+          "show": "image: ia/helado-espaldas.jpg"
+        },
+        {
+          "at": "Acuérdense de aquel centro",
+          "show": "plano: infancia-008"
+        },
+        {
+          "at": "El pase fue de",
+          "show": "plano: infancia-004"
+        },
+        {
+          "at": "el que definió fue",
+          "show": "plano: infancia-005"
+        },
+        {
+          "at": "y a Sae se",
+          "show": "plano: infancia-006"
+        }
+      ]
     },
     {
       "narration": "A Sae le rompieron un sueño y se armó otro, uno que no puede cumplir solo. Y yo creo que esa noche, en la nieve, se lo estaba ofreciendo a su hermano.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "A Sae le rompieron",
+          "show": "image: ia/sueno-roto.jpg"
+        },
+        {
+          "at": "y se armó otro",
+          "show": "image: ia/pase.jpg"
+        },
+        {
+          "at": "Y yo creo que",
+          "show": "plano: nieve-alta-000"
+        },
+        {
+          "at": "se lo estaba ofreciendo",
+          "show": "plano: nieve-latino-047"
+        }
+      ]
     },
     {
       "narration": "¿Y cuándo vamos a saber si es así? La tercera temporada del anime, Neo Egoist League, está anunciada y en producción, pero todavía no tiene fecha.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "¿Y cuándo vamos a",
+          "show": "plano: s1-op1-000"
+        },
+        {
+          "at": "La tercera temporada del",
+          "show": "card: Neo Egoist League | Temporada 3, sin fecha"
+        },
+        {
+          "at": "está anunciada y en",
+          "show": "plano: s1-teaser-003"
+        }
+      ]
     },
     {
       "narration": "El manga va más adelantado, con un Mundial juvenil donde también juega España. No les cuento nada más.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "El manga va más",
+          "show": "plano: s1-op2-016"
+        },
+        {
+          "at": "con un Mundial juvenil",
+          "show": "plano: u20-latino-041"
+        },
+        {
+          "at": "No les cuento nada",
+          "show": "plano: extra-003"
+        }
+      ]
     },
     {
       "narration": "Pero si algún día nos muestran esos años en España, este parece un buen momento.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Pero si algún día",
+          "show": "image: ia/llegada.jpg"
+        },
+        {
+          "at": "este parece un buen",
+          "show": "image: ia/ciudad.jpg"
+        }
+      ]
     },
     {
       "narration": "Mientras esperamos, yo me quedo con el helado. Antes de España y antes de la nieve, hubo un niño que terminaba de jugar y le compraba uno a su hermano. Ese también era Sae.",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Mientras esperamos, yo",
+          "show": "image: ia/helado2.jpg"
+        },
+        {
+          "at": "Antes de España y",
+          "show": "plano: mini-hermanos-012"
+        },
+        {
+          "at": "hubo un niño que",
+          "show": "plano: mini-hermanos-024"
+        },
+        {
+          "at": "y le compraba uno",
+          "show": "image: ia/helado.jpg"
+        },
+        {
+          "at": "Ese también era Sae",
+          "show": "plano: promesa-014"
+        }
+      ]
     },
     {
       "narration": "Unos fans culpan a Sae y otros culpan a Rin. Yo lo pregunto de otra manera: ¿Sae es el villano de Rin, o el único que le dijo la verdad?",
-      "visual": "ai"
+      "visual": "ai",
+      "shots": [
+        {
+          "at": "Unos fans culpan a",
+          "show": "plano: rin-vs-sae-045"
+        },
+        {
+          "at": "Yo lo pregunto de",
+          "show": "plano: rin-vs-sae-033"
+        },
+        {
+          "at": "¿Sae es el villano",
+          "show": "plano: rin-vs-sae-021"
+        },
+        {
+          "at": "o el único que",
+          "show": "image: ia/hermanos-cierre.jpg"
+        }
+      ]
     }
   ],
   "sources": [
@@ -394,6 +1708,8 @@
     "https://youtu.be/EZ6mLlx6mv0",
     "https://tv.bluelock-pr.com/news"
   ],
+  "catalog": "Blue Lock",
+  "shotsReviewed": true,
   "mood": "emotional",
   "pronunciations": {
     "Blue Lock": "Blu Lok",
@@ -403,19 +1719,33 @@
     "Essex": "Ésex",
     "Chibi Maruko-chan": "Chibi Maruko chan",
     "Neo Egoist League": "Neo Egoist Lig",
-    "Sae": "Sa-é"
-  },
-  "voice": {
-    "steps": 30,
-    "cfg": 1.6,
-    "dtype": "float32",
-    "promptTempo": 0.85,
-    "spellings": {
-      "Sa-é": [
-        "Sa-é",
-        "Saë"
-      ]
-    }
+    "Sae": "Sa-é",
+    "Tokyo": "Tokio",
+    "Kyoto": "Kioto",
+    "Osaka": "Osaka",
+    "Inoue": "Inoue",
+    "sensei": "senséi",
+    "samurai": "samurái",
+    "Anya": "Ania",
+    "Frieren": "Friren",
+    "Re:Zero": "Re Zero",
+    "Boku no Hero Academia": "Boku no Jiro Academia",
+    "My Hero Academia": "Mai Jiro Academia",
+    "Chainsaw Man": "Cheinso Man",
+    "Spy x Family": "Spai Fámili",
+    "Cyberpunk: Edgerunners": "Sáiber pank, Édch ránners",
+    "Cyberpunk Edgerunners": "Sáiber pank, Édch ránners",
+    "Edgerunners": "Édch ránners",
+    "Edgerunner": "Édch ránner",
+    "edgerunner": "édch ránner",
+    "Weak": "Uik",
+    "cyberware": "sáiber uer",
+    "ciberware": "sáiber uer",
+    "Night City": "Nait Siti",
+    "Weak Kingsley": "Uik Kingsli",
+    "Kingsley": "Kingsli",
+    "Sheicobs": "Shéicobs",
+    "Sheicob": "Shéicob"
   },
   "checkTerms": [
     "Sheicobs",
@@ -443,6 +1773,38 @@
     "characters": [
       "Sae Itoshi",
       "Rin Itoshi"
+    ],
+    "posters": [
+      {
+        "shots": [
+          "rin-vs-sae-033@0.62x1.0"
+        ],
+        "kicker": "¿VILLANO",
+        "text": "O *HERMANO*?",
+        "ribbon": "la verdad de Sae",
+        "inset": "infancia-022",
+        "color": "red"
+      },
+      {
+        "shots": [
+          "nieve-latino-045"
+        ],
+        "kicker": "SAE",
+        "text": "¿QUÉ LE *PASÓ*?",
+        "ribbon": "en España",
+        "inset": "promesa-014",
+        "color": "blue"
+      },
+      {
+        "shots": [
+          "s2-u20-jugadores-057"
+        ],
+        "kicker": "VOLVIÓ",
+        "text": "*SIN* SU SUEÑO",
+        "ribbon": "¿quién se lo rompió?",
+        "inset": "infancia-022",
+        "color": "purple"
+      }
     ]
   }
 }
