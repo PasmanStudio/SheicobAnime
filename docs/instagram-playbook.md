@@ -1103,3 +1103,25 @@ Correcciones: la grilla del perfil recorta en 3:4, no 4:5; y desde jun-2026 la A
   es evidente, lo decide la IA.
 - La IA contestaba distinto a lo mismo con títulos en japonés: *The Demons Are Planning Something Good* (la misma que
   『魔のものたちは企てる』) quedó descartada a las 12 y habilitada a las 14. Ahora traduce cada título antes de comparar.
+
+---
+
+## 17. Informe semanal de competidores (27-dic-2026)
+
+Los lunes, después de sincronizar lo propio, `--competitors` lee los reels de otras cuentas con Business Discovery (API oficial,
+mismo token) y manda el resumen por Telegram a un chat privado.
+
+- **Cada cuenta se compara con ella misma:** mediana de la semana contra la de las 4 anteriores. Se listan los reels que hicieron
+  3 veces lo habitual o más, porque muestran qué tema funcionó más allá de la fama de la cuenta.
+- **Aviso de caída simultánea:** dos cuentas o más a la mitad o menos en la misma semana. Probado contra 13 semanas de historia:
+  se activa solo en las dos posteriores al 3-dic.
+- **La lista no está en el repo** (es público): vive en el secret `IG_COMPETITORS`, separada por comas. El destino es
+  `TELEGRAM_OWNER_CHAT_ID` y tiene que ser un chat personal; el comando rechaza canales y grupos, y no imprime nombres ni números.
+- **Corrida manual:** workflow `insights-sync-cron.yml` con `solo_competidores`.
+
+**Límites de la API:**
+
+- `view_count` de otra cuenta suma las views de Facebook y las pagas: puede dar varias veces lo que muestra el perfil.
+- No da compartidos, guardados ni retención. Los likes faltan si la cuenta los oculta.
+- Un reel en colaboración aparece solo en la cuenta que lo creó: no sirve para medir cuentas que viven de colaboraciones.
+- El error 110 es "no existe o no es una cuenta profesional".

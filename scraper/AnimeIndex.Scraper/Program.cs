@@ -1,4 +1,5 @@
 using AnimeIndex.Api.Data;
+using AnimeIndex.Api.Infrastructure.Cache;
 using AnimeIndex.Api.Infrastructure.Scraping;
 using AnimeIndex.Scraper.Infrastructure;
 using AnimeIndex.Scraper.Infrastructure.Importers;
@@ -1003,6 +1004,127 @@ if (args.Contains("--ig-comments"))
         Console.Error.WriteLine(ex.Message);
         Environment.ExitCode = 1;
     }
+    return;
+}
+
+// ── Informe semanal de competidores de Instagram (sin DB/Hangfire) ───────────
+// Usage: dotnet run --project scraper/AnimeIndex.Scraper -- --competitors [salida.html]
+//
+// Mira los reels de otras cuentas con la API oficial y manda el informe por
+// Telegram a un chat PRIVADO. Con [salida.html] lo escribe ahí en vez de mandarlo.
+//
+// El repo es público y sus logs también: acá no se imprime ningún nombre de
+// cuenta ni número. La lista vive en el secret IG_COMPETITORS.
+if (args.Contains("--competitors"))
+{
+    var cfg = new ConfigurationBuilder().AddEnvironmentVariables().Build();
+    var igSet = new InstagramSettings();
+    cfg.GetSection("Instagram").Bind(igSet);
+
+    var outFile = args.ElementAtOrDefault(Array.IndexOf(args, "--competitors") + 1);
+    var chatId = cfg["Competitors:TelegramChatId"];
+
+    IReadOnlyList<string> rivals;
+    try
+    {
+        rivals = CompetitorWatchService.ParseUsernames(cfg["Competitors:Accounts"]);
+    }
+    catch (ArgumentException ex)
+    {
+        Console.Error.WriteLine(ex.Message);
+        Environment.ExitCode = 1;
+        return;
+    }
+
+    // Sin configurar no es una falla: la medición propia ya corrió y sirve igual.
+    if (rivals.Count == 0 || (outFile is null && string.IsNullOrWhiteSpace(chatId)))
+    {
+        Console.WriteLine("::warning::Informe de competidores sin enviar: falta el secret "
+            + (rivals.Count == 0 ? "IG_COMPETITORS" : "TELEGRAM_OWNER_CHAT_ID"));
+        return;
+    }
+
+    // El bot también publica en el canal público: un destino mal puesto
+    // mandaría la lista a todos los seguidores.
+    if (outFile is null && !TelegramSettings.IsPrivateChat(chatId))
+    {
+        Console.Error.WriteLine("TELEGRAM_OWNER_CHAT_ID tiene que ser el número de un chat personal, no un canal ni un grupo");
+        Environment.ExitCode = 1;
+        return;
+    }
+
+    var watchServices = new ServiceCollection();
+    watchServices.AddHttpClient("instagram-graph", c => c.Timeout = TimeSpan.FromSeconds(30));
+    watchServices.AddHttpClient("telegram", c => c.Timeout = TimeSpan.FromSeconds(30));
+    await using var watchSp = watchServices.BuildServiceProvider();
+    var watchHttp = watchSp.GetRequiredService<IHttpClientFactory>();
+
+    var watchNow = DateTimeOffset.UtcNow;
+    var own = CompetitorWatchService.ParseUsernames(cfg["Competitors:OwnAccount"]).FirstOrDefault();
+    var watcher = new CompetitorWatchService(watchHttp, igSet);
+    var rows = new List<CompetitorReport.Row>();
+    var failed = new List<(string Username, string Error)>();
+    foreach (var username in rivals.Prepend(own).OfType<string>().Distinct())
+    {
+        var (account, error) = await watcher.FetchAsync(username, CompetitorReport.Since(watchNow));
+        if (account is null) failed.Add((username, error!));
+        else rows.Add(CompetitorReport.Analyze(account, watchNow));
+    }
+
+    Console.WriteLine($"Competidores: {rows.Count} cuentas leídas, {failed.Count} con error");
+    if (rows.Count == 0)
+    {
+        Console.Error.WriteLine($"No se pudo leer ninguna: {string.Join(", ", failed.Select(f => f.Error).Distinct())}");
+        Environment.ExitCode = 1;
+        return;
+    }
+
+    // Seguidores del informe anterior. Redis es opcional: sin él sale sin la diferencia.
+    const string followersKey = "ig:competitors:followers";
+    ICacheService? cache = null;
+    if (cfg["REDIS_URL"] is { Length: > 0 } redisUrl)
+    {
+        try
+        {
+            var redisOpts = StackExchange.Redis.ConfigurationOptions.Parse(redisUrl);
+            redisOpts.AbortOnConnectFail = false;
+            cache = new RedisCacheService(
+                await StackExchange.Redis.ConnectionMultiplexer.ConnectAsync(redisOpts),
+                new Microsoft.Extensions.Caching.Memory.MemoryCache(new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions()),
+                Microsoft.Extensions.Logging.Abstractions.NullLogger<RedisCacheService>.Instance);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"::warning::Sin Redis, el informe sale sin la diferencia de seguidores ({ex.GetType().Name})");
+        }
+    }
+
+    var previous = cache is null ? null : await cache.GetAsync<CompetitorReport.FollowerSnapshot>(followersKey);
+    var report = CompetitorReport.Build(rows, previous?.Followers ?? [], failed, own, watchNow);
+
+    if (outFile is not null)
+    {
+        await File.WriteAllTextAsync(outFile, report);
+        Console.WriteLine("Informe escrito en el archivo");
+        return;
+    }
+
+    using var telegramLogs = LoggerFactory.Create(b => b.AddSimpleConsole().SetMinimumLevel(LogLevel.Warning));
+    var telegram = new TelegramBotClient(watchHttp,
+        new TelegramSettings { BotToken = cfg["Telegram:BotToken"] ?? "", ChannelId = chatId! },
+        telegramLogs.CreateLogger<TelegramBotClient>());
+    if (await telegram.SendEpisodeAsync(report, photoUrl: null) is null)
+    {
+        Console.Error.WriteLine("Telegram no aceptó el informe. ¿Le escribiste /start al bot desde ese chat?");
+        Environment.ExitCode = 1;
+        return;
+    }
+
+    if (cache is not null && (previous is null || previous.IsStale(watchNow)))
+        await cache.SetAsync(followersKey,
+            new CompetitorReport.FollowerSnapshot(watchNow, rows.ToDictionary(r => r.Account.Username, r => r.Account.Followers)),
+            TimeSpan.FromDays(60));
+    Console.WriteLine("Informe enviado");
     return;
 }
 

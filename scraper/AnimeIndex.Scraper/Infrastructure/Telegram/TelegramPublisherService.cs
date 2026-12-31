@@ -126,7 +126,7 @@ public class TelegramPublisherService(
         return lines.ToString().TrimEnd();
     }
 
-    private static string HtmlEscape(string text) =>
+    internal static string HtmlEscape(string text) =>
         text.Replace("&", "&amp;")
             .Replace("<", "&lt;")
             .Replace(">", "&gt;")

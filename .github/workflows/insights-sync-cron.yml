@@ -26,6 +26,10 @@ on:
         description: 'Cuántos días para atrás sincronizar'
         type: string
         default: '60'
+      solo_competidores:
+        description: 'Mandar solo el informe de competidores, sin sincronizar'
+        type: boolean
+        default: false
 
 env:
   DOTNET_NOLOGO: true
@@ -55,6 +59,7 @@ jobs:
         run: dotnet restore scraper/AnimeIndex.Scraper/AnimeIndex.Scraper.csproj
 
       - name: Build
+        id: build
         run: dotnet build scraper/AnimeIndex.Scraper/AnimeIndex.Scraper.csproj --no-restore -c Release
 
       # Chequeo de 5 segundos antes de gastar la corrida: leer insights necesita
@@ -67,11 +72,33 @@ jobs:
           Instagram__AccessToken: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
 
       - name: Sincronizar
+        if: ${{ !inputs.solo_competidores }}
         run: >
           dotnet run --project scraper/AnimeIndex.Scraper --no-build -c Release --
-          --insights-sync ${{ inputs.days || '60' }}
+          --insights-sync "$DAYS"
         env:
+          DAYS: ${{ inputs.days || '60' }}
           ASPNETCORE_ENVIRONMENT: Production
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           Instagram__AccessToken: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
           Instagram__IgUserId: ${{ secrets.INSTAGRAM_IG_USER_ID }}
+
+      # Cómo vienen otras cuentas del nicho, por Telegram a un chat privado.
+      #
+      # Este repo es público y sus logs también: la lista vive en el secret
+      # IG_COMPETITORS (separada por comas) y el comando no imprime nombres ni
+      # números. TELEGRAM_OWNER_CHAT_ID es el número de un chat personal; un canal
+      # o un grupo se rechazan. Si falta alguno de los dos, avisa y no manda nada.
+      #
+      # Corre aunque falle la sincronización: no depende de ella.
+      - name: Informe de competidores
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        run: dotnet run --project scraper/AnimeIndex.Scraper --no-build -c Release -- --competitors
+        env:
+          Instagram__AccessToken: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+          Instagram__IgUserId: ${{ secrets.INSTAGRAM_IG_USER_ID }}
+          Competitors__Accounts: ${{ secrets.IG_COMPETITORS }}
+          Competitors__OwnAccount: sheicobanime
+          Competitors__TelegramChatId: ${{ secrets.TELEGRAM_OWNER_CHAT_ID }}
+          Telegram__BotToken: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          REDIS_URL: ${{ secrets.REDIS_URL }}
