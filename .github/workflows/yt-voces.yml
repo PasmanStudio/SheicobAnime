@@ -1,0 +1,46 @@
+# Prueba: voces creadas por descripción con VoxCPM2 (no copian a nadie), en CPU. Solo corre en su rama.
+name: YouTube voces creadas (prueba)
+on:
+  push:
+    branches: [test/youtube-voces-creadas]
+permissions:
+  contents: read
+concurrency:
+  group: yt-voces-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  voz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 18
+      matrix:
+        nombre: [locutor, podcast, doblaje, amigo, narrador, documental]
+        semilla: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Dependencias
+        run: |
+          pip install --quiet torch==2.8.0 torchaudio==2.8.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet voxcpm soundfile numpy faster-whisper librosa
+          pip install --quiet resemblyzer || echo "sin resemblyzer"
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface
+          key: hf-voxcpm2
+      - name: Crear la voz
+        run: python youtube/voces-creadas/crear.py ${{ matrix.nombre }} ${{ matrix.semilla }} "$RUNNER_TEMP/out"
+      # El repo es público: los audios salen cifrados.
+      - name: Cifrar
+        run: |
+          tar -C "$RUNNER_TEMP/out" -cf voz.tar .
+          gpg --batch --quiet --trust-model always --recipient-file youtube/voice/render-local.asc --encrypt -o voz.gpg voz.tar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voz-${{ matrix.nombre }}-${{ matrix.semilla }}
+          path: voz.gpg
+          retention-days: 7
