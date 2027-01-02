@@ -17,42 +17,19 @@ jobs:
       max-parallel: 14
       matrix:
         include:
-          - {nombre: yelena2, semilla: 51}
-          - {nombre: yelena2, semilla: 52}
-          - {nombre: yelena2, semilla: 53}
-          - {nombre: yelena2, semilla: 54}
-          - {nombre: yelena-cerca, semilla: 51}
-          - {nombre: yelena-cerca, semilla: 52}
-          - {nombre: yelena-cerca, semilla: 53}
-          - {nombre: templo-lago, semilla: 51}
-          - {nombre: templo-lago, semilla: 52}
-          - {nombre: handa2, semilla: 51}
-          - {nombre: handa2, semilla: 52}
-          - {nombre: handa-perfil2, semilla: 51}
-          - {nombre: handa-perfil2, semilla: 52}
-          - {nombre: handa-perfil2, semilla: 53}
-          - {nombre: injerto, semilla: 51}
-          - {nombre: injerto, semilla: 52}
-          - {nombre: injerto, semilla: 53}
-          - {nombre: licencia2, semilla: 51}
-          - {nombre: licencia2, semilla: 52}
-          - {nombre: licencia2, semilla: 53}
-          - {nombre: platos2, semilla: 51}
-          - {nombre: platos2, semilla: 52}
-          - {nombre: platos2, semilla: 53}
-          - {nombre: mizuki2, semilla: 51}
-          - {nombre: mizuki2, semilla: 52}
-          - {nombre: comedor2, semilla: 51}
-          - {nombre: comedor2, semilla: 52}
-          - {nombre: semillas2, semilla: 51}
-          - {nombre: semillas2, semilla: 52}
-          - {nombre: semillas2, semilla: 53}
-          - {nombre: raices2, semilla: 51}
-          - {nombre: raices2, semilla: 52}
-          - {nombre: raices2, semilla: 53}
-          - {nombre: simbiosis2, semilla: 51}
-          - {nombre: simbiosis2, semilla: 52}
-          - {nombre: simbiosis2, semilla: 53}
+          - {nombre: yelena3, semilla: 61}
+          - {nombre: yelena3, semilla: 62}
+          - {nombre: yelena3, semilla: 63}
+          - {nombre: yelena3, semilla: 64}
+          - {nombre: tarta3, semilla: 61}
+          - {nombre: tarta3, semilla: 62}
+          - {nombre: tarta3, semilla: 63}
+          - {nombre: porcion, semilla: 61}
+          - {nombre: porcion, semilla: 62}
+          - {nombre: porcion, semilla: 63}
+          - {nombre: injerto3, semilla: 61}
+          - {nombre: injerto3, semilla: 62}
+          - {nombre: injerto3, semilla: 63}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
