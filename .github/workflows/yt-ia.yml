@@ -16,8 +16,14 @@ jobs:
       fail-fast: false
       max-parallel: 14
       matrix:
-        nombre: [bunny-pelota, bunny-banco, bunny-tunel, sae-tele, sae-datos, sae-mesa, sae-lluvia, ciudad, ninos-pelota, hermanos-nieve, pase, libro]
-        semilla: [31, 32]
+        nombre: [yelena-cocina, tarta, platos, firma, licencia, templo, monjes, handa, handa-perfil, espias, interrogatorio, casa, mizuki, comedor, semillas, brote, simbiosis, sotano, raices, central]
+        semilla: [41, 42]
+        include:
+          - {nombre: yelena-cocina, semilla: 43}
+          - {nombre: yelena-cocina, semilla: 44}
+          - {nombre: monjes, semilla: 43}
+          - {nombre: licencia, semilla: 43}
+          - {nombre: raices, semilla: 43}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
